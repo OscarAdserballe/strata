@@ -2,7 +2,7 @@
 import "./write.css";
 import { useEffect, useRef, useState } from "react";
 import { imageSrc } from "../../engines/prose/images.tsx";
-import { dragsImages, imagesIn, uploadImage } from "../attach/attach.ts";
+import { dragsImages, imagesIn, imagesInHtml, uploadImage } from "../attach/attach.ts";
 import type { Writing } from "./editor.ts";
 
 export interface WriterProps {
@@ -21,7 +21,7 @@ let chunk: Promise<typeof import("./editor.ts")> | null = null;
 /** Fetch the editor ahead of the first field, on idle or a pointerdown that will open one. */
 export const loadWriter = () => (chunk ??= import("./editor.ts").catch((e) => { chunk = null; throw e; }));
 
-const images = { of: imagesIn, drags: dragsImages, upload: uploadImage, src: imageSrc };
+const images = { of: imagesIn, inHtml: imagesInHtml, drags: dragsImages, upload: uploadImage, src: imageSrc };
 
 export default function Writer(props: WriterProps) {
   const { value, placeholder = "", className = "", label, id } = props;

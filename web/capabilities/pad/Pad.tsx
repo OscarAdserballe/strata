@@ -41,6 +41,9 @@ function Sheet() {
       ed.focus();
       const sel = getSelection(), r = document.createRange();
       r.selectNodeContents(ed); r.collapse(false); sel?.removeAllRanges(); sel?.addRange(r);
+      // a long pad opened at its top hid the caret, and whatever was pasted at it
+      const scroller = ed.closest<HTMLElement>(".wr-box");
+      if (scroller) scroller.scrollTop = scroller.scrollHeight;
     };
     put();
     return () => clearTimeout(h);
