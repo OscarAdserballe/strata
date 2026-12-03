@@ -1,3 +1,4 @@
+import { MATH_SLOT, shieldMath, tex } from "../prose/text.ts";
 // The fold and the tick, drawn from values with plain DOM: the reader mounts them in its own page,
 // and a live page's bridge mounts the very same view inside the page, where React can't reach.
 
@@ -13,6 +14,8 @@ export interface FoldCard {
   /** the answer as text, shown when turned over on a page with no slot for the face */
   a?: string;
   state: "asking" | "revealed" | "done"; got: boolean | null; mcq: boolean;
+  /** the answer's maths typeset by the host, by mathKey */
+  math?: Record<string, string>;
 }
 /** A card being written from a selection, by you: formatted first, then saved only when kept. */
 export interface FoldDraft {
@@ -33,6 +36,8 @@ export interface FoldAsk {
   again: string;
   /** answers are left as empty slots ([data-say]) for the host to draw */
   rich?: boolean;
+  /** without slots, the answers' maths typeset by the host as MathML, by mathKey */
+  math?: Record<string, string>;
 }
 export type FoldItem = FoldNote | FoldCard | FoldDraft | FoldAsk;
 export interface FoldModel {
@@ -65,19 +70,37 @@ export interface FoldIntents {
 }
 export type TickMark = "note" | "card" | "card-done" | "ask";
 
-// an answer's markdown, built as nodes (never as HTML): paragraphs, lists, **bold**, *italic* and `code`
-function mdInto(host: HTMLElement, text: string): HTMLElement {
+export const mathKey = (tex: string, display: boolean): string => (display ? "D" : "I") + tex;
+type MathMap = Record<string, string> | undefined;
+
+// an answer's markdown, built as nodes: paragraphs, lists, **bold**, *italic*, `code`, and maths the host
+// typeset (KaTeX's MathML, the only HTML let in), else the TeX as written
+function mdInto(host: HTMLElement, raw: string, math?: MathMap): HTMLElement {
   const doc = host.ownerDocument;
+  const { text, spans } = shieldMath(tex(raw));
+  const slots = (into: HTMLElement, s: string) => {
+    let at = 0;
+    for (const m of s.matchAll(new RegExp(MATH_SLOT))) {
+      if (m.index! > at) into.append(s.slice(at, m.index));
+      const span = spans[Number(m[1])];
+      const typeset = span && math?.[mathKey(span.tex, span.display)];
+      if (typeset) { const f = el(doc, span.display ? "div" : "span", span.display ? "fi-math block" : "fi-math"); f.innerHTML = typeset; into.append(f); }
+      else into.append(span ? (span.display ? `$$${span.tex}$$` : `$${span.tex}$`) : m[0]);
+      at = m.index! + m[0].length;
+    }
+    if (at < s.length) into.append(s.slice(at));
+  };
   const inline = (into: HTMLElement, s: string) => {
     const re = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*]*\*)/g;
     let at = 0;
     for (const m of s.matchAll(re)) {
-      if (m.index! > at) into.append(s.slice(at, m.index));
+      if (m.index! > at) slots(into, s.slice(at, m.index));
       const t = m[0];
-      into.append(t.startsWith("**") ? el(doc, "b", "", t.slice(2, -2)) : t.startsWith("`") ? el(doc, "code", "", t.slice(1, -1)) : el(doc, "i", "", t.slice(1, -1)));
+      if (t.startsWith("`")) into.append(el(doc, "code", "", t.slice(1, -1)));
+      else { const e = el(doc, t.startsWith("**") ? "b" : "i", ""); slots(e, t.startsWith("**") ? t.slice(2, -2) : t.slice(1, -1)); into.append(e); }
       at = m.index! + t.length;
     }
-    if (at < s.length) into.append(s.slice(at));
+    if (at < s.length) slots(into, s.slice(at));
   };
   for (const block of text.trim().split(/\n{2,}/)) {
     const lines = block.split("\n");
@@ -94,6 +117,19 @@ function mdInto(host: HTMLElement, text: string): HTMLElement {
   return host;
 }
 
+/** every formula in these texts, typeset by `typeset`; null while it can't yet (KaTeX still loading) */
+export function mathOf(texts: readonly string[], typeset: (tex: string, display: boolean) => string | null): Record<string, string> | null {
+  const out: Record<string, string> = {};
+  for (const t of texts) for (const s of shieldMath(tex(t)).spans) {
+    const k = mathKey(s.tex, s.display);
+    if (k in out) continue;
+    const html = typeset(s.tex, s.display);
+    if (html == null) return null;
+    out[k] = html;
+  }
+  return out;
+}
+
 function askTurns(doc: Document, it: FoldAsk): HTMLElement {
   const box = el(doc, "div", "fi-turns");
   const turn = (who: "you" | "claude", text: string, cls = "", slot = "") => {
@@ -102,7 +138,7 @@ function askTurns(doc: Document, it: FoldAsk): HTMLElement {
     let say: HTMLElement;
     if (who === "you") say = el(doc, "p", "fi-say", text);
     else if (it.rich && slot) { say = el(doc, "div", "fi-say"); say.dataset.say = slot; }
-    else say = mdInto(el(doc, "div", "fi-say md"), text);
+    else say = mdInto(el(doc, "div", "fi-say md"), text, it.math);
     t.append(head, say);
     box.append(t);
   };
@@ -191,7 +227,7 @@ function cardItem(doc: Document, it: FoldCard, on: FoldIntents): HTMLElement {
     box.append(face);
   } else {
     box.append(el(doc, "div", "fq", it.q));
-    if (it.state === "revealed" && it.a) box.append(mdInto(el(doc, "div", "fi-a md"), it.a));
+    if (it.state === "revealed" && it.a) box.append(mdInto(el(doc, "div", "fi-a md"), it.a, it.math));
   }
   const acts = el(doc, "div", "fi-acts");
   const btn = (cls: string, text: string, fn: () => void) => { const b = el(doc, "button", cls, text); b.type = "button"; b.onclick = fn; acts.append(b); };
@@ -421,6 +457,8 @@ export const FOLD_CSS = `
 .fold .fi.line{flex-wrap:wrap;row-gap:3px;}
 .fold .fi.line .fi-lq{order:-1;flex:1 1 100%;white-space:normal;font:14px/1.4 var(--serif,Georgia,serif);color:var(--ink,#2a241f);}
 .fold .fi.line .fi-r{margin-left:0;}
+.fi-math.block{display:block;margin:6px 0;overflow-x:auto;overflow-y:hidden;}
+.fi-math math{font-size:1.08em;}
 .fi-again{margin-left:8px;background:none;border:0;padding:0;cursor:pointer;font:500 9.7px var(--mono,ui-monospace,monospace);color:var(--accent,#41678a);white-space:nowrap;}
 .fi-again:hover{text-decoration:underline;}
 .fi-acts .fi-again{margin-left:0;}
