@@ -120,7 +120,7 @@ export default function ReaderSurface(props: ReaderSurfaceProps) {
   const { marks, finder, chapters } = column;
   holdReaderHand(Object.assign(here, { treeOpen: column.treeOpen, pz: column.pz, openMark: marks.openMark, find: finder.find }));
   Object.assign(held.acts, { setTreeOpen: column.flipTree, setOpenMark: marks.setOpenMark, openFind: finder.openFind, closeFind: finder.closeFind,
-    stepHistory: marks.stepHistory, jumpToCard: column.tree.jumpToCard, adoptDrift: chapters.adoptDrift });
+    stepHistory: marks.stepHistory, askHere: marks.askHere, jumpToCard: column.tree.jumpToCard, adoptDrift: chapters.adoptDrift });
   Object.assign(drillRoom, column.place, { setTreeOpen: column.setTreeOpen, jumpToCard: column.tree.jumpToCard });
   useCardInHand(drill, card, solo);
   const soloLine = solo ? (mixing ? "shuffling…" : `cards only · ${deck.length} cards · esc brings the pages back`) : null;

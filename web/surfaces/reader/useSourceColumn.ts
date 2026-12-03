@@ -163,7 +163,7 @@ export function useSourceColumn(room: SourceRoom, v: SourceColumnView, { pageRef
   const liveUrl = liveUrlOf({ bid: activeId, src });
 
   const pageIndex = (page: number) => engine().text?.get(page);
-  const marks = useMarks({ ...room, pageRef, proseRef, pdfHostRef, docRef, pageIndex, clearLive: () => live.clearSelection() }, { pairIdx, loading });
+  const marks = useMarks({ ...room, pageRef, proseRef, pdfHostRef, docRef, pageIndex, clearLive: () => live.clearSelection(), liveHere: () => live.here() }, { pairIdx, loading });
   liveMarks.current = marks;
   function paintLive() { paintLiveMarks(live, liveAt(), marks.openMarkRef.current?.id); }
   const { openMark, paintPdfMarks } = marks;
