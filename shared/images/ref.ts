@@ -5,8 +5,8 @@ export const IMAGE_MAX_PER_MESSAGE = 6;
 // Anything else is refused: SVG above all, which can carry script.
 export const IMAGE_MIMES: readonly string[] = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 
-// HEIC and the like are drawn, then re-encoded to one of IMAGE_MIMES.
-export const isImageFile = (f: { type: string }): boolean => /^image\/(png|jpe?g|webp|gif|heic|heif|avif|bmp)$/i.test(f.type);
+// HEIC, TIFF (what Safari and macOS apps copy) and the like are drawn, then re-encoded to one of IMAGE_MIMES.
+export const isImageFile = (f: { type: string }): boolean => /^image\/(png|jpe?g|webp|gif|heic|heif|avif|bmp|tiff?)$/i.test(f.type);
 
 const REF = /!\[([^\]\n]{0,200})\]\(img:([0-9a-f]{16})\)/g;
 

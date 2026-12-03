@@ -12,6 +12,36 @@ export function imagesIn(data: DataTransfer | null): File[] {
     .filter((f): f is File => !!f);
 }
 
+/** Images that came only inside pasted HTML (a page or doc copied with its pictures): those carried as data:
+ * URLs become files; any other picture is a link to someone else's server and is counted in `linked`. */
+export function imagesInHtml(data: DataTransfer | null): { files: File[]; linked: number } {
+  const html = data?.getData("text/html") ?? "";
+  if (!/<img\b/i.test(html)) return { files: [], linked: 0 };
+  const files: File[] = [];
+  let linked = 0;
+  for (const src of imageSources(html)) {
+    if (/\/api\/images\/[0-9a-f]{16}$|^img:/.test(src)) continue;
+    const f = fromDataUrl(src);
+    if (f) files.push(f); else if (/^https?:/i.test(src)) linked++;
+  }
+  return { files, linked };
+}
+
+/** The src of every <img> in a piece of HTML, as written. */
+export function imageSources(html: string): string[] {
+  return Array.from(html.matchAll(/<img\b[^>]*?\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi), (m) => (m[1] ?? m[2] ?? m[3]).replace(/&amp;/g, "&"));
+}
+
+export function fromDataUrl(src: string): File | null {
+  const m = /^data:(image\/[a-z0-9.+-]+);base64,(.*)$/is.exec(src.trim());
+  if (!m || !isImageFile({ type: m[1] })) return null;
+  try {
+    const bin = atob(m[2].replace(/\s+/g, "")), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new File([bytes], "pasted", { type: m[1].toLowerCase() });
+  } catch { return null; }
+}
+
 // dragover cannot read the files themselves, only their types
 export const dragsImages = (data: DataTransfer | null): boolean =>
   !!data && Array.from(data.items || []).some((i) => i.kind === "file" && isImageFile(i));

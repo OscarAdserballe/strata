@@ -16,7 +16,7 @@ export interface Mount {
   onKeyDown(e: KeyboardEvent): void;
   say(status: string): void;
   // the room's image path, handed in rather than imported
-  images: { of(data: DataTransfer | null): File[]; drags(data: DataTransfer | null): boolean; upload(f: File): Promise<{ id: string }>; src(id: string): string };
+  images: { of(data: DataTransfer | null): File[]; inHtml(data: DataTransfer | null): { files: File[]; linked: number }; drags(data: DataTransfer | null): boolean; upload(f: File): Promise<{ id: string }>; src(id: string): string };
 }
 export interface Writing { take(markdown: string): void; flush(): void; destroy(): void }
 
@@ -55,7 +55,7 @@ const ListHabit = Extension.create({
 const fromMarkdown = (md: string) => { const doc = converter().parse(md); return doc.content?.length ? doc : { type: "doc", content: [{ type: "paragraph" }] }; };
 
 export function mount(el: HTMLElement, o: Mount): Writing {
-  let last = o.value, timer = 0;
+  let last = o.value, timer = 0, hush = 0;
   const settle = () => {
     clearTimeout(timer);
     timer = 0;
@@ -67,6 +67,23 @@ export function mount(el: HTMLElement, o: Mount): Writing {
     if (!files.length) return false;
     e.preventDefault();
     e.stopPropagation();
+    insert(files, at);
+    return true;
+  }
+
+  // pictures that came inside pasted HTML go in after the text it brought, which the editor pastes as usual
+  function pasteHtml(data: DataTransfer | null, at: number): boolean {
+    const { files, linked } = o.images.inHtml(data);
+    if (files.length) insert(files, at);
+    else if (linked) o.say(linked === 1
+      ? "That picture is a link to another site, so it didn’t come along. Copy the image itself (right-click → Copy Image) and paste it."
+      : `Those ${linked} pictures are links to another site, so they didn’t come along. Copy each image itself (right-click → Copy Image) and paste it.`);
+    if (linked && !files.length) { clearTimeout(hush); hush = window.setTimeout(() => o.say(""), 9000); }
+    return false;
+  }
+
+  function insert(files: File[], at: number): void {
+    clearTimeout(hush);
     o.say(files.length === 1 ? "Uploading image…" : `Uploading ${files.length} images…`);
     let pos = at;
     const follow = ({ transaction }: { transaction: { mapping: { map(p: number): number } } }) => { pos = transaction.mapping.map(pos); };
@@ -83,14 +100,16 @@ export function mount(el: HTMLElement, o: Mount): Writing {
             if (after === tr.doc.content.size) tr.insert(after, tr.doc.type.schema.nodes.paragraph.create());
             tr.setSelection(TextSelection.near(tr.doc.resolve(after + 1)));
             return true;
-          }).run();
+          }).scrollIntoView().run();
+          // scrolled to before the picture had its height: once it has, show it again
+          const drawn = el.querySelector<HTMLImageElement>(`img[src$="/${img.id}"]`);
+          if (drawn && !drawn.complete) drawn.addEventListener("load", () => { if (!ed.isDestroyed) ed.commands.scrollIntoView(); }, { once: true });
         }
         o.say("");
       } catch (err) {
         o.say(`Couldn’t attach that image: ${(err as Error | null)?.message || "try again"}`);
       } finally { ed.off("transaction", follow); }
     })();
-    return true;
   }
 
   const ed: Editor = new Editor({
@@ -111,7 +130,7 @@ export function mount(el: HTMLElement, o: Mount): Writing {
       scrollMargin: { top: 24, bottom: 120, left: 0, right: 0 },
       scrollThreshold: { top: 24, bottom: 120, left: 0, right: 0 },
       handleKeyDown: (_view, e) => { if (e.key === "Escape" && timer) settle(); o.onKeyDown(e); return e.defaultPrevented; },
-      handlePaste: (view, e) => attach(o.images.of(e.clipboardData), view.state.selection.from, e),
+      handlePaste: (view, e) => attach(o.images.of(e.clipboardData), view.state.selection.from, e) || pasteHtml(e.clipboardData, view.state.selection.from),
       handleDrop: (view, e, _slice, moved) => {
         if (moved || !o.images.drags(e.dataTransfer)) return false;
         return attach(o.images.of(e.dataTransfer), view.posAtCoords({ left: e.clientX, top: e.clientY })?.pos ?? view.state.selection.from, e);
