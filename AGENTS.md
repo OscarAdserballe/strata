@@ -83,6 +83,12 @@ others. Never push to `main`.
 At most one line, and only for a why the code can't say: a browser quirk, an ordering constraint,
 a perf trap. No history, no essays, no links into docs.
 
+## Seeing the room
+
+`node tools/see.mjs <room url> [?board=…&resource=… …]` signs a browser in with the room's agent token
+(`STRATA_AGENT_TOKEN`, or the one a cloud session's proxy adds) and screenshots each page with its console
+errors and failed requests. Use it to look at what the reader sees before and after a visual change.
+
 ## Production is watched
 
 `web/platform/rum.ts` times named journeys on real devices (`begin("name")` where the person acts,

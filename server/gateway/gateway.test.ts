@@ -153,3 +153,49 @@ test("a session in use slides: past a third of its life the cookie is re-minted,
   const crossed = await fetch(`${root}/u/ben/api/boards`, { method: "POST", headers: { Cookie: second.split(";", 1)[0], Origin: "http://other.example.test", "Content-Type": "application/json" }, body: "{}" });
   assert.equal(crossed.status, 403);
 });
+
+test("an agent's token signs a browser into its own room for an hour, kept from tokens, admin and the room's numbers", async (t) => {
+  const GOOD = "Bearer stk_goodgoodgoodgoodgood", READ = "Bearer stk_readreadreadreadread";
+  const seen: string[] = [];
+  const room = (name: string) => createServer((req, res) => {
+    if (req.url?.endsWith("/api/agent/v1/caller")) {
+      const scopes = req.headers.authorization === GOOD ? ["read", "write"] : req.headers.authorization === READ ? ["read"] : null;
+      res.writeHead(scopes ? 200 : 401, { "Content-Type": "application/json" }); res.end(JSON.stringify(scopes ? { name: "agent", scopes } : { error: "unauthorized" })); return;
+    }
+    seen.push(`${req.method} ${req.url}`);
+    res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify({ name, path: req.url }));
+  });
+  const a = room("Ben"), b = room("Cy");
+  const pa = await listen(a), pb = await listen(b);
+  const gateway = createGateway({ sessionSecret: "x".repeat(64), minFreeBytes: 0, accounts: [
+    { username: "Ben", password: "first", upstream: `http://127.0.0.1:${pa}`, basePath: "/u/ben", admin: true },
+    { username: "Cy", password: "second", upstream: `http://127.0.0.1:${pb}`, basePath: "/u/cy" },
+  ], adminUsage: async () => ({ at: 0, rooms: [] }) });
+  const root = `http://127.0.0.1:${await listen(gateway.server)}`;
+  t.after(() => { gateway.server.close(); a.close(); b.close(); });
+  const signin = (auth?: string, next = "") => fetch(`${root}/u/ben/api/agent/v1/signin${next}`, { headers: auth ? { Authorization: auth } : {}, redirect: "manual" });
+
+  assert.equal((await signin()).status, 401);
+  assert.equal((await signin("Bearer stk_wrongwrongwrongwrong")).status, 401);
+  const ok = await signin(GOOD, "?next=" + encodeURIComponent("/u/ben/?board=b-1"));
+  assert.equal(ok.status, 302);
+  assert.equal(ok.headers.get("location"), "/u/ben/?board=b-1");
+  const set = ok.headers.get("set-cookie") ?? "";
+  assert.match(set, /Max-Age=3600;/, "an hour, not the reader's year");
+  assert.equal((await signin(GOOD, "?next=https://evil.example")).headers.get("location"), "/u/ben/", "next stays inside the room");
+  const cookie = set.split(";", 1)[0];
+  const as = (path: string, init: RequestInit = {}) => fetch(`${root}${path}`, { ...init, headers: { Cookie: cookie, "Content-Type": "application/json", ...(init.headers ?? {}) } });
+
+  assert.deepEqual(await (await as("/u/ben/api/boards")).json(), { name: "Ben", path: "/u/ben/api/boards" });
+  assert.equal((await as("/u/ben/api/marks", { method: "POST", body: "{}" })).status, 200, "a write token's sign-in writes as the reader does");
+  assert.equal((await as("/u/cy/api/boards")).status, 403, "never another room");
+  for (const path of ["/u/ben/api/agent/tokens", "/admin", "/api/usage"]) assert.equal((await as(path)).status, 403, path);
+  assert.equal((await as("/u/ben/api/agent/tokens", { method: "POST", body: "{}" })).status, 403);
+  seen.length = 0;
+  for (const path of ["/u/ben/api/perf", "/u/ben/api/log"]) assert.equal((await as(path, { method: "POST", body: "{}" })).status, 204);
+  assert.deepEqual(seen, [], "its timings and clicks never reach the room");
+
+  const read = (await signin(READ)).headers.get("set-cookie")!.split(";", 1)[0];
+  assert.equal((await fetch(`${root}/u/ben/api/boards`, { headers: { Cookie: read } })).status, 200);
+  assert.equal((await fetch(`${root}/u/ben/api/marks`, { method: "POST", headers: { Cookie: read }, body: "{}" })).status, 403, "a read token's sign-in only looks");
+});
