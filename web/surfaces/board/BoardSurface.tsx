@@ -51,6 +51,7 @@ export interface BoardSurfaceProps {
   onAdd(kind: "file" | "link"): void;
   onRetryDistil(r: { id: string }): void;
   onOpenTile(t: Tile): void;
+  onOpenSource(rid: string): void;
   onKeep(t: Tile): void;
   onKeepWarm(): void;
   onRedistilled(): void;
@@ -179,7 +180,7 @@ export default function BoardSurface(p: BoardSurfaceProps) {
     <div className="desk-at">
       <ProjectPage boardId={activeId} tiles={tiles} plan={livePlan ?? board.plan ?? null} planApi={planApi}
         resources={roomStore.get<Board>(boardKey(activeId))?.resources ?? board.resources ?? []}
-        head={p.title} over={over} onBack={p.onBack} onWarm={p.onWarm}
+        head={p.title} over={over} onBack={p.onBack} onWarm={p.onWarm} onOpenSource={p.onOpenSource}
         {...verbs} onDistilWarm={(t: Tile) => { if (t.rid) warmResplit(activeId, t.rid); }}
         issues={issues} onCram={p.onCram} onCramWarm={p.onCramWarm}
         boardActions={p.boardActions} work={workLines} tools={p.tools} />

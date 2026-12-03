@@ -26,6 +26,8 @@ export interface ProjectPageProps {
   over: boolean;
   onBack(): void;
   onOpen(t: Tile): void;
+  /** a source with no tile of its own, a primer, opened by its id */
+  onOpenSource(rid: string): void;
   onWarm?: (t: Tile) => void;
   onDel?: Verb; onAside?: Verb<[boolean]>; onDistil?: Verb; onDistilWarm?: Verb; onKeep?: Verb; onKeepWarm?: () => void;
   onRenamed?: (t: Tile, name: string) => void; onDone?: Verb<[boolean]>;
@@ -63,7 +65,10 @@ function Ghost({ value, onCommit, className, label, placeholder }: { value: stri
 export default function ProjectPage(p: ProjectPageProps) {
   const { boardId, planApi } = p;
   const plan = p.plan || EMPTY;
-  const view = useMemo(() => boardProject(boardId, p.head, plan, p.resources), [boardId, p.head, plan, p.resources]);
+  // a primer is a layer of its source, not a source of its own: it is reached from its source's row
+  const shelved = useMemo(() => p.resources.filter((r) => !r.primerOf), [p.resources]);
+  const view = useMemo(() => boardProject(boardId, p.head, plan, shelved), [boardId, p.head, plan, shelved]);
+  const primerOf = useMemo(() => new Map(p.resources.flatMap((r) => (r.primer?.id ? [[r.id, r.primer.id] as const] : []))), [p.resources]);
   const tileOf = useMemo(() => {
     const m = new Map<string, Tile>();
     for (const t of p.tiles) if (t.rid && !t.add && !t.gap && !m.has(t.rid)) m.set(t.rid, t);
@@ -122,6 +127,11 @@ export default function ProjectPage(p: ProjectPageProps) {
   const ledger = useLedger(boardId);
   const verbs = { onDel: p.onDel, onAside: p.onAside, onDistil: p.onDistil, onDistilWarm: p.onDistilWarm, onKeep: p.onKeep, onKeepWarm: p.onKeepWarm, onDone: p.onDone };
 
+  const primed = (rid: string) => {
+    const pid = primerOf.get(rid);
+    return pid ? <button className="pp-primer" title="its primer: the page to read before page 1" aria-label="Open the primer"
+      onClick={() => p.onOpenSource(pid)}>primer</button> : null;
+  };
   const sourceRow = (s: ProjectSource) => {
     const t = tileOf.get(s.id);
     const issue = p.issues[s.id];
@@ -134,6 +144,7 @@ export default function ProjectPage(p: ProjectPageProps) {
         ? <Ghost className="pp-rename" label="Source name" value={s.name} onCommit={(v) => { setRenaming(null); if (v) p.onRenamed!(t, v); }} />
         : <button className="pp-sname" disabled={!t} {...(t && p.onWarm && !t.enter ? { onPointerEnter: () => p.onWarm!(t), onPointerDown: () => p.onWarm!(t) } : {})}
             onClick={() => t && p.onOpen(t)}>{s.name}</button>}
+      {primed(s.id)}
       {t?.busy ? <span className="dk-spin" title="the model is reading this in" /> : null}
       {issue ? <span className="pp-issue">{issue.error} {issue.verb}</span> : null}
       {away ? <span className="pp-issue" title="download the board while online to read it here">not on this device</span> : null}

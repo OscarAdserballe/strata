@@ -275,7 +275,7 @@ export default function BoardRoute() {
           sourceActions={sourceActions} boardActions={boardActions} tools={deskTools} pageRef={pageRef}
           current={current} onBoardState={setBoard} onReread={rereadBoard} toast={toast} toastWhy={toastWhy}
           onBack={hideBoardPage} onBoards={openLibrary} onWarm={warmTile} onCram={openCram} onCramWarm={warmCram}
-          onAdd={addSourceHere} onRetryDistil={(r: Wire) => retryDistil(current(), r, sourceActions.redistil)} onOpenTile={openTile} onKeep={keepTile} onKeepWarm={warmKeeps}
+          onAdd={addSourceHere} onRetryDistil={(r: Wire) => retryDistil(current(), r, sourceActions.redistil)} onOpenTile={openTile} onOpenSource={(rid: string) => { if (activeId) void openBoard(activeId, rid); }} onKeep={keepTile} onKeepWarm={warmKeeps}
           onRedistilled={kickDistil} onAsideDone={asideDone} />
         {host("panes")}
           </>} />
