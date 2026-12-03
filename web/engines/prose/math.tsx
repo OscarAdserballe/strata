@@ -27,6 +27,20 @@ export function katexHtml(tex: string, display?: boolean): string {
   return html;
 }
 
+export const mathReady = (): boolean => !!katex;
+/** MathML, for a page the app's stylesheet and fonts can't reach (a live page's folds); null until KaTeX has loaded */
+export function mathMl(tex: string, display: boolean): string | null {
+  if (!katex) return null;
+  const key = (display ? "MD" : "MI") + tex;
+  let out = typeset.get(key);
+  if (out !== undefined) return out;
+  try { out = katex.renderToString(tex, { displayMode: display, output: "mathml", throwOnError: false, strict: false }); }
+  catch { return null; }
+  if (typeset.size >= TYPESET_KEEP) typeset.delete(typeset.keys().next().value as string);
+  typeset.set(key, out);
+  return out;
+}
+
 export const Formula = React.memo(function Formula({ tex, display }: { tex: string; display?: boolean }) {
   const [ready, setReady] = useState(!!katex);
   useEffect(() => {

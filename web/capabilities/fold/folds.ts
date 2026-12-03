@@ -1,4 +1,5 @@
-import { ensureFoldStyle } from "../../engines/fold/view.ts";
+import { ensureFoldStyle, mathOf } from "../../engines/fold/view.ts";
+import { loadMath, mathMl } from "../../engines/prose/math.tsx";
 import type { LayerItem } from "../../engines/fold/layers.ts";
 import { anchorOf, quoteAnchor } from "../../../shared/reading/anchors.ts";
 import type { FoldPlace, FoldTidy } from "../card/composing.ts";
@@ -78,6 +79,14 @@ export function paintFolds(h: FoldHost): void {
     items.push({ kind: "card", id: c.id, q: c.q, where: c.where, face: c.face, held: c.held, a: c.a, state: c.state, got: c.got, mcq: c.mcq,
       anchor: { start: 0, end: 0, quote: c.at.quote, page: c.at.page } });
   }
+  // a page with no slots for answers gets their maths typeset here; once KaTeX lands the folds are painted again
+  let waiting = false;
+  const typeset = (texts: readonly string[]) => {
+    const m = mathOf(texts, mathMl);
+    if (!m && !waiting) { waiting = true; void loadMath().then(() => paintFolds(h), () => {}); }
+    return m ?? undefined;
+  };
+  for (const it of items) if (it.kind === "card" && !it.face && it.a) it.math = typeset([it.a]);
   const asks = h.asks();
   switches.count("ask", asks.filter((x) => x.turns.length).length);
   const askOn = switches.on("ask");
@@ -85,6 +94,7 @@ export function paintFolds(h: FoldHost): void {
     // one being asked or answered shows even with the layer off: you just asked it
     if (!askOn && x.turns.length && x.writing === null) continue;
     items.push({ kind: "ask", id: x.id, quote: x.quote, turns: x.turns, writing: x.writing, error: x.error, again: x.again, rich: x.rich,
+      ...(x.rich ? {} : { math: typeset([...x.turns.filter((t) => t.who === "claude").map((t) => t.text), x.writing ?? ""]) }),
       anchor: { start: x.start, end: x.end, quote: x.quote, box: x.box, page: x.page, rects: x.rects, block: x.block,
         legacy: anchorOf({ source: quoteAnchor(x.quote) }) } });
   }
