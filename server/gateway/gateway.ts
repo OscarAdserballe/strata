@@ -21,9 +21,12 @@ export interface GatewayConfig {
   deploy?: () => DeployStatus;
 }
 
+type AgentScope = "read" | "write";
 interface Account extends GatewayAccount { key: string; basePath: string; upstreamUrl: URL }
 
 const cookieName = "strata_session";
+// An agent signed in with its token gets an hour, never renewed: long enough to look around, short enough to forget.
+const agentTtl = 3600;
 const safeMethods = new Set(["GET", "HEAD", "OPTIONS"]);
 const normalizeUser = (s: string): string => s.trim().toLocaleLowerCase("en-US");
 const normalizeBase = (s: string): string => `/${s.replace(/^\/+|\/+$/g, "")}/`;
@@ -109,16 +112,20 @@ export function createGateway(config: GatewayConfig): { server: Server; listen()
   const minFree = config.minFreeBytes ?? 2 * 1024 ** 3;
   const attempts = new Map<string, { n: number; until: number }>();
   const sign = (payload: string, account: Account): string => createHmac("sha256", config.sessionSecret).update(account.password).update("\0").update(payload).digest("base64url");
-  const mint = (account: Account): string => { const payload = Buffer.from(JSON.stringify({ u: account.key, e: Date.now() + ttl * 1000, n: randomBytes(8).toString("hex") })).toString("base64url"); return `${payload}.${sign(payload, account)}`; };
-  const session = (req: IncomingMessage): { account: Account; expires: number } | null => {
+  const mint = (account: Account, agent?: AgentScope): string => {
+    const payload = Buffer.from(JSON.stringify({ u: account.key, e: Date.now() + (agent ? agentTtl : ttl) * 1000, n: randomBytes(8).toString("hex"), ...(agent ? { a: agent } : {}) })).toString("base64url");
+    return `${payload}.${sign(payload, account)}`;
+  };
+  const session = (req: IncomingMessage): { account: Account; expires: number; agent: AgentScope | null } | null => {
     const raw = (req.headers.cookie ?? "").match(new RegExp(`(?:^|;\\s*)${cookieName}=([^;]+)`))?.[1];
     if (!raw) return null;
     const [payload, mac] = raw.split(".");
     if (!payload || !mac) return null;
     try {
-      const p = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { u?: string; e?: number };
+      const p = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { u?: string; e?: number; a?: AgentScope };
       const account = p.u ? byUser.get(p.u) : undefined;
-      return account && p.e && p.e > Date.now() && same(sign(payload, account), mac) ? { account, expires: p.e } : null;
+      const agent = p.a === "read" || p.a === "write" ? p.a : null;
+      return account && p.e && p.e > Date.now() && same(sign(payload, account), mac) ? { account, expires: p.e, agent } : null;
     } catch { return null; }
   };
 
@@ -149,13 +156,31 @@ export function createGateway(config: GatewayConfig): { server: Server; listen()
       attempts.delete(peer);
       json(res, 200, { ok: true, path: account.basePath }, { "Set-Cookie": cookie(req, mint(account), ttl, config.origin) }); return;
     }
+    // An agent trades its room token for an hour in the browser, to see the room as the reader does.
+    const signin = req.method === "GET" ? byPath.find((a) => url.pathname === `${a.basePath}api/agent/v1/signin`) : undefined;
+    if (signin) {
+      const auth = String(req.headers.authorization ?? "");
+      if (!/^Bearer\s+stk_/.test(auth)) { json(res, 401, { error: "sign in with this room's agent token: Authorization: Bearer stk_…" }); return; }
+      let who: { scopes?: string[] } | null = null, status = 502;
+      try {
+        const peer = String(req.socket.remoteAddress ?? "");
+        const r = await fetch(new URL(`${signin.basePath}api/agent/v1/caller`, signin.upstreamUrl), { headers: { authorization: auth, "x-forwarded-for": [req.headers["x-forwarded-for"], peer].filter(Boolean).join(", ") }, signal: AbortSignal.timeout(5000) });
+        status = r.status;
+        if (r.ok) who = await r.json() as { scopes?: string[] };
+      } catch { /* the room is down: 502 below */ }
+      if (!who) { json(res, status === 429 ? 429 : status === 401 ? 401 : 502, { error: status === 401 ? "that token isn't this room's" : status === 429 ? "too many bad tokens" : "room unavailable" }); return; }
+      const next = url.searchParams.get("next") ?? "";
+      const to = next.startsWith(signin.basePath) && !/[\\\r\n]/.test(next) ? next : signin.basePath;
+      res.writeHead(302, { Location: to, "Cache-Control": "no-store", "Set-Cookie": cookie(req, mint(signin, who.scopes?.includes("write") ? "write" : "read"), agentTtl, config.origin) });
+      res.end(); return;
+    }
     // An agent's request carries its own credential (a bearer token or a signed upload link), which the room checks.
     const agent = byPath.find((a) => (req.method === "POST" && url.pathname === `${a.basePath}mcp` && /^Bearer\s/.test(String(req.headers.authorization ?? "")))
       || (req.method === "PUT" && url.pathname.startsWith(`${a.basePath}api/agent/v1/upload/`)));
     if (agent) { proxy(req, res, agent); return; }
     const held = session(req);
     const account = held?.account ?? null;
-    const renewed = held && held.expires - Date.now() < ttl * 1000 - renewAfterMs ? cookie(req, mint(held.account), ttl, config.origin) : null;
+    const renewed = held && !held.agent && held.expires - Date.now() < ttl * 1000 - renewAfterMs ? cookie(req, mint(held.account), ttl, config.origin) : null;
     if (req.method === "POST" && (url.pathname === "/api/logout" || byPath.some((a) => url.pathname === `${a.basePath}api/logout`))) {
       json(res, 200, { ok: true }, { "Set-Cookie": cookie(req, "", 0, config.origin) }); return;
     }
@@ -168,6 +193,13 @@ export function createGateway(config: GatewayConfig): { server: Server; listen()
       if (req.method === "GET" && !url.pathname.startsWith("/api/")) { res.writeHead(401, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }); res.end(loginPage(nonce)); }
       else json(res, 401, { error: "unauthorized" });
       return;
+    }
+    if (held?.agent) {
+      const base = account.basePath;
+      if (url.pathname === "/admin" || url.pathname.startsWith("/admin/") || url.pathname === "/api/usage" || url.pathname.startsWith(`${base}api/agent/tokens`)) { json(res, 403, { error: "an agent's sign-in can't reach this" }); return; }
+      // an agent looking around isn't the reader: its timings and clicks stay out of the room's numbers
+      if (req.method === "POST" && (url.pathname === `${base}api/perf` || url.pathname === `${base}api/log`)) { res.writeHead(204, { "Cache-Control": "no-store" }); res.end(); return; }
+      if (held.agent === "read" && !safeMethods.has(req.method ?? "GET")) { json(res, 403, { error: "this agent's token is read-only" }); return; }
     }
     if (req.method === "GET" && url.pathname === "/api/session") {
       json(res, 200, { username: account.username, adminPath: account.admin === true && config.adminUsage ? "/admin" : null, ...(account.admin === true && config.deploy ? { deploy: config.deploy() } : {}) }, renewed ? { "Set-Cookie": renewed } : {}); return;

@@ -66,6 +66,7 @@ export const READS: ReadRow[] = [
   { path: "/api/imports*", offline: "live", why: "an import runs on the server" },
   { path: "/api/dashboard*", offline: "live", why: "the dashboard is a separate app; offline its page says it needs a connection" },
   { path: "/mcp", offline: "live", why: "agents reach the server, not this device" },
+  { path: "/api/agent/v1/caller", offline: "live", why: "the gateway asks it when an agent signs a browser in" },
 ];
 
 /** A write while the wire is down: waits on this device and is sent on reconnect, or needs a connection. */
