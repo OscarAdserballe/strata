@@ -34,7 +34,7 @@ export type RoomKeyActions = Record<
   | "setRevealed" | "setOpenMark" | "setEditing" | "setBenchEdit" | "setLauncher" | "panelOpen" | "hideShelf" | "showShelf"
   | "toggleCardsOnly" | "toggleBench" | "closeBench" | "closeTopLayer" | "openFind" | "closeFind" | "stepUi" | "stepHistory"
   | "mintOpenCard" | "move" | "answer" | "gradeCard" | "jumpToCard" | "goToCardSource" | "adoptDrift"
-  | "logCard" | "openCram" | "log" | "warmKeyed" | "togglePrimerPlan",
+  | "logCard" | "openCram" | "log" | "warmKeyed" | "togglePrimerPlan" | "askHere",
   Act>;
 
 export interface RoomKeysCtx {
@@ -115,7 +115,8 @@ export function makeKeyHandler(ctx: RoomKeysCtx): (e: KeyboardEvent) => void {
     // the thread lies over the workbench, so the bench closes only after the chat
     if (k === "escape" && b.bench) { e.preventDefault(); a.closeBench(); return; }
     if (k === "escape" && r.cardsOnly) { e.preventDefault(); a.toggleCardsOnly(false); return; }
-    if (k === "/") { e.preventDefault(); a.panelOpen("ask"); a.openAsk(); return; }
+    // on a page, a question hangs on words: those picked, else the sentence in view; elsewhere it goes to the dock
+    if (k === "/") { e.preventDefault(); if (b.src && !b.onHome && !r.cardsOnly && !r.treeOpen && a.askHere?.()) return; a.panelOpen("ask"); a.openAsk(); return; }
     if (k === "j") { e.preventDefault(); sc && sc.scrollBy({ top: 84 }); }
     else if (k === "k") { e.preventDefault(); sc && sc.scrollBy({ top: -84 }); }
     else if (k === "d" && e.ctrlKey) { e.preventDefault(); sc && sc.scrollBy({ top: sc.clientHeight * 0.5 }); }

@@ -7,6 +7,8 @@ export interface HtmlHooks {
   /** `at` is the line of the mark that was tapped, for the chips to sit under */
   onMark(id: string, at: Box | null): void;
   onPress(): void;
+  /** the words to ask at, picked or in view; null when the page shows none */
+  onHere?(at: { start: number; end: number; quote: string } | null): void;
   /** The saved state (JSON text) of the page opened at `url`, or null if it has none; rejects when it can't be read. */
   onLoad(url: string): Promise<string | null>;
   onSave(url: string, value: string): Promise<void>;
@@ -84,6 +86,8 @@ export class HtmlEngine {
   }
 
   clearSelection(): void { this.post({ t: "clear" }); }
+  /** asks the page for the words to ask at; the answer comes back through onHere */
+  here(): void { this.post({ t: "here" }); }
   focus(): void { this.frame?.focus(); }
 
   private post(m: ToPage): void {
@@ -107,6 +111,7 @@ export class HtmlEngine {
       case "ready": { this.ready = true; const q = this.queued; this.queued = []; q.forEach((x) => this.post(x)); break; }
       case "sel": this.hooks.onSelect({ start: m.start, end: m.end, quote: m.quote, box: m.at ?? null, own: m.own }, at(m.box)); break;
       case "unsel": this.hooks.onSelect(null, null); break;
+      case "here": this.hooks.onHere?.(m.quote ? { start: m.start, end: m.end, quote: m.quote } : null); break;
       case "mark": this.hooks.onMark(m.id, m.box ? at(m.box) : null); break;
       case "layer": {
         const on = this.layerOn;

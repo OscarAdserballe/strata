@@ -8,6 +8,7 @@ import { pageApi } from "./page-state.ts";
 import { FOLD_CSS, clearTicks, drawTick } from "../fold/view.ts";
 import { type LayerDom, type LayerItem, type Spot, THREADS, layerDrawer, tintWords } from "../fold/layers.ts";
 import { compileQuote, widenQuote } from "../../../shared/reading/compile-quote.ts";
+import { sentenceAround } from "../../../shared/reading/sentence.ts";
 
 const SKIP = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "TEXTAREA"]);
 const OURS = "strata-fold, strata-layer";
@@ -137,6 +138,26 @@ function reportSelection() {
   // the words a card made from this selection would sit on: grown until they are the page's alone
   const sep = blockText(wk), own = widenQuote(sep.text, sep.to(start), sep.to(end));
   send({ t: "sel", start, end, quote: wk.text.slice(start, end), box: boxOf(r.getBoundingClientRect()), own: own?.quote ?? null });
+}
+
+// the words a question asked with "/" hangs on: those picked, else the sentence at the top of the view
+function hereNow() {
+  const wk = walk(), sel = getSelection();
+  if (sel && sel.rangeCount && !sel.isCollapsed && sel.toString().trim()) {
+    const r = sel.getRangeAt(0), start = offsetOf(wk, r.startContainer, r.startOffset), end = offsetOf(wk, r.endContainer, r.endOffset);
+    if (start >= 0 && end > start) { send({ t: "here", start, end, quote: wk.text.slice(start, end) }); return; }
+  }
+  const line = innerHeight * 0.12, probe = document.createRange();
+  const i = wk.nodes.findIndex((n) => {
+    if (!n.data.trim()) return false;
+    probe.selectNodeContents(n);
+    const b = probe.getBoundingClientRect();
+    return b.height > 0 && b.bottom > line && b.top < innerHeight;
+  });
+  const sep = blockText(wk), at = i < 0 ? null : sentenceAround(sep.text, sep.to(wk.starts[i]));
+  if (!at) { send({ t: "here", start: 0, end: 0, quote: "" }); return; }
+  const start = sep.back(at.start), end = sep.back(at.end);
+  send({ t: "here", start, end, quote: wk.text.slice(start, end) });
 }
 
 function markAt(x: number, y: number): { id: string; box: Box } | null {
@@ -413,8 +434,17 @@ addEventListener("message", (e: MessageEvent) => {
   else if (m.t === "layers") { layerItems = m.items; scale = m.scale || 1; if (m.fresh) drawer.forget(); drawLayers(); }
   else if (m.t === "reveal") reveal(m.n, m.quote, m.slug, m.box ?? null);
   else if (m.t === "clear") getSelection()?.removeAllRanges();
+  else if (m.t === "here") hereNow();
 });
 
+// keys pressed in the frame never reach the room: "/" asks here, as it does outside
+addEventListener("keydown", (e) => {
+  if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.defaultPrevented) return;
+  const t = e.target instanceof Element ? e.target : null;
+  if (t && (t.closest(OURS) || t.closest("input,textarea,select,[contenteditable]:not([contenteditable=false])"))) return;
+  e.preventDefault();
+  hereNow();
+});
 addEventListener("pointerdown", (e) => {
   pressed = null;
   if (!(e.target instanceof Element && e.target.closest(OURS))) send({ t: "press" });

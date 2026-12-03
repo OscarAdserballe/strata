@@ -83,7 +83,7 @@ export const KEEPS: readonly KeyGroup[] = [
 
 export const EVERYWHERE: readonly KeyGroup[] = [
   ["everywhere", [
-    ["/", "ask — the thread of what is on screen"],
+    ["/", "ask — on a page, at the words picked or the sentence in view"],
     ["esc", "close the top thing: this sheet, the thread, the screen laid over the room"],
     ["?", "this sheet"],
   ]],

@@ -16,6 +16,7 @@ import { chipKey, isMarkKey, type ChipAct, type ChipOffer } from "./chips.ts";
 import { asking, newAskId } from "../fold/asking.ts";
 import { openFoldCard } from "../card/doors.ts";
 import { pdfSelection, type PageTextIndex, type PdfRange } from "./selection.ts";
+import { sentenceAround } from "../../../shared/reading/sentence.ts";
 
 type Ref<T> = MutableRefObject<T>;
 export interface MarkSource { id: string; kind: string }
@@ -37,6 +38,8 @@ export interface MarksReader {
   toastWhy(e: unknown, said: string): void;
   reread(boardId: string): void;
   clearLive?(): void;
+  /** asks the live page for the words to ask at; they come back through askLive */
+  liveHere?(): void;
 }
 /** words picked in a live page, or a whole labelled box (`box`) */
 export interface LiveSelection { start: number; end: number; quote: string; box?: string | null; own?: string | null }
@@ -193,6 +196,72 @@ export function useMarks(reader: MarksReader, { pairIdx, loading, notesOnly = fa
     if (!st.activeId || !st.src || st.onHome || st.treeOpen) return;
     asking.set({ id: newAskId(), resourceId: st.src.id, ...at });
     StrataAPI.log("ask_selection", { board: st.activeId, chars: at.quote.length });
+  }
+
+  // "/": a question at the words picked, else at the sentence at the top of the view, so it never needs a selection first
+  function askHere(): boolean {
+    const st = reader.live();
+    if (!st.activeId || !st.src || st.onHome || st.treeOpen) return false;
+    const picked = pickedPlace();
+    if (picked) { dropSelection(); askAt(picked); return true; }
+    if (st.src.kind === "html") { if (!reader.liveHere) return false; reader.liveHere(); return true; }
+    const at = inView(st.src.kind === "pdf");
+    if (!at) { toast("nothing to ask at here — scroll to some words, or select them"); return true; }
+    askAt(at);
+    return true;
+  }
+  function askLive(words: { start: number; end: number; quote: string } | null) {
+    if (!words) { toast("nothing to ask at here — scroll to some words, or select them"); return; }
+    const at = placeOf(words, false, null);
+    if (at) askAt(at);
+  }
+  // the sentence at the reading line, picked as if selected and read back the way a selection is
+  function inView(pdf: boolean): Place | null {
+    const sc = pageRef.current, host = pdf ? pdfHostRef.current : proseRef.current;
+    if (!sc || !host) return null;
+    const line = sc.getBoundingClientRect().top + sc.clientHeight * 0.12, probe = document.createRange();
+    const blocks = pdf ? host.querySelectorAll<HTMLElement>(".slide .tlayer") : host.querySelectorAll<HTMLElement>("[data-b]");
+    for (const b of blocks) {
+      const box = b.getBoundingClientRect();
+      if (box.bottom <= line || box.top >= sc.getBoundingClientRect().bottom) continue;
+      const nodes: Text[] = [], starts: number[] = [];
+      let text = "";
+      const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+      for (let n = w.nextNode() as Text | null; n; n = w.nextNode() as Text | null) {
+        if (n.parentElement?.closest(".katex-mathml,.mkbox")) continue;
+        nodes.push(n); starts.push(text.length); text += n.data;
+      }
+      const i = nodes.findIndex((n) => { if (!n.data.trim()) return false; probe.selectNodeContents(n); const r = probe.getBoundingClientRect(); return r.height > 0 && r.bottom > line; });
+      // a slide's text has no sentences to find: its line at the reading line is the place
+      const s = i < 0 ? null : pdf ? lineOf(nodes, starts, i, probe) : sentenceAround(text, starts[i]);
+      if (!s) continue;
+      const pos = (o: number, end: boolean): [Text, number] => {
+        let k = nodes.length - 1;
+        while (k > 0 && (starts[k] > o || (end && starts[k] === o))) k--;
+        return [nodes[k], Math.min(o - starts[k], nodes[k].data.length)];
+      };
+      const r = document.createRange();
+      r.setStart(...pos(s.start, false)); r.setEnd(...pos(s.end, true));
+      const sel = window.getSelection();
+      if (!sel) return null;
+      sel.removeAllRanges(); sel.addRange(r);
+      const at = pdf ? (() => { const x = pdfSelection(reader.pageIndex); return x ? placeOf(x, false, null) : null; })() : pickedPlace();
+      sel.removeAllRanges();
+      if (at) return at;
+    }
+    return null;
+  }
+
+  function lineOf(nodes: Text[], starts: number[], i: number, probe: Range): { start: number; end: number } | null {
+    const top = (k: number) => { probe.selectNodeContents(nodes[k]); return probe.getBoundingClientRect().top; };
+    const at = top(i);
+    let j = i;
+    while (j + 1 < nodes.length && Math.abs(top(j + 1) - at) < 3) j++;
+    let start = starts[i], end = starts[j] + nodes[j].data.length;
+    const all = nodes.map((n) => n.data).join("");
+    while (start < end && /\s/.test(all[start])) start++;
+    while (end > start && /\s/.test(all[end - 1])) end--;
+    return end > start ? { start, end } : null;
   }
 
   // the card is written in the fold under these words; nothing is saved until it is kept
@@ -455,7 +524,7 @@ export function useMarks(reader: MarksReader, { pairIdx, loading, notesOnly = fa
   return {
     selMenu, chips, chipOffer: chips ? offerOf(chips) : null, chipAct, openMark, setOpenMark, openMarkRef,
     paintPdfMarks, lightPdfMarks,
-    markSelection, stepHistory,
+    markSelection, stepHistory, askHere, askLive,
     onReaderDown, onReaderClick, offerLive, offerMark, dropChips, saveNote, replyNote, dropMark,
   };
 }

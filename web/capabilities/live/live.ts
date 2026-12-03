@@ -11,6 +11,7 @@ export interface LiveAt { bid: string | null; src: { id: string; kind: string; g
 /** What of the reader's marks the page needs: its selections offered, a mark opened, and the notes' writes. */
 export interface LiveMarks {
   offerLive(sel: LiveSelection | null, at: { left: number; top: number; width: number } | null): void;
+  askLive(at: { start: number; end: number; quote: string } | null): void;
   setOpenMark(m: OpenMark | null): void;
   openMarkRef: { current: OpenMark | null };
   offerMark(id: string, line: { left: number; width: number; bottom: number } | null): void;
@@ -32,6 +33,7 @@ export function liveEngine(at: () => LiveAt, marks: () => LiveMarks | null, onHe
   };
   return new HtmlEngine({
     onSelect: (sel, box) => marks()?.offerLive(sel, box),
+    onHere: (words) => marks()?.askLive(words),
     onMark: (id, box) => {
       const a = at(), m = marksOn(a.bid, a.src).find((x) => x.id === id);
       // a said note opens from its words to be read, in the fold; a said box opens to write; a bare highlight offers its chips
