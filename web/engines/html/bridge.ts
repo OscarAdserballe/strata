@@ -14,27 +14,33 @@ const SKIP = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "TEXTAREA"]);
 const OURS = "strata-fold, strata-layer";
 const send = (m: FromPage) => parent.postMessage({ [STRATA]: m }, "*");
 
-interface Walk { nodes: Text[]; starts: number[]; text: string }
-// walked fresh each time: a page that redraws on input replaces its text nodes
-function walk(): Walk {
+interface Walk { nodes: Text[]; starts: number[]; text: string; math: boolean }
+// walked fresh each time: a page that redraws on input replaces its text nodes. KaTeX's MathML is hidden, so it is left out
+function walk(math = false): Walk {
   const nodes: Text[] = [], starts: number[] = [];
   let text = "";
-  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
-    acceptNode: (n) => (n.parentElement && SKIP.has(n.parentElement.tagName) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => n.nodeType !== 1 ? NodeFilter.FILTER_ACCEPT
+      : SKIP.has((n as Element).tagName) || (!math && (n as Element).classList.contains("katex-mathml")) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP,
   });
   for (let n = w.nextNode() as Text | null; n; n = w.nextNode() as Text | null) { nodes.push(n); starts.push(text.length); text += n.data; }
-  return { nodes, starts, text };
+  return { nodes, starts, text, math };
 }
+// words picked before the walk left the MathML out may read it, so they are looked for again with it
+const withMath = (wk: Walk): Walk | null => (wk.math || !document.querySelector(".katex-mathml") ? null : walk(true));
 
 function offsetOf(wk: Walk, node: Node, off: number): number {
-  if (node.nodeType !== 3) {
-    const point = document.createRange();
-    point.setStart(node, off);
-    const i = wk.nodes.findIndex((n) => point.comparePoint(n, 0) >= 0);
-    return i < 0 ? wk.text.length : wk.starts[i];
+  if (node.nodeType === 3) {
+    const i = wk.nodes.indexOf(node as Text);
+    if (i >= 0) return wk.starts[i] + off;
+    const m = node.parentElement?.closest(".katex-mathml");
+    if (!m) return -1;
+    node = m; off = m.childNodes.length;
   }
-  const i = wk.nodes.indexOf(node as Text);
-  return i < 0 ? -1 : wk.starts[i] + off;
+  const point = document.createRange();
+  point.setStart(node, off);
+  const i = wk.nodes.findIndex((n) => point.comparePoint(n, 0) >= 0);
+  return i < 0 ? wk.text.length : wk.starts[i];
 }
 
 function rangeAt(wk: Walk, start: number, end: number): Range | null {
@@ -53,7 +59,9 @@ function rangeAt(wk: Walk, start: number, end: number): Range | null {
 }
 const wordsAt = (wk: Walk, start: number, end: number, quote: string): Range | null => {
   const hit = wk.text.slice(start, end) === quote ? [start, end] : findQuote(wk.text, quote, start);
-  return hit ? rangeAt(wk, hit[0], hit[1]) : null;
+  if (hit) return rangeAt(wk, hit[0], hit[1]);
+  const all = withMath(wk);
+  return all ? wordsAt(all, start, end, quote) : null;
 };
 
 let marks: LiveMark[] = [], open: string | null = null;
@@ -194,11 +202,23 @@ function shadowHost(tag: string): { host: HTMLElement; root: HTMLElement } {
   return { host, root };
 }
 
-interface PageSpot extends Spot { kind: "row" | "line" | "block" | "tab" | "app"; anchor: Element; lineEnd?: { node: Text; at: number } | null }
+interface PageSpot extends Spot { kind: "row" | "line" | "block" | "tab" | "app"; anchor: Element; lineEnd?: { node: Text; at: number } | null; boxes?: Element[] }
 const keyOf = new WeakMap<Element, string>();
 let keys = 0;
 const keyFor = (el: Element) => { let k = keyOf.get(el); if (!k) keyOf.set(el, k = "p" + (++keys)); return k; };
 const fillsWindow = () => document.documentElement.scrollHeight <= innerHeight + 2 && getComputedStyle(document.body).overflow === "hidden";
+
+// the boxes between some words and the window that scroll or clip: words outside one of them are out of sight
+function boxesOf(el: Element | null): Element[] {
+  const out: Element[] = [];
+  for (let e = el; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+    const cs = getComputedStyle(e);
+    if (cs.overflowX !== "visible" || cs.overflowY !== "visible") out.push(e);
+  }
+  return out;
+}
+const outOfBox = (spot: PageSpot, top: number, bottom: number, left: number, right: number): boolean =>
+  !!spot.boxes?.some((e) => { const c = e.getBoundingClientRect(); return bottom <= c.top || top >= c.bottom || right <= c.left || left >= c.right; });
 
 function hiddenPanel(n: Node): HTMLElement | null {
   for (let e: HTMLElement | null = n.nodeType === 1 ? n as HTMLElement : n.parentElement; e && e !== document.body; e = e.parentElement) {
@@ -240,9 +260,11 @@ function boundary(r: Range): PageSpot | null {
 
 // a card names its place by a quote or a heading's slug; one that names neither sits at the page's first words
 // a card sits on its quote, compiled against the page's words like everywhere else, and nowhere if it doesn't compile
-function cardRange(quote: string): Range | null {
-  const wk = walk(), sep = blockText(wk), r = compileQuote(quote, { text: sep.text });
-  return r.ok ? rangeAt(wk, sep.back(r.at.start), sep.back(r.at.end)) : null;
+function cardRange(quote: string, wk = walk()): Range | null {
+  const sep = blockText(wk), r = compileQuote(quote, { text: sep.text });
+  if (r.ok) return rangeAt(wk, sep.back(r.at.start), sep.back(r.at.end));
+  const all = withMath(wk);
+  return all ? cardRange(quote, all) : null;
 }
 
 // the walk joins text nodes as they stand, so "<h1>Curve</h1><p>Each" reads "CurveEach": a quote is read with blocks apart
@@ -289,6 +311,28 @@ function planeEl(): HTMLElement {
   return plane;
 }
 
+let ticked: { wrap: HTMLElement; spot: PageSpot; css: string }[] = [];
+function tickCss(spot: PageSpot): string {
+  const z = scale || 1, b = spot.block.getBoundingClientRect();
+  // a passage's tick hangs off its column's edge; a tab's or a box's sits on its corner
+  const edge = spot.kind === "tab" || spot.kind === "app" ? b.right + 30 : Math.max(b.right, spot.block.parentElement?.getBoundingClientRect().right ?? b.right);
+  const off = outOfBox(spot, b.top, b.bottom, b.left, b.right) ? "display:none;" : "";
+  return `position:absolute;left:${(b.left + scrollX) / z}px;top:${(b.top + scrollY) / z}px;width:${Math.max(1, edge - b.left) / z}px;height:${b.height / z}px;pointer-events:none;${off}`;
+}
+// words that move without the document (a box scrolling on its own, a font landing) are followed once a frame
+let following = 0;
+function follow() {
+  if (following || !layerItems.length) return;
+  following = requestAnimationFrame(() => {
+    following = 0;
+    // read every tick's place before the drawer moves anything, and write them after it has
+    const css = ticked.map((t) => tickCss(t.spot));
+    drawer.follow();
+    ticked.forEach((t, i) => { if (t.css !== css[i]) t.wrap.style.cssText = t.css = css[i]; });
+  });
+}
+const sized = new ResizeObserver(() => follow());
+
 const pageDom: LayerDom = {
   spotOf(it: LayerItem): PageSpot | null {
     let r: Range | null = null;
@@ -303,29 +347,34 @@ const pageDom: LayerDom = {
       const tab = hp.id ? document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(hp.id)}"]`) : null;
       return tab ? { key: "tab:" + hp.id, block: tab, kind: "tab", anchor: tab, hidden: true, tint } : null;
     }
+    const el = r.commonAncestorContainer.nodeType === 1 ? r.commonAncestorContainer as Element : r.commonAncestorContainer.parentElement;
+    const boxes = boxesOf(boxEl ?? el);
     if (fillsWindow()) {
-      const at = boxEl ?? (r.commonAncestorContainer.nodeType === 1 ? r.commonAncestorContainer as Element : r.commonAncestorContainer.parentElement!);
-      return { key: "app:" + keyFor(at), block: at as HTMLElement, kind: "app", anchor: at, tint };
+      const at = boxEl ?? el!;
+      return { key: "app:" + keyFor(at), block: at as HTMLElement, kind: "app", anchor: at, tint, boxes };
     }
-    if (boxEl) return { key: keyFor(boxEl), block: boxEl as HTMLElement, kind: "block", anchor: boxEl };
+    if (boxEl) return { key: keyFor(boxEl), block: boxEl as HTMLElement, kind: "block", anchor: boxEl, boxes };
     // everything hangs off its own words; the block around them only says how wide the column is
-    const at = boundary(r), el = r.commonAncestorContainer.nodeType === 1 ? r.commonAncestorContainer as Element : r.commonAncestorContainer.parentElement;
-    if (at) return { ...at, key: "w:" + it.id, tint, words: true };
-    return el ? { key: "w:" + it.id, block: el as HTMLElement, kind: "block", anchor: el, tint, words: true } : null;
+    const at = boundary(r);
+    if (at) return { ...at, key: "w:" + it.id, tint, words: true, boxes };
+    return el ? { key: "w:" + it.id, block: el as HTMLElement, kind: "block", anchor: el, tint, words: true, boxes } : null;
   },
   place(s: Spot) {
     const spot = s as PageSpot, z = scale || 1, X = scrollX, Y = scrollY;
+    sized.observe(spot.block);
     const b = spot.block.getBoundingClientRect();
     if (spot.words && spot.tint) {
       const rs = [...spot.tint.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
       if (!rs.length) return null;
-      const bottom = Math.max(...rs.map((r) => r.bottom)), last = rs.filter((r) => r.bottom > bottom - 2);
+      const top = Math.min(...rs.map((r) => r.top)), bottom = Math.max(...rs.map((r) => r.bottom)), last = rs.filter((r) => r.bottom > bottom - 2);
+      const left = Math.min(...rs.map((r) => r.left)), right = Math.max(...rs.map((r) => r.right));
       const wide = b.width >= 320 * z ? b : (spot.block.parentElement ?? spot.block).getBoundingClientRect();
       return {
-        passage: { top: Math.min(...rs.map((r) => r.top)) + Y, bottom: bottom + Y, left: Math.min(...rs.map((r) => r.left)) + X, right: Math.max(...rs.map((r) => r.right)) + X },
+        passage: { top: top + Y, bottom: bottom + Y, left: left + X, right: right + X },
         column: { left: wide.left + X, right: wide.right + X },
         hang: { x: Math.min(...last.map((r) => r.left)) + X, y: bottom + Y },
         width: document.documentElement.clientWidth, unit: z, perClient: 1,
+        clipped: outOfBox(spot, top, bottom, left, right),
       };
     }
     let bottom = b.bottom;
@@ -351,6 +400,7 @@ const pageDom: LayerDom = {
       width, unit: z, perClient: 1,
       // a page that fills the window doesn't scroll: its sheet stays where it can be seen
       dock: spot.kind === "app" ? Math.min(bottom + 8 * z, innerHeight * 0.55) + Y : undefined,
+      clipped: outOfBox(spot, b.top, bottom, b.left, b.right),
     };
   },
   sheet(key) {
@@ -368,21 +418,19 @@ const pageDom: LayerDom = {
   },
   tint: (t) => tintWords(document, t),
   tick(s, kinds, peek, openIt) {
-    const spot = s as PageSpot, root = ticksRoot(), z = scale || 1;
-    root.style.zoom = String(z);
-    const b = spot.block.getBoundingClientRect();
-    const wrap = document.createElement("div");
+    const spot = s as PageSpot, root = ticksRoot();
+    root.style.zoom = String(scale || 1);
+    const css = tickCss(spot), wrap = document.createElement("div");
     root.append(wrap);
     drawTick(wrap, spot.key, kinds, peek, () => { if (spot.kind === "tab") spot.block.click(); openIt(); });
-    // a passage's tick hangs off its column's edge; a tab's or a box's sits on its corner
-    const edge = spot.kind === "tab" || spot.kind === "app" ? b.right + 30 : Math.max(b.right, spot.block.parentElement?.getBoundingClientRect().right ?? b.right);
-    wrap.style.cssText = `position:absolute;left:${(b.left + scrollX) / z}px;top:${(b.top + scrollY) / z}px;width:${Math.max(1, edge - b.left) / z}px;height:${b.height / z}px;pointer-events:none;`;
+    wrap.style.cssText = css;
+    ticked.push({ wrap, spot, css });
     for (const t of wrap.querySelectorAll<HTMLElement>(".ftick")) {
       t.style.pointerEvents = "auto";
       if (spot.kind === "tab" || spot.kind === "app") { t.style.bottom = "auto"; t.style.top = "-6px"; }
     }
   },
-  clearTicks() { if (overlay) { clearTicks(overlay.root); overlay.root.replaceChildren(); } },
+  clearTicks() { ticked = []; if (overlay) { clearTicks(overlay.root); overlay.root.replaceChildren(); } },
   surface: () => document,
 };
 const drawer = layerDrawer(pageDom);
@@ -404,6 +452,7 @@ const intents = {
 // our own sheets going in or out must not wake the observer that redraws them
 let redrawing = false;
 function drawLayers() {
+  sized.disconnect(); sized.observe(document.documentElement); sized.observe(document.body);
   redrawing = true;
   try { drawer.draw(layerItems, intents); } finally { queueMicrotask(() => { redrawing = false; }); }
 }
@@ -480,7 +529,11 @@ new MutationObserver((ms) => {
   redraw = setTimeout(() => { paint(); drawLayers(); }, 150);
 }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["hidden", "open", "aria-selected"] });
 let resized: ReturnType<typeof setTimeout> | undefined;
-addEventListener("resize", () => { clearTimeout(resized); resized = setTimeout(drawLayers, 120); });
+addEventListener("resize", () => { follow(); clearTimeout(resized); resized = setTimeout(drawLayers, 120); });
+// the window's own scroll carries the plane with it; only a box scrolling inside the page moves words off their sheets
+addEventListener("scroll", (e) => { if (e.target !== document) follow(); }, { capture: true, passive: true });
+addEventListener("load", () => follow(), true);
+document.fonts?.addEventListener("loadingdone", () => follow());
 
 // the page's own height, never the frame's, so a host may fit the frame to it without a loop
 let tall = 0;
