@@ -18,7 +18,7 @@ async function call(name: string, args: Record<string, unknown> = {}): Promise<{
 }
 const open = async (id: string) => { const r = await call("dashboard_open", { id }); assert.equal(r.isError, false, r.text); return JSON.parse(r.text); };
 const post = async (id: string, args: Record<string, unknown>) => call("dashboard_post", { key: `post-${++k}-${Date.now()}`, id, ...args });
-const pane = async () => (await server.api("/api/dashboard/dispatch")).body as { board: string | null; inbox: number; threads: any[] };
+const pane = async () => (await server.api("/api/dashboard/dispatch")).body as { board: string | null; threads: any[] };
 const thread = async (id: string) => (await pane()).threads.find((t) => t.id === id);
 const page = (h: string, words: string) => `<!doctype html><html><body><h1>${h}</h1><p>${words}</p></body></html>`;
 async function newThread(title: string, links: unknown[] = []): Promise<string> {

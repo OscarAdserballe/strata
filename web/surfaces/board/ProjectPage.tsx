@@ -10,6 +10,7 @@ import { boardProject, shortDay, STAR_CAP, type ProjectSource, type ProjectUnit 
 import ProjectStar from "../../capabilities/today/ProjectStar.tsx";
 import { offlineHas, useLedger, useWireDown } from "../../capabilities/offline/ledger.ts";
 import { openTab } from "../../shell/screens.ts";
+import { addedExact, addedLabel, bareName } from "../../shell/added.ts";
 import type { Tile } from "./boardTiles.ts";
 import "./project-page.css";
 
@@ -42,7 +43,8 @@ const EMPTY: BoardPlan = { purpose: "", endsAt: "", archivedAt: null, groups: []
 const dayLong = (ts: number) => new Date(ts).toLocaleDateString(undefined, { day: "numeric", month: "long" });
 
 function Dot({ s }: { s: ProjectSource }) {
-  return <i className={"pp-dot" + (s.finished ? " done" : s.pct > 0 || s.lastAt ? " half" : "")} />;
+  return <i className={"pp-dot" + (s.finished ? " done" : s.pct > 0 || s.lastAt ? " half" : "")}
+    title={s.finished ? "done" : s.pct ? `${s.pct}% read` : s.lastAt ? "opened" : "not opened yet"} />;
 }
 function UnitDot({ u }: { u: ProjectUnit }) {
   const all = u.sources.length > 0 && u.done === u.sources.length;
@@ -143,7 +145,7 @@ export default function ProjectPage(p: ProjectPageProps) {
       {renaming === "src:" + s.id && t && p.onRenamed
         ? <Ghost className="pp-rename" label="Source name" value={s.name} onCommit={(v) => { setRenaming(null); if (v) p.onRenamed!(t, v); }} />
         : <button className="pp-sname" disabled={!t} {...(t && p.onWarm && !t.enter ? { onPointerEnter: () => p.onWarm!(t), onPointerDown: () => p.onWarm!(t) } : {})}
-            onClick={() => t && p.onOpen(t)}>{s.name}</button>}
+            onClick={() => t && p.onOpen(t)} title={s.name}>{bareName(s.name)}</button>}
       {primed(s.id)}
       {t?.busy ? <span className="dk-spin" title="the model is reading this in" /> : null}
       {issue ? <span className="pp-issue">{issue.error} {issue.verb}</span> : null}
@@ -152,7 +154,7 @@ export default function ProjectPage(p: ProjectPageProps) {
         <button className={"pp-star" + (s.pinned ? " on" : "")} aria-pressed={s.pinned} title={s.pinned ? "On Today — click to unstar" : "Star: keep it on Today"}
           aria-label={(s.pinned ? "Unstar " : "Star ") + s.name} onClick={() => star(s)}>{s.pinned ? "★" : "☆"}</button>
         {t ? <Verbs t={t} {...verbs} onRename={p.onRenamed ? () => setRenaming("src:" + s.id) : undefined} /> : null}
-        <span className="pp-state">{s.finished ? "done" : s.pct ? `${s.pct}%` : ""}</span>
+        <span className={"pp-added" + (Date.now() - s.createdAt < 7 * 86_400_000 ? " new" : "")} title={addedExact(s.createdAt)}>{addedLabel(s.createdAt)}</span>
       </span>
       {choosing === s.id ? <div className="pp-choose" role="dialog" aria-label="Five stars already">
         <span>Five stars already. Which one goes?</span>

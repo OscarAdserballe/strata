@@ -11,7 +11,7 @@ import { signOut as leaveRoom } from "./signOut.ts";
 import TopNav from "./TopNav.tsx";
 import { ImportsStatus } from "../capabilities/sources/ImportsPanel.tsx";
 import ReaderBar from "../surfaces/reader/ReaderBar.tsx";
-import PrimerButton from "../capabilities/primer/PrimerButton.tsx";
+import PrimerButton, { PrimerAsk } from "../capabilities/primer/PrimerButton.tsx";
 import { togglePlan } from "../capabilities/primer/planOpen.ts";
 import Layers from "./Layers.tsx";
 import { toast } from "./layers.ts";
@@ -240,8 +240,9 @@ export default function BoardRoute() {
   return (
     <div className="app" style={{ zoom: String(ui * ROOM), "--room": String(ROOM) } as React.CSSProperties}>
       {reading && src
-        ? <ReaderBar board={boardTitle} file={src.filename} kind={src.kind} onHome={() => openPair(0)}
+        ? <ReaderBar board={boardTitle} file={src.filename} added={src.createdAt} onHome={() => openPair(0)}
         primer={activeId ? <PrimerButton board={activeId} src={src} of={src.primerOf ? (board?.resources || []).find((r: ResourceMeta) => r.id === src.primerOf) : null} onOpen={(rid) => openBoard(activeId, rid)} /> : null}
+        primerAsk={activeId ? <PrimerAsk board={activeId} src={src} /> : null}
         onBoards={openLibrary}
         onAdd={pickAddSource}
         imports={!keepsUp && !cramming && !launcher} onImport={(b, r) => openBoard(b, r)}

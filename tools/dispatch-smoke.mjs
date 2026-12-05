@@ -83,7 +83,7 @@ try {
   assert.equal(await stageOf(think), null, "a dropped Thinking thread leaves the board");
   console.log("✓ Drop in a Thinking doc");
 
-  // To-do sits beside Inbox in the header and opens the list from any view
+  // To-do sits in the header and opens the list from any view
   const kept = await thread(`Smoke ${run}: a thread kept in to-do`, "todo");
   await page.goto(`${base}/dispatch?view=decide`, { waitUntil: "networkidle" });
   await page.locator(".dh-todo").click();
