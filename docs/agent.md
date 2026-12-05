@@ -38,9 +38,9 @@ revokes them.
 | `capture` | A web page, arXiv abstract or YouTube transcript, through the app's own capture; a link the board already holds, however it is written, answers with that source |
 | `apply` | A batch of typed operations, all or nothing; each op's fields are in its input schema |
 | `create_board` | A new board, with a handle and a purpose |
-| `dashboard_read` | The dashboard as Markdown: every thread by stage with notes and links, then the inbox. With `as: "json"`, Dispatch's view: every open thread `[{ id, title, stage, claimed? }]`, or with `task` one thread `{ id, title, text, stage, page, notes }`; opening a thread in implementing claims it for this run (its `Mcp-Session-Id`) for an hour, and is refused while another run holds it |
+| `dashboard_read` | The dashboard as Markdown: every thread by stage with notes and links, then the notepad. With `as: "json"`, Dispatch's view: every open thread `[{ id, title, stage, claimed? }]`, or with `task` one thread `{ id, title, text, stage, page, notes }`; opening a thread in implementing claims it for this run (its `Mcp-Session-Id`) for an hour, and is refused while another run holds it |
 | `dashboard_apply` | A batch of dashboard ops, all or nothing (`server/features/dashboard/ops.ts`): `add`, `edit`, `move`, `send`, `post`, `pad` |
-| `dashboard_add_items`, `dashboard_board`, `dashboard_open`, `dashboard_post` | Older names for `dashboard_apply` and `dashboard_read`, kept for one release |
+| `dashboard_board`, `dashboard_open`, `dashboard_post` | Older names for `dashboard_apply` and `dashboard_read`, kept for one release |
 
 Every answer is Markdown, cut to about 6k tokens (up to 24k with `max_tokens`), and ends with the exact
 call for the next part. Ids carry a prefix (`src_`, `sec_`, `deck_`, `card_`, `q_`, `hl_`, `grp_`, `ms_`,
@@ -75,9 +75,11 @@ which clears the ask. How the page looks is left to the model, source by source.
 The dashboard (`server/features/dashboard`, page at `<room>/dashboard`) is a separate app the room only
 hosts: no board owns it, so it has its own two tools, `dashboard_read` and `dashboard_apply`, instead of `apply` ops. A thread moves by the reader's
 hand through three stages, to-do → thinking → review, then done or dropped (`stage`); an older
-`backlog` is read as to-do. New work goes through the inbox: an `add` op fills it, with a
-title, a line of `context` and where it came from, and the reader keeps each item in to-do, or drops it.
-An agent can do the same with `move`, and edit, move, drop or send a thread; each thing it does is a line
+`backlog` is read as to-do. There is no inbox: an `add` op makes a thread and sends it straight to Dispatch
+(or, with `to`, into to-do or thinking), with a title, a line of `context` and where it came from, and the
+routine writes its first page in the same run. A thread the routine made from a notepad line has `from.source`
+"Notepad" and the line as its quote, and `dashboard_read` marks that line with the thread.
+An agent can edit, move, drop or send a thread; each thing it does is a line
 from Claude on the thread (`dashboard_updates`), and decide, implementing and finish stay reachable only
 through `send` and `post`. Run now on the board wakes the reader's own scheduled routine through its API trigger
 (`server/features/dashboard/routine.ts`): the Fire URL and token are set on the board and never sent
@@ -86,7 +88,7 @@ What the routine does is `get_guide({ topic: "routine" })`; the prompt stored on
 Setting one up, at claude.ai/code under Routines: the prompt is `You are the Strata routine. Call
 get_guide({ topic: "routine" }) on the Strata server and follow it.`; its connectors are the room's MCP server
 (a write token) and whatever the work lives in (Linear, Slack, GitHub, Notion); its repositories are the ones
-Dispatch threads build in; it runs on a schedule (weekday mornings fill the inbox) and has an API trigger,
+Dispatch threads build in; it runs on a schedule (each scheduled run turns new work and notepad lines into Dispatch threads) and has an API trigger,
 whose Fire URL and token go into Connect on the dashboard.
 Dispatch (`server/features/dashboard/dispatch.ts`, page at `<room>/dispatch`) is the dashboard's second
 mode: the room's own reader with a pane of threads on its left. A thread sent from to-do

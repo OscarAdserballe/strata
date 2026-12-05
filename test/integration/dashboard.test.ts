@@ -16,7 +16,10 @@ async function call(name: string, args: Record<string, unknown> = {}): Promise<{
   const res = (await r.json()).result;
   return { text: res.content[0].text as string, isError: !!res.isError };
 }
-const dash = async () => (await server.api("/api/dashboard")).body as { tasks: any[]; inbox: any[]; archived: number };
+const dash = async () => (await server.api("/api/dashboard")).body as { tasks: any[]; archived: number };
+let k = 0;
+const apply = (ops: unknown[], key = `dash-apply-${++k}-${Date.now()}`) => call("dashboard_apply", { key, ops });
+const idsIn = (text: string) => [...text.matchAll(/\bt_[A-Za-z0-9]+/g)].map((m) => m[0]);
 const archive = async () => (await server.api("/api/dashboard/archive")).body as { tasks: any[] };
 const FROM = { source: "Slack · #beds · Mara", url: "https://example.slack.com/archives/C1/p1", quote: "the valves are replaced but nobody reset the timer" };
 
@@ -27,51 +30,42 @@ test("the page is served at /dashboard and starts empty", async () => {
   const html = await page.text();
   assert.match(html, /<title>Focus<\/title>/);
   assert.match(html, /<script nonce="/, "inline scripts carry the response's CSP nonce");
-  assert.deepEqual(await dash(), { rev: 0, tasks: [], inbox: [], archived: 0, links: [] });
+  assert.deepEqual(await dash(), { rev: 0, tasks: [], archived: 0, links: [] });
 });
 
-test("an agent adds tasks with a line of context; you keep each in to-do, and the thread holds what was asked", async () => {
-  const items = [
-    { title: "Fix the sticking gate on \"#12\"", context: "The latch jams on \"#12\" after rain. Two people hit it this week.", from: { source: "Notion · Garden committee sync · 23 Oct" },
+test("an agent adds tasks with a line of context; each is a thread in Dispatch at once, holding what was asked", async () => {
+  const ops = [
+    { op: "add", title: "Fix the sticking gate on \"#12\"", context: "The latch jams on \"#12\" after rain. Two people hit it this week.", from: { source: "Notion · Garden committee sync · 23 Oct" },
       links: [{ kind: "slack", ref: "#north-beds", url: "https://example.slack.com/archives/C1/p1" }, { kind: "linear", ref: "GD-247", title: "Earlier latch repair" }] },
-    { kind: "task", title: "Reset the shared timer for bed six", from: FROM },
+    { op: "add", title: "Reset the shared timer for bed six", from: FROM },
   ];
-  const added = await call("dashboard_add_items", { key: "collect-run-000001", items });
+  const added = await apply(ops, "collect-run-000001");
   assert.equal(added.isError, false, added.text);
-  assert.match(added.text, /^2 in the dashboard inbox: in_\w+, in_\w+\. The reader keeps or drops each\.$/);
-  assert.equal((await call("dashboard_add_items", { key: "collect-run-000001", items })).text, added.text, "a resent key adds nothing and replays the answer");
-
-  const { inbox } = await dash();
-  assert.deepEqual(inbox.map((i) => [i.kind, i.area]), [["task", "work"], ["task", "work"]], "the area is guessed from the source");
-  assert.equal(inbox[0].context, "The latch jams on \"#12\" after rain. Two people hit it this week.");
-  const kept = await send(`/api/dashboard/inbox/${inbox[0].id}/keep`, "POST", {}, "dash-keep-000001");
-  assert.equal(kept.status, 200, JSON.stringify(kept.body));
-  const todo = await send(`/api/dashboard/inbox/${inbox[1].id}/keep`, "POST", { stage: "todo" }, "dash-keep-000002");
-  assert.equal(todo.status, 200, JSON.stringify(todo.body));
-  assert.equal((await send(`/api/dashboard/inbox/${inbox[0].id}/keep`, "POST", { stage: "todo" }, "dash-keep-000003")).body.outcome, "kept", "keeping twice makes nothing new");
+  assert.equal(idsIn(added.text).length, 2);
+  assert.equal((await apply(ops, "collect-run-000001")).text, added.text, "a resent key adds nothing and replays the answer");
+  assert.equal((await send("/api/dashboard/inbox", "POST", { title: "Seed catalogue order" }, "dash-own-000001")).status, 404, "there is no inbox to file into");
 
   const after = await dash();
-  assert.equal(after.inbox.length, 0);
   const gate = after.tasks.find((t) => t.title.startsWith("Fix the sticking"));
-  assert.deepEqual([gate.stage, gate.body, gate.links.length, gate.createdFrom.source], ["todo", "The latch jams on \"#12\" after rain. Two people hit it this week.", 2, "Notion · Garden committee sync · 23 Oct"], "the context becomes the thread's notes");
-  assert.equal(after.tasks.find((t) => t.title.startsWith("Reset")).stage, "todo");
-  assert.equal(after.tasks.find((t) => t.title.startsWith("Reset")).createdFrom.quote, FROM.quote);
+  assert.deepEqual([gate.stage, gate.dispatched, gate.body, gate.links.length, gate.createdFrom.source, gate.area], ["implementing", true, "The latch jams on \"#12\" after rain. Two people hit it this week.", 2, "Notion · Garden committee sync · 23 Oct", "work"], "the context becomes the thread's notes, and the area is guessed from the source");
+  const timer = after.tasks.find((t) => t.title.startsWith("Reset"));
+  assert.deepEqual([timer.stage, timer.createdFrom.quote], ["implementing", FROM.quote]);
 });
 
-test("dashboard_add_items takes tasks only, refuses a bad item and writes none of the batch", async () => {
-  const before = (await dash()).inbox.length;
-  const bad = await call("dashboard_add_items", { key: "collect-bad-00001", items: [{ title: "Fine on its own", from: FROM }, { title: "No source" }] });
+test("add takes tasks only, refuses a bad one and writes none of the batch", async () => {
+  const before = (await dash()).tasks.length;
+  const bad = await apply([{ op: "add", title: "Fine on its own", from: FROM }, { op: "add", title: "No source" }]);
   assert.equal(bad.isError, true);
-  assert.match(bad.text, /items\[1\]\.from/);
-  assert.match((await call("dashboard_add_items", { key: "collect-bad-00002", items: [{ kind: "update", title: "y", from: FROM }] })).text, /items\[0\]\.kind is task/);
-  assert.match((await call("dashboard_add_items", { key: "collect-bad-00003", items: [{ title: "x", from: FROM, links: [{ kind: "jira", ref: "X-1" }] }] })).text, /kind is one of linear/);
-  assert.match((await call("dashboard_add_items", { key: "collect-bad-00004", items: [{ title: "x", area: "hobby", from: FROM }] })).text, /area is work or personal/);
-  const long = await call("dashboard_add_items", { key: "collect-bad-00005", items: [{ title: "Long context", context: "x".repeat(900), from: FROM }] });
-  assert.equal(long.isError, false);
-  const row = (await dash()).inbox.find((i) => i.title === "Long context");
-  assert.equal(row.context.length, 400, "context is cut to a line or two");
-  await send(`/api/dashboard/inbox/${row.id}/drop`, "POST", {}, "dash-drop-long-01");
-  assert.equal((await dash()).inbox.length, before);
+  assert.match(bad.text, /ops\[1\] \(add\): from is required/);
+  assert.match((await apply([{ op: "add", title: "x", from: FROM, links: [{ kind: "jira", ref: "X-1" }] }])).text, /kind is one of linear/);
+  assert.match((await apply([{ op: "add", title: "x", area: "hobby", from: FROM }])).text, /area is work or personal/);
+  assert.match((await apply([{ op: "add", title: "x", from: FROM, to: "review" }])).text, /to is dispatch, todo or thinking/);
+  assert.equal((await dash()).tasks.length, before);
+  const long = await apply([{ op: "add", title: "Long context", context: "x".repeat(900), from: FROM, to: "todo" }]);
+  assert.equal(long.isError, false, long.text);
+  const row = (await dash()).tasks.find((t) => t.title === "Long context");
+  assert.equal(row.body.length, 400, "context is cut to a line or two");
+  await send(`/api/dashboard/tasks/${row.id}`, "PATCH", { stage: "dropped", cleared: true }, "dash-drop-long-01");
 });
 
 test("threads move between stages by hand; an older client's backlog and morning pick both mean to-do", async () => {
@@ -86,22 +80,17 @@ test("threads move between stages by hand; an older client's backlog and morning
   assert.equal((await send(`/api/dashboard/tasks/${gate.id}`, "PATCH", { stage: "nowhere" }, "dash-move-00004")).status, 400);
   assert.equal((await send(`/api/dashboard/tasks/${gate.id}`, "PATCH", { state: "claude" }, "dash-move-00006")).body.stage, "review", "the old state field is ignored, not an error");
 
-  const own = await send("/api/dashboard/inbox", "POST", { title: "Seed catalogue order" }, "dash-own-000001");
-  assert.equal(own.status, 201);
-  assert.equal((await send(`/api/dashboard/inbox/${own.body.id}/drop`, "POST", {}, "dash-drop-00001")).status, 200);
-  assert.equal((await send(`/api/dashboard/inbox/${own.body.id}/keep`, "POST", {}, "dash-keep-dropped")).body.outcome, "dropped", "a dropped item can't be kept later");
-  assert.equal((await dash()).tasks.some((t) => t.title === "Seed catalogue order"), false);
 });
 
 test("dashboard_read gives the board by stage as Markdown, and one thread in full", async () => {
-  await call("dashboard_add_items", { key: "collect-read-0001", items: [{ title: "Rain gauge reading", context: "Mara asked for last week's numbers.", from: { source: "Notion · Garden committee sync · 23 Oct" } }] });
+  await apply([{ op: "add", title: "Rain gauge reading", context: "Mara asked for last week's numbers.", from: { source: "Notion · Garden committee sync · 23 Oct" }, to: "todo" }]);
   const all = await call("dashboard_read");
   assert.equal(all.isError, false, all.text);
   assert.match(all.text, /^# Dashboard · /);
-  assert.match(all.text, /Inbox 1 · To-do \d+ · Thinking \d+ · Decide \d+ · Implementing \d+ · Review 1/);
+  assert.match(all.text, /\nTo-do 1 · Thinking \d+ · Decide \d+ · Implementing \d+ · Review 1/);
   assert.match(all.text, /## Review\n### Fix the sticking gate on "#12" · t_\w+ · work\nLinks: github trynolan\/nolan#1438 <https:\/\/github\.com\/trynolan\/nolan\/pull\/1438>\nFrom: Notion · Garden committee sync · 23 Oct\n\nThe latch jams/);
-  assert.match(all.text, /## Inbox\n- in_\w+ · "Rain gauge reading" · from Notion · Garden committee sync · 23 Oct\n  Mara asked for last week's numbers\./);
-  assert.doesNotMatch(all.text, /Scratch pad|## Sources/);
+  assert.match(all.text, /## To-do\n### Rain gauge reading · t_\w+ · work\nFrom: Notion · Garden committee sync · 23 Oct\n\nMara asked for last week's numbers\./);
+  assert.doesNotMatch(all.text, /Inbox|Scratch pad|## Sources/);
 
   const one = await call("dashboard_read", { task: "Reset the shared timer for bed six" });
   assert.match(one.text, /^### Reset the shared timer for bed six · t_\w+ · work\nFrom: Slack · #beds · Mara — "the valves are replaced/);
@@ -109,32 +98,20 @@ test("dashboard_read gives the board by stage as Markdown, and one thread in ful
   assert.match((await call("dashboard_read", { task: "nope" })).text, /No task "nope"/);
 });
 
-test("an inbox item is edited before it is kept, and an item from before of another kind keeps as a task", async () => {
-  const own = await send("/api/dashboard/inbox", "POST", { title: "Investigate late deliveries" }, "dash-edit-own-001");
-  const edited = await send(`/api/dashboard/inbox/${own.body.id}`, "PATCH", { title: "Investigate late compost deliveries", context: "Deliveries land hours late." }, "dash-edit-0001");
-  assert.equal(edited.status, 200, JSON.stringify(edited.body));
-  const later = await send(`/api/dashboard/inbox/${own.body.id}`, "PATCH", { area: "work" }, "dash-edit-0002");
-  assert.deepEqual([later.body.title, later.body.area], ["Investigate late compost deliveries", "work"], "a later edit to another field keeps the first");
-  assert.equal((await send(`/api/dashboard/inbox/${own.body.id}`, "PATCH", { kind: "fragment" }, "dash-edit-0003")).body.kind, "task", "there is only one kind of item now");
-  const kept = await send(`/api/dashboard/inbox/${own.body.id}/keep`, "POST", {}, "dash-edit-keep-1");
-  const t = (await dash()).tasks.find((x) => x.id === kept.body.result);
-  assert.deepEqual([t.title, t.body, t.stage, t.area], ["Investigate late compost deliveries", "Deliveries land hours late.", "todo", "work"]);
-  assert.equal((await send(`/api/dashboard/inbox/${own.body.id}`, "PATCH", { title: "too late" }, "dash-edit-0004")).status, 400, "a triaged item can't be edited");
-  const odd = await send("/api/dashboard/inbox", "POST", { title: "Odd stage" }, "dash-edit-own-002");
-  assert.equal((await send(`/api/dashboard/inbox/${odd.body.id}/keep`, "POST", { stage: "done" }, "dash-edit-keep-2")).status, 400, "an item can only be kept into an open stage");
-
-  // Items an older routine left in the inbox as updates or fragments still keep, as plain tasks.
-  assert.equal((await send("/api/dashboard/inbox", "POST", { kind: "update", title: "x", from: FROM }, "dash-old-kind-000")).status, 400, "nothing new of the old kinds comes in");
-  const db = new DatabaseSync(server.db, { timeout: 5000 });
-  try {
-    db.prepare("INSERT INTO dashboard_inbox (id,kind,item,at) VALUES (?,?,?,?)").run("in_oldupd01", "update",
-      JSON.stringify({ kind: "update", task: "t_gone", text: "Mara wants the seed count first.\nThen the rota.", from: FROM, links: [] }), Date.now());
-  } finally { db.close(); }
-  assert.ok((await dash()).inbox.some((i) => i.id === "in_oldupd01"));
-  const asTask = await send("/api/dashboard/inbox/in_oldupd01/keep", "POST", {}, "dash-old-kind-002");
-  assert.equal(asTask.status, 200, JSON.stringify(asTask.body));
-  const made = (await dash()).tasks.find((x) => x.id === asTask.body.result);
-  assert.deepEqual([made.title, made.body], ["Mara wants the seed count first.", "Mara wants the seed count first.\nThen the rota."]);
+test("dashboard_read shows the notepad, each line marked with the thread made from it, so a run adds only what is new", async () => {
+  const pad = (await server.api("/api/dashboard/pad")).body as { rev: number };
+  await server.api("/api/dashboard/pad", { method: "PUT", body: JSON.stringify({ text: "# Thoughts\n- Investigate late deliveries\n\n  - [ ] Mara wants the seed count first\nthe light is nice today\n" }),
+    headers: { "Content-Type": "application/json", "Idempotency-Key": "dash-pad-read-01", "If-Match": `"${pad.rev}"` } });
+  const before = (await call("dashboard_read")).text;
+  assert.match(before, /## Notepad \(a line marked → already has its thread\)\n# Thoughts\n- Investigate late deliveries\n  - \[ \] Mara wants the seed count first\nthe light is nice today/);
+  const made = await apply([
+    { op: "add", title: "Investigate late compost deliveries", area: "work", from: { source: "Notepad", quote: "Investigate late deliveries" }, to: "todo" },
+    { op: "add", title: "Mara wants the seed count first", area: "work", from: { source: "Notepad", quote: "- [ ] Mara wants the seed count first" }, to: "todo" },
+  ]);
+  const [a, b] = idsIn(made.text);
+  const after = (await call("dashboard_read")).text;
+  assert.match(after, new RegExp(`\n- Investigate late deliveries → ${a} \\(todo\\)\n  - \\[ \\] Mara wants the seed count first → ${b} \\(todo\\)\nthe light is nice today`), "a quote matches its line whatever the bullet or spacing");
+  assert.doesNotMatch((await call("dashboard_read", { stages: ["todo"] })).text, /## Notepad/, "a narrowed read leaves it out");
 });
 
 test("done and dropped threads go to the archive and come back to to-do", async () => {
@@ -146,27 +123,25 @@ test("done and dropped threads go to the archive and come back to to-do", async 
   await send(`/api/dashboard/tasks/${b.id}`, "PATCH", { stage: "dropped", cleared: true }, "dash-done-00002");
   const board = await dash();
   assert.equal(board.tasks.some((t) => t.id === a.id || t.id === b.id), false, "cleared threads leave the board");
-  assert.equal(board.archived, 2);
+  assert.equal(board.archived, 3, "with the long-context thread dropped earlier");
   assert.doesNotMatch((await call("dashboard_read")).text, /### Investigate late/, "an ended thread is only a line under Handled");
   assert.match((await call("dashboard_read", { done_since: "2020-01-01" })).text, /## Done\n### Investigate late compost deliveries · t_\w+ · work · archived/);
-  assert.deepEqual((await archive()).tasks.map((t) => t.id).sort(), [a.id, b.id].sort());
+  assert.deepEqual((await archive()).tasks.map((t) => t.id).filter((id) => id === a.id || id === b.id).sort(), [a.id, b.id].sort());
   const back = await send(`/api/dashboard/tasks/${a.id}`, "PATCH", { cleared: false, stage: "todo" }, "dash-done-00003");
   assert.deepEqual([back.body.clearedAt, back.body.stage], [null, "todo"]);
   assert.ok((await dash()).tasks.some((t) => t.id === a.id), "a restored thread is back on the board");
 });
 
 test("every thread is work or personal: guessed from its source, set by the agent or the page, and dashboard_read filters by it", async () => {
-  const r = await call("dashboard_add_items", { key: "collect-area-0001", items: [
-    { title: "Area from Slack", from: { source: "Slack · #beds · 24 Oct" } },
-    { title: "Area from a brain dump", from: { source: "Notion · Personal brain dump · 22 Oct" } },
-    { title: "Area said outright", area: "work", from: { source: "Notion · Personal brain dump · 22 Oct" } },
-  ] });
+  const r = await apply([
+    { op: "add", title: "Area from Slack", from: { source: "Slack · #beds · 24 Oct" }, to: "todo" },
+    { op: "add", title: "Area from a brain dump", from: { source: "Notion · Personal brain dump · 22 Oct" }, to: "todo" },
+    { op: "add", title: "Area said outright", area: "work", from: { source: "Notion · Personal brain dump · 22 Oct" }, to: "todo" },
+  ]);
   assert.equal(r.isError, false, r.text);
-  const inbox = (await dash()).inbox.filter((i) => String(i.title).startsWith("Area "));
-  assert.deepEqual(inbox.map((i) => i.area), ["work", "personal", "work"]);
-  const moved = await send(`/api/dashboard/inbox/${inbox[1].id}`, "PATCH", { area: "work" }, "dash-area-edit-01");
-  assert.equal(moved.body.area, "work", "triage can change the area before keeping");
-  for (const i of inbox) await send(`/api/dashboard/inbox/${i.id}/keep`, "POST", {}, `dash-area-keep-${i.id.slice(3)}`);
+  const made = (await dash()).tasks.filter((t) => String(t.title).startsWith("Area "));
+  assert.deepEqual(made.map((t) => t.area), ["work", "personal", "work"]);
+  assert.equal((await send(`/api/dashboard/tasks/${made[1].id}`, "PATCH", { area: "work" }, "dash-area-edit-01")).body.area, "work");
   const tasks = (await dash()).tasks.filter((t) => t.title.startsWith("Area "));
   assert.ok(tasks.length === 3 && tasks.every((t) => t.area === "work"));
   const back = await send(`/api/dashboard/tasks/${tasks[0].id}`, "PATCH", { area: "personal" }, "dash-area-move-01");
@@ -205,34 +180,34 @@ test("the notepad is one document: a write on an older rev is a 409 carrying the
   const put = (text: unknown, rev: number | null, key: string) => server.api("/api/dashboard/pad", {
     method: "PUT", body: JSON.stringify({ text }), headers: { "Content-Type": "application/json", "Idempotency-Key": key, ...(rev === null ? {} : { "If-Match": `"${rev}"` }) },
   });
-  assert.deepEqual((await server.api("/api/dashboard/pad")).body, { text: "", rev: 0 });
-  const first = await put("- the chat drag sticks at the top\n", 0, "pad-write-000001");
-  assert.deepEqual([first.status, first.body], [200, { text: "- the chat drag sticks at the top\n", rev: 1 }]);
-  assert.deepEqual((await put("- the chat drag sticks at the top\n", 0, "pad-write-000001")).body, first.body, "a resent key replays the answer");
+  const r0 = ((await server.api("/api/dashboard/pad")).body as { rev: number }).rev;
+  const first = await put("- the chat drag sticks at the top\n", r0, "pad-write-000001");
+  assert.deepEqual([first.status, first.body], [200, { text: "- the chat drag sticks at the top\n", rev: r0 + 1 }]);
+  assert.deepEqual((await put("- the chat drag sticks at the top\n", r0, "pad-write-000001")).body, first.body, "a resent key replays the answer");
 
-  const other = await put("- the chat drag sticks at the top\n- a second tab's line\n", 1, "pad-write-000002");
-  assert.equal(other.body.rev, 2);
-  const stale = await put("- the chat drag sticks at the top\n- this tab's line\n", 1, "pad-write-000003");
+  const other = await put("- the chat drag sticks at the top\n- a second tab's line\n", r0 + 1, "pad-write-000002");
+  assert.equal(other.body.rev, r0 + 2);
+  const stale = await put("- the chat drag sticks at the top\n- this tab's line\n", r0 + 1, "pad-write-000003");
   assert.equal(stale.status, 409);
-  assert.deepEqual(stale.body.conflict, { rev: 2, value: { text: "- the chat drag sticks at the top\n- a second tab's line\n", rev: 2 } });
+  assert.deepEqual(stale.body.conflict, { rev: r0 + 2, value: { text: "- the chat drag sticks at the top\n- a second tab's line\n", rev: r0 + 2 } });
   assert.equal((await server.api("/api/dashboard/pad")).body.text, "- the chat drag sticks at the top\n- a second tab's line\n");
 
-  assert.equal((await put(42, 2, "pad-write-000004")).status, 400, "text is text");
-  assert.equal((await put("x".repeat(200001), 2, "pad-write-000005")).status, 400, "too long is refused, never cut");
-  assert.equal((await server.api("/api/dashboard/pad")).body.rev, 2);
+  assert.equal((await put(42, r0 + 2, "pad-write-000004")).status, 400, "text is text");
+  assert.equal((await put("x".repeat(200001), r0 + 2, "pad-write-000005")).status, 400, "too long is refused, never cut");
+  assert.equal((await server.api("/api/dashboard/pad")).body.rev, r0 + 2);
 });
 
 test("dashboard_read lists what you dropped or finished in the last 7 days, by source, so the routine doesn't add it again", async () => {
-  const added = await call("dashboard_add_items", { key: "handled-run-000001", items: [{ title: "Reply to Mara on bed sizes", from: FROM, links: [{ kind: "slack", ref: "#north-beds", url: "https://example.slack.com/archives/C9/p9" }] }] });
+  const added = await apply([{ op: "add", title: "Reply to Mara on bed sizes", from: FROM, to: "todo", links: [{ kind: "slack", ref: "#north-beds", url: "https://example.slack.com/archives/C9/p9" }] }]);
   assert.equal(added.isError, false, added.text);
-  const item = (await dash()).inbox.find((i) => i.title === "Reply to Mara on bed sizes");
-  assert.equal((await send(`/api/dashboard/inbox/${item.id}/drop`, "POST", {}, "dash-handled-01")).status, 200);
+  assert.equal((await apply([{ op: "move", id: idsIn(added.text)[0], to: "dropped", because: "already answered" }])).isError, false);
   await send("/api/dashboard/tasks", "POST", { id: "t_handled0001", title: "Rotate the staging key", area: "work", stage: "todo", links: [{ kind: "linear", ref: "TRY-902", url: "https://linear.app/x/issue/TRY-902" }] }, "dash-handled-02");
   await send("/api/dashboard/tasks/t_handled0001", "PATCH", { stage: "done", cleared: true }, "dash-handled-03");
   const db = new DatabaseSync(server.db, { timeout: 5000 });
   try {
-    db.prepare("INSERT INTO dashboard_inbox (id,kind,item,at,handled_at,outcome) VALUES (?,?,?,?,?,?)").run("in_oldhandled", "task",
-      JSON.stringify({ kind: "task", title: "Dropped long ago", from: FROM, links: [] }), Date.now() - 9 * 86_400_000, Date.now() - 8 * 86_400_000, "dropped");
+    const old = db.prepare("INSERT INTO dashboard_inbox (id,kind,item,at,handled_at,outcome) VALUES (?,?,?,?,?,?)");
+    old.run("in_oldhandled", "task", JSON.stringify({ kind: "task", title: "Dropped long ago", from: FROM, links: [] }), Date.now() - 9 * 86_400_000, Date.now() - 8 * 86_400_000, "dropped");
+    old.run("in_lastinbox", "task", JSON.stringify({ kind: "task", title: "Dropped from the old inbox", from: FROM, links: [] }), Date.now() - 3 * 86_400_000, Date.now() - 2 * 86_400_000, "dropped");
   } finally { db.close(); }
   const text = (await call("dashboard_read")).text;
   const handled = text.slice(text.indexOf("## Handled in the last 7 days"));
@@ -240,5 +215,6 @@ test("dashboard_read lists what you dropped or finished in the last 7 days, by s
   assert.match(handled, /\nSlack\n(?:- .*\n)*- dropped \d{4}-\d\d-\d\d · "Reply to Mara on bed sizes" · #north-beds <https:\/\/example\.slack\.com\/archives\/C9\/p9>/);
   assert.match(handled, /- done \d{4}-\d\d-\d\d · "Rotate the staging key" · TRY-902 <https:\/\/linear\.app\/x\/issue\/TRY-902>/);
   assert.doesNotMatch(handled, /Dropped long ago/, "an item handled 8 days ago isn't listed");
+  assert.match(handled, /- dropped \d{4}-\d\d-\d\d · "Dropped from the old inbox"/, "what the old inbox dropped this week still counts as handled");
   assert.doesNotMatch((await call("dashboard_read", { stages: ["todo"] })).text, /## Handled/, "a read narrowed to stages leaves it out");
 });

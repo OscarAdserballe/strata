@@ -16,7 +16,7 @@ async function call(name: string, args: Record<string, unknown> = {}): Promise<{
   return { text: res.content[0].text as string, isError: !!res.isError };
 }
 const apply = (ops: unknown[]) => call("dashboard_apply", { key: `apply-${++k}-${Date.now()}`, ops });
-const dash = async () => (await server.api("/api/dashboard")).body as { tasks: any[]; inbox: any[] };
+const dash = async () => (await server.api("/api/dashboard")).body as { tasks: any[]; inbox?: unknown };
 const archived = async () => ((await server.api("/api/dashboard/archive")).body as { tasks: any[] }).tasks;
 const FROM = { source: "Slack · #beds · Mara", quote: "nobody reset the timer" };
 const idsIn = (text: string, prefix: string) => [...text.matchAll(new RegExp(`\\b${prefix}[A-Za-z0-9]+`, "g"))].map((m) => m[0]);
@@ -27,23 +27,28 @@ test("setup", async () => {
   token = ((await server.api("/api/agent/tokens", { method: "POST", body: JSON.stringify({ name: "apply", write: true }) })).body as { token: string }).token;
 });
 
-test("an agent drops what it filed, and keeps the rest in to-do or thinking, in one call", async () => {
+test("an added task goes straight to Dispatch, or into to-do or thinking when asked; there is no inbox", async () => {
   const added = await apply([
-    { op: "add", title: "Duplicate podcast episode", from: FROM },
     { op: "add", title: "Reset the timer", from: FROM },
+    { op: "add", title: "An older routine's inbox add", from: FROM, to: "inbox" },
     { op: "add", title: "Measure the shelf", from: { source: "You" }, to: "thinking" },
+    { op: "add", title: "Later, maybe", from: FROM, to: "todo" },
   ]);
   assert.equal(added.isError, false, added.text);
-  const [dup, timer] = idsIn(added.text, "in_");
-  const moved = await apply([{ op: "move", id: dup, to: "dropped", because: "already on the board" }, { op: "move", id: timer, to: "todo" }]);
-  assert.equal(moved.isError, false, moved.text);
+  assert.deepEqual(idsIn(added.text, "in_"), [], "nothing lands in an inbox");
   const d = await dash();
-  assert.equal(d.inbox.some((i) => i.id === dup || i.id === timer), false, "both left the inbox");
-  const kept = d.tasks.find((t) => t.title === "Reset the timer");
-  assert.equal(kept.stage, "todo");
-  assert.match(kept.updates.at(-1).text, /^Kept in todo by Claude$/);
-  assert.equal(kept.updates.at(-1).from.source, "Claude");
-  assert.equal(d.tasks.find((t) => t.title === "Measure the shelf").stage, "thinking", "add with to makes a thread directly");
+  assert.equal(d.inbox, undefined, "the board has no inbox");
+  const timer = d.tasks.find((t) => t.title === "Reset the timer");
+  assert.equal(timer.stage, "implementing");
+  assert.equal(timer.dispatched, true);
+  assert.match(timer.updates.at(-1).text, /^Added to Dispatch by Claude$/);
+  assert.equal(timer.updates.at(-1).from.source, "Claude");
+  assert.equal(d.tasks.find((t) => t.title === "An older routine's inbox add").stage, "implementing", "to: inbox means Dispatch now");
+  assert.equal(d.tasks.find((t) => t.title === "Measure the shelf").stage, "thinking");
+  assert.equal(d.tasks.find((t) => t.title === "Later, maybe").stage, "todo");
+  const board = JSON.parse((await call("dashboard_read", { as: "json" })).text) as { id: string; stage: string }[];
+  assert.ok(board.some((t) => t.id === timer.id && t.stage === "implementing"), "a run sees it waiting in implementing");
+  assert.match((await apply([{ op: "move", id: "in_abcd1234", to: "todo" }])).text, /id is a t_ thread/);
 });
 
 test("move to dropped is delete: off the board, in the archive, and the reader brings it back", async () => {
@@ -76,11 +81,11 @@ test("send dispatches a thread at once, with the brief in its notes; Dispatch-on
 });
 
 test("all or nothing: one bad op writes none, and a resent key replays", async () => {
-  const before = (await dash()).inbox.length;
+  const before = (await dash()).tasks.length;
   const bad = await apply([{ op: "add", title: "Should not land", from: FROM }, { op: "move", id: "t_nothere", to: "todo" }]);
   assert.equal(bad.isError, true);
   assert.match(bad.text, /ops\[1\] \(move\): No thread t_nothere\. Nothing was applied\./);
-  assert.equal((await dash()).inbox.length, before, "the add before it rolled back");
+  assert.equal((await dash()).tasks.length, before, "the add before it rolled back");
 
   const args = { key: "apply-replay-000001", ops: [{ op: "pad", text: "Remember the measurements." }] };
   const once = await call("dashboard_apply", args);
@@ -93,25 +98,10 @@ test("all or nothing: one bad op writes none, and a resent key replays", async (
 });
 
 test("each op leaves the board as the reader's own route does", async () => {
-  const pair = async (title: string) => {
-    const r = await apply([{ op: "add", title, from: FROM }, { op: "add", title, from: FROM }]);
-    return idsIn(r.text, "in_") as [string, string];
-  };
-  const item = async (id: string) => (await dash()).inbox.find((i) => i.id === id);
   const task = async (title: string) => (await dash()).tasks.filter((t) => t.title === title);
-
-  // edit an inbox item
-  const [a, b] = await pair("Edit me");
-  await send(`/api/dashboard/inbox/${a}`, "PATCH", { title: "Edited", context: "Now with context" });
-  await apply([{ op: "edit", id: b, title: "Edited", context: "Now with context" }]);
-  assert.deepEqual(same(await item(b)), same(await item(a)), "edit = PATCH inbox/:id");
-
-  // keep in thinking
-  const [c, d] = await pair("Keep me");
-  await send(`/api/dashboard/inbox/${c}/keep`, "POST", { stage: "thinking" });
-  await apply([{ op: "move", id: d, to: "thinking" }]);
-  const [byYou, byAgent] = await task("Keep me");
-  assert.deepEqual(same(byAgent), same(byYou), "move = POST inbox/:id/keep");
+  const byYou = { id: "t_byyou0001" };
+  await send("/api/dashboard/tasks", "POST", { id: byYou.id, title: "Keep me", area: "work", stage: "thinking" });
+  const byAgent = { id: idsIn((await apply([{ op: "add", title: "Keep me", from: { source: "You" }, area: "work", to: "thinking" }])).text, "t_")[0] };
 
   // edit and move a thread
   await send(`/api/dashboard/tasks/${byYou.id}`, "PATCH", { title: "Kept and renamed", body: "New notes", stage: "review" });
@@ -126,12 +116,6 @@ test("each op leaves the board as the reader's own route does", async () => {
   assert.equal(gone.length, 2);
   assert.deepEqual(same(gone[1]), same(gone[0]), "move done = the page's Done");
 
-  // drop
-  const [e, f] = await pair("Drop me");
-  await send(`/api/dashboard/inbox/${e}/drop`, "POST", {});
-  await apply([{ op: "move", id: f, to: "dropped" }]);
-  assert.equal(await item(e), undefined);
-  assert.equal(await item(f), undefined, "move dropped = POST inbox/:id/drop");
 });
 
 test("the old tool names still answer, for a release", async () => {

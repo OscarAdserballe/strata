@@ -1,7 +1,7 @@
-// The dashboard: threads you move through to-do, thinking and review, fed by an inbox you triage.
+// The dashboard: threads you move through to-do, thinking and review; new work goes straight to Dispatch.
 // Every write here runs inside a caller's commit, so nothing awaits.
 import { genId, now, parseJson } from "../../platform/db/sql.ts";
-import { dashboardRepo as q, type InboxRow, type TaskRow, type UpdateRow } from "./repo.ts";
+import { dashboardRepo as q, type TaskRow, type UpdateRow } from "./repo.ts";
 
 export class DashError extends Error { httpStatus = 400; }
 const fail = (msg: string): never => { throw new DashError(msg); };
@@ -58,7 +58,7 @@ function checkFrom(raw: unknown, field: string): From {
   return { source: str(o.source, `${field}.source`, MAX.source, true)!, ...(url ? { url } : {}), ...(o.quote ? { quote: str(o.quote, `${field}.quote`, MAX.quote) } : {}) };
 }
 
-/** Checks one inbox item's shape; returns it normalized. */
+/** Checks one added task's shape; returns it normalized. */
 export function checkItem(raw: unknown, at: string): Item {
   const o = (raw ?? {}) as Record<string, unknown>;
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) fail(`${at} is an object.`);
@@ -69,20 +69,6 @@ export function checkItem(raw: unknown, at: string): Item {
   const title = str(o.title, `${at}.title`, MAX.title, true)!;
   const body = str(o.body, `${at}.body`, MAX.body) ?? context ?? "";
   return { kind: "task", title, body, ...(context ? { context } : {}), area: o.area ? String(o.area) : guessArea(from.source), links: checkLinks(o.links, `${at}.links`), from };
-}
-
-/** An item an older routine left in the inbox as an update or fragment reads as a plain task, so it can still be kept. */
-function stored(row: InboxRow): Record<string, unknown> {
-  const it = parseJson<Record<string, unknown>>(row.item, {});
-  if (row.kind === "task" && it.kind === "task") return it;
-  const text = typeof it.text === "string" ? it.text : "";
-  const { kind: _kind, task: _task, parent: _parent, directions: _directions, fragment: _fragment, wantsMore: _wantsMore, why: _why, ...rest } = it;
-  return { ...rest, kind: "task", title: it.title ?? text.split("\n")[0], body: it.body ?? text };
-}
-
-export function addItems(items: Item[]): string[] {
-  const t = now();
-  return items.map((it) => { const id = genId("in_"); q.insInbox.run(id, it.kind, JSON.stringify(it), t); return id; });
 }
 
 function insertTask(f: { id?: string; title: string; body: string; links: Link[]; from?: From | null; area?: string; stage?: string }): string {
@@ -98,34 +84,9 @@ const checkOpenStage = (v: unknown, fallback: string): string => {
   return stage;
 };
 
-const EDITABLE = ["title", "context", "body", "area"] as const;
-
-/** Changes an open inbox item's fields before it is kept; each field is optional, so edits never undo each other. */
-export function editItem(id: string, b: Record<string, unknown>): Record<string, unknown> {
-  const row = q.inboxItem.get(id) ?? fail(`No inbox item ${id}.`);
-  if (row.handled_at) fail("That item is already triaged.");
-  const next = stored(row);
-  for (const k of EDITABLE) if (b[k] !== undefined) next[k] = b[k];
-  const out = checkItem(next, "item");
-  q.setInbox.run("task", JSON.stringify(out), id);
-  return { ...out, id, at: row.at };
-}
-
-/** Keeps an inbox item as a thread in to-do, or the open stage asked for. Edits from triage apply first. */
-export function keepItem(id: string, edits: Record<string, unknown> = {}): { outcome: string; result: string } {
-  const row = q.inboxItem.get(id) ?? fail(`No inbox item ${id}.`);
-  if (row.handled_at) return { outcome: row.outcome ?? "kept", result: row.result_id ?? "" };
-  const { stage: to, ...fields } = edits;
-  const stage = checkOpenStage(to, "todo");
-  const it = checkItem({ ...stored(row), ...fields }, "item");
-  const result = insertTask({ title: it.title, body: it.body, links: it.links, from: it.from, area: it.area, stage });
-  q.handleInbox.run(now(), "kept", result, id);
-  return { outcome: "kept", result };
-}
-
-export function dropItem(id: string): void {
-  const row = q.inboxItem.get(id) ?? fail(`No inbox item ${id}.`);
-  if (!row.handled_at) q.handleInbox.run(now(), "dropped", null, id);
+/** A task an agent adds becomes a thread at once, in to-do or thinking; ops.ts sends one meant for Dispatch on from there. */
+export function addThread(it: Item, stage: "todo" | "thinking"): string {
+  return insertTask({ title: it.title, body: it.body, links: it.links, from: it.from, area: it.area, stage });
 }
 
 /** A thread you write yourself, from the page. The page mints the id, so a resent create is a no-op. */
@@ -189,11 +150,6 @@ export function taskView(t: TaskRow, ups: UpdateRow[], dispatched = false): Task
     links: parseJson<Link[]>(t.links, []), createdFrom: parseJson<From | null>(t.created_from, null),
     createdAt: t.created_at, updatedAt: t.updated_at, clearedAt: t.cleared_at, area: t.area ?? "personal", dispatched, updates: ups.map(updateView) };
 }
-export function inboxView(r: InboxRow): Record<string, unknown> & { id: string; at: number; kind: string } {
-  const it = parseJson<Record<string, unknown>>(r.item, {});
-  return { ...it, area: it.area ?? guessArea((it.from as From | undefined)?.source), id: r.id, at: r.at, kind: r.kind };
-}
-
 // A thread's updates: notes older agents sent, and a line for each thing an agent did to it through dashboard_apply.
 function withUpdates(rows: TaskRow[]): TaskView[] {
   const byTask = new Map<string, UpdateRow[]>();
@@ -208,18 +164,18 @@ export const DASHBOARD_LINKS: { label: string; url: string }[] = (process.env.ST
   .map((s) => { const i = s.indexOf("="); return { label: s.slice(0, i).trim(), url: s.slice(i + 1).trim() }; })
   .filter((l) => l.label && /^https?:\/\//.test(l.url));
 
-/** The board: every thread not cleared, the open inbox, and how many are in the archive. */
-export function snapshot(): { rev: number; tasks: TaskView[]; inbox: ReturnType<typeof inboxView>[]; archived: number; links: { label: string; url: string }[] } {
+/** The board: every thread not cleared, and how many are in the archive. */
+export function snapshot(): { rev: number; tasks: TaskView[]; archived: number; links: { label: string; url: string }[] } {
   const all = q.allTasks.all();
   const live = all.filter((t) => t.cleared_at === null);
-  return { rev: q.dashRev.get()!.rev, tasks: withUpdates(live), inbox: q.inboxOpen.all().map(inboxView), archived: all.length - live.length, links: DASHBOARD_LINKS };
+  return { rev: q.dashRev.get()!.rev, tasks: withUpdates(live), archived: all.length - live.length, links: DASHBOARD_LINKS };
 }
 
 export interface Handled { outcome: string; at: number; title: string; source: string; link: Link | null }
 const firstLink = (links: unknown, from: From | null | undefined): Link | null =>
   (Array.isArray(links) && links.length ? (links[0] as Link) : null) ?? (from?.url ? { kind: "web", ref: from.source, url: from.url } : null);
 
-/** What the reader dealt with since a time: inbox items dropped and threads done or dropped, so the routine doesn't add them again. */
+/** What the reader dealt with since a time: threads done or dropped (and items the old inbox dropped), so the routine doesn't add them again. */
 export function handledSince(at: number): Handled[] {
   const items = q.inboxDroppedSince.all(at).map((r): Handled => {
     const it = parseJson<{ title?: string; text?: string; links?: unknown; from?: From }>(r.item, {});
