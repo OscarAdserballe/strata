@@ -14,6 +14,7 @@ import { TreeView } from "../../engines/tree/TreeView.tsx";
 import { FIND_CAP } from "../../engines/find/find.ts";
 import SelectionMenu, { MarkChips } from "../../capabilities/annotate/SelectionMenu.tsx";
 import { TOUCH } from "../../platform/device.js";
+import { PICK_LABELS, pickMode } from "../../capabilities/annotate/mode.ts";
 import { drillView, useCardInHand, useDrill } from "./useDrill.ts";
 import type { DrillCard, DrillLive, DrillRoom, HeldPair } from "./useDrill.ts";
 import { useSplit } from "./split.ts";
@@ -143,6 +144,8 @@ export default function ReaderSurface(props: ReaderSurfaceProps) {
   useEffect(() => { if (card && revealed) turned.add(pair.deck, card.id); }, [card && card.id, revealed, pair.deck]);
   useEffect(() => { if (card && !revealed && card.type !== "mcq" && turned.has(pair.deck, card.id)) drill.setRevealed(true); }, [card && card.id]);
   const bar = useSyncExternalStore(barSlot.subscribe, barSlot.get);
+  const mode = useSyncExternalStore(pickMode.subscribe, pickMode.getSnapshot);
+  const pickVerb = mode === "read" ? "Mark" : PICK_LABELS[mode];
   const columnUp = solo || !!composer || (!!card && editing === card.id) || !!deckError || (!src && !onHome) || onHome;
   const bare = !columnUp;
   return (
@@ -201,7 +204,7 @@ export default function ReaderSurface(props: ReaderSurfaceProps) {
           {/* React never renders children here, so pdf.js canvases survive re-renders */}
           <div ref={pdfHostRef} style={{ display: !onHome && !showTree && src && src.kind === "pdf" ? "block" : "none" }} />
           {!onHome && !src ? <div className="page-col prose"><p className="empty">A blank pair — no source. The cards are on the left; drop a PDF or markdown file here, or press <kbd>h</kbd> to capture one from a link.</p></div> : null}
-          {marks.selMenu && !solo ? <SelectionMenu at={marks.selMenu} under={TOUCH} onMark={() => void marks.markSelection()} /> : null}
+          {marks.selMenu && !solo ? <SelectionMenu at={marks.selMenu} under={TOUCH} verb={pickVerb} onMark={marks.pressMenu} /> : null}
           {marks.chips && marks.chipOffer && !solo ? <MarkChips at={marks.chips} offer={marks.chipOffer} onAct={marks.chipAct} /> : null}
         </div>
         {onGenerate && bare && !find && !showTree ? <GenerateCards onGenerate={onGenerate} /> : null}

@@ -13,6 +13,7 @@ import { TOUCH } from "../../platform/device.js";
 import { begin as journey, end as arrived } from "../../platform/rum.ts";
 import { typing } from "../keys/registry.ts";
 import { chipKey, isMarkKey, type ChipAct, type ChipOffer } from "./chips.ts";
+import { actFor, pickMode } from "./mode.ts";
 import { asking, newAskId } from "../fold/asking.ts";
 import { openFoldCard } from "../card/doors.ts";
 import { pdfSelection, type PageTextIndex, type PdfRange } from "./selection.ts";
@@ -55,7 +56,8 @@ type Act = { type: "create" | "delete"; id: string; payload: MarkDraft & { note?
   | { type: "note"; id: string; before: string | null; after: string | null };
 type Failure = any;
 
-export function useMarks(reader: MarksReader, { pairIdx, loading, notesOnly = false }: { pairIdx: number; loading: boolean; notesOnly?: boolean }) {
+/** modes: the reader bar's Read / Highlight / Note / Ask / Card decides what a selection does; elsewhere it offers Mark */
+export function useMarks(reader: MarksReader, { pairIdx, loading, notesOnly = false, modes = false }: { pairIdx: number; loading: boolean; notesOnly?: boolean; modes?: boolean }) {
   const { pageRef, proseRef, pdfHostRef, docRef } = reader;
   const [selMenu, setSelMenu] = useState<SelMenu | null>(null);
   const [chips, setChips] = useState<Chips | null>(null);
@@ -120,7 +122,7 @@ export function useMarks(reader: MarksReader, { pairIdx, loading, notesOnly = fa
   }
   const selectionNow = () => pdfSelRef.current || liveSelRef.current || proseSelection(proseRef.current, docRef.current.maps, docRef.current.text);
 
-  async function markSelection() {
+  async function markSelection(then: "chips" | "note" | "none" = "chips") {
     journey("highlight");
     const st = reader.live();
     const id = st.activeId, s = st.src;
@@ -142,7 +144,8 @@ export function useMarks(reader: MarksReader, { pairIdx, loading, notesOnly = fa
     dropSelection();
     const act: Act = { type: "create", id: mid, payload };
     remember(id, act);
-    if (menu) setChips({ id: mid, x: menu.x, y: menu.under, fresh: true, at, own });
+    if (then === "note") setOpenMark({ id: mid, draft: "" });
+    else if (then === "chips" && menu) setChips({ id: mid, x: menu.x, y: menu.under, fresh: true, at, own });
     try { await saving; }
     catch (e) {
       // out of retries it may still have landed: re-read rather than make it twice
@@ -276,6 +279,24 @@ export function useMarks(reader: MarksReader, { pairIdx, loading, notesOnly = fa
     openFoldCard({ ...at, resourceId: st.src.id, quote }, st.src.kind);
   }
 
+  // the reader's mode decides what letting go of a selection does; Read keeps the menu
+  // the click that ends the drag would shut the note just opened
+  const actedOnPick = useRef(false);
+  function actOnPick(): boolean {
+    if (!modes) return false;
+    const act = actFor(pickMode.getSnapshot(), { ask: !notesOnly, card: !notesOnly });
+    if (!act) return false;
+    actedOnPick.current = true;
+    if (act === "highlight" || act === "note") { void markSelection(act === "note" ? "note" : "none"); return true; }
+    const at = pickedPlace(), own = liveSelRef.current?.own ?? null;
+    dropSelection();
+    if (!at) return true;
+    if (act === "ask") askAt(at); else cardAt(at, own);
+    return true;
+  }
+  // the touch menu's one button does what the mode does, since its handles are still moving when the selection first lands
+  function pressMenu() { if (!actOnPick()) void markSelection(); }
+
   // a live page's own words for a card are known only while picked, so a mark made there earlier offers no card
   const offerOf = (c: Chips): ChipOffer => {
     const live = reader.live().src?.kind === "html";
@@ -374,6 +395,7 @@ export function useMarks(reader: MarksReader, { pairIdx, loading, notesOnly = fa
 
   // one listener on the scroller: the spans are rebuilt on every repaint
   function onReaderClick(e: { target: EventTarget | null; clientX: number; clientY: number }) {
+    if (actedOnPick.current) { actedOnPick.current = false; return; }
     const t = e.target as Element | null;
     // the menu's own clicks land here too; do not read them as a click elsewhere
     if (t && t.closest && t.closest(".selmenu, .markchips")) return;
@@ -421,6 +443,7 @@ export function useMarks(reader: MarksReader, { pairIdx, loading, notesOnly = fa
     if (!r || (!r.width && !r.height)) { setSelMenu(null); return; }
     const z = zoomOf(pageRef.current) || 1;
     // never above the reader: a drag past the edge may have scrolled the start out of view
+    if (!TOUCH && actOnPick()) return;
     const R = (pageRef.current as HTMLElement).getBoundingClientRect();
     setSelMenu({ x: (r.left + r.width / 2) / z, y: Math.min(Math.max(r.top, R.top + 44), R.bottom) / z, under: Math.min(Math.max(r.bottom, R.top), R.bottom - 44) / z });
   }
@@ -510,12 +533,13 @@ export function useMarks(reader: MarksReader, { pairIdx, loading, notesOnly = fa
     return () => { clearTimeout(t); document.removeEventListener("selectionchange", onSel); };
   }, [loading]);
 
-  const onReaderDown = () => { pressedInReader.current = true; };
+  const onReaderDown = () => { pressedInReader.current = true; actedOnPick.current = false; };
 
   function offerLive(sel: LiveSelection | null, at: { left: number; top: number; width: number; height?: number } | null) {
     liveSelRef.current = sel;
     if (!sel || !at || !pageRef.current) { setSelMenu(null); return; }
     const z = zoomOf(pageRef.current) || 1;
+    if (!TOUCH && actOnPick()) return;
     const R = pageRef.current.getBoundingClientRect();
     const bottom = at.top + (at.height ?? 0);
     setSelMenu({ x: (at.left + at.width / 2) / z, y: Math.min(Math.max(at.top, R.top + 44), R.bottom) / z, under: Math.min(Math.max(bottom, R.top), R.bottom - 44) / z });
@@ -524,7 +548,7 @@ export function useMarks(reader: MarksReader, { pairIdx, loading, notesOnly = fa
   return {
     selMenu, chips, chipOffer: chips ? offerOf(chips) : null, chipAct, openMark, setOpenMark, openMarkRef,
     paintPdfMarks, lightPdfMarks,
-    markSelection, stepHistory, askHere, askLive,
+    markSelection, pressMenu, stepHistory, askHere, askLive,
     onReaderDown, onReaderClick, offerLive, offerMark, dropChips, saveNote, replyNote, dropMark,
   };
 }

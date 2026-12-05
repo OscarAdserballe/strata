@@ -6,6 +6,8 @@ export interface SelectionMenuProps {
   onMark(): void;
   /** on touch the native copy menu sits over the words, so this sits under them */
   under?: boolean;
+  /** the verb the mode gives the button; Mark in Read */
+  verb?: string;
 }
 
 // on touch, act from touchend: a tap collapses the selection before the click arrives
@@ -15,10 +17,10 @@ const press = (act: () => void) => ({
 });
 const hold = { onMouseDown: (e: { preventDefault(): void; stopPropagation(): void }) => { e.preventDefault(); e.stopPropagation(); } };
 
-export default function SelectionMenu({ at, onMark, under }: SelectionMenuProps) {
+export default function SelectionMenu({ at, onMark, under, verb = "Mark" }: SelectionMenuProps) {
   return (
     <div className={"selmenu" + (under ? " under" : "")} style={{ left: at.x, top: under ? at.under : at.y }} {...hold}>
-      <button title="mark these words (m)" {...press(onMark)}>Mark</button>
+      <button title={verb === "Mark" ? "mark these words (m)" : verb.toLowerCase() + " these words"} {...press(onMark)}>{verb}</button>
     </div>
   );
 }
