@@ -33,10 +33,6 @@ export const AGENT_WAY: Record<string, Way | Way[]> = {
   "PATCH /api/boards/:id/plan/milestones/:id": { apply: "set_milestone" },
   "PATCH /api/boards/:id/plan/places/:id": { apply: "place" },
 
-  "POST /api/dashboard/inbox": { dash: "add" },
-  "PATCH /api/dashboard/inbox/:id": { dash: "edit" },
-  "POST /api/dashboard/inbox/:id/keep": { dash: "move" },
-  "POST /api/dashboard/inbox/:id/drop": { dash: "move" },
   "POST /api/dashboard/tasks": { dash: "add" },
   "PATCH /api/dashboard/tasks/:id": [{ dash: "edit" }, { dash: "move" }],
   "PUT /api/dashboard/pad": { dash: "pad" },

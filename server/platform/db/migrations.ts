@@ -300,7 +300,35 @@ const MIGRATIONS: [name: string, run: () => void][] = [
     addColumn("dashboard_versions", "ask", "TEXT");
     addColumn("dashboard_versions", "heard", "TEXT");
   }],
+  ["dashboard-no-inbox", inboxToDispatch],
 ];
+
+// The inbox is gone: each item still waiting becomes a thread sent to Dispatch, as a new item now is, so a run writes its first page.
+function inboxToDispatch(): void {
+  type Row = { id: string; item: string; at: number };
+  const open = db.prepare("SELECT id, item, at FROM dashboard_inbox WHERE handled_at IS NULL ORDER BY at, rowid").all() as Row[];
+  if (!open.length) return;
+  const t = Date.now();
+  const task = db.prepare(`INSERT OR IGNORE INTO dashboard_tasks (id,title,body,state,links,created_from,created_at,updated_at,area,stage)
+    VALUES (?,?,?,'you',?,?,?,?,?,'implementing')`);
+  const press = db.prepare("INSERT OR IGNORE INTO dashboard_presses (id,task_id,kind,stage,version,at,session_url) VALUES (?,?,'send','todo',NULL,?,NULL)");
+  const said = db.prepare("INSERT OR IGNORE INTO dashboard_updates (id,task_id,at,text,from_json,links) VALUES (?,?,?,?,?,'[]')");
+  const handled = db.prepare("UPDATE dashboard_inbox SET handled_at = ?, outcome = 'kept', result_id = ? WHERE id = ? AND handled_at IS NULL");
+  transaction(db, () => {
+    for (const r of open) {
+      const it = parse<Record<string, unknown>>(r.item, {});
+      const text = typeof it.text === "string" ? it.text : "";
+      const title = String(it.title ?? text.split("\n")[0] ?? "").trim().slice(0, 300) || "Untitled";
+      const body = String(it.body ?? it.context ?? text);
+      const area = it.area === "work" || it.area === "personal" ? it.area : "personal";
+      const id = `t_${r.id.replace(/^in_/, "")}`;
+      task.run(id, title, body, JSON.stringify(Array.isArray(it.links) ? it.links : []), it.from ? JSON.stringify(it.from) : null, r.at, t, area);
+      press.run(`p_${r.id.replace(/^in_/, "")}`, id, t);
+      said.run(`u_${r.id.replace(/^in_/, "")}`, id, t, "Moved from the inbox to Dispatch: the inbox is gone", JSON.stringify({ source: "Claude" }));
+      handled.run(t, id, r.id);
+    }
+  });
+}
 
 // A comment thread is now a note with replies: the reader's first words are the note, everything after a reply.
 // Drafts are sent as written, and the threads' tables go in the same savepoint, so this runs once.

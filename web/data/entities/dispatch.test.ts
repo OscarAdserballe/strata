@@ -6,7 +6,7 @@ import { DASH_KEY, DISPATCH_KEY, dashOps as dispatchOps, type DashBoard, type Di
 
 const tick = async () => { for (let i = 0; i < 3; i++) await new Promise((resolve) => setImmediate(resolve)); };
 const thread = (id: string, stage: string): DispatchThread => ({ id, title: id, stage, links: [], updatedAt: 1, versions: [{ n: 1, resourceId: `res-${id}`, at: 1, landed: stage, notes: 0 }], press: null, lands: null });
-const PANE: DispatchPane = { rev: 10, board: "b-1", inbox: 0, threads: [thread("t_d", "decide"), thread("t_r", "review")] };
+const PANE: DispatchPane = { rev: 10, board: "b-1", threads: [thread("t_d", "decide"), thread("t_r", "review")] };
 
 test("a press moves the card to Implementing at once, landing where the server will put the next page", () => {
   const land = (id: string, kind: "send" | "go" | "back") => {
@@ -50,7 +50,7 @@ test("a replayed answer to a resent press can't put back a thread a later press 
 
 test("a thread made in Dispatch shows at once with its context, and Send to Dispatch waits behind its create", async () => {
   const store = new Store();
-  const board: DashBoard = { rev: 3, tasks: [], inbox: [], archived: 0, links: [] };
+  const board: DashBoard = { rev: 3, tasks: [], archived: 0, links: [] };
   store.apply(DASH_KEY, 3, board, "wire", { epoch: "e", stamp: 3 });
   const sent: { req: SendRequest; reply: (a: SendAnswer) => void }[] = [];
   const m = new Mutator({ store, transport: (req) => new Promise<SendAnswer>((resolve) => sent.push({ req, reply: resolve })), setTimer: () => 0, clearTimer: () => {} });

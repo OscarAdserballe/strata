@@ -236,7 +236,6 @@ function surfaceSteps({ page, open, shot, phone, R }) {
     dashboard: both([
       ["board", async () => { await open("/dashboard"); await shot("dashboard--board", { full: true }); }],
       ["personal", async () => { await page.getByRole("tab", { name: /^Personal/ }).click(); await shot("dashboard--personal"); }],
-      ["inbox", async () => { await page.getByRole("tab", { name: /^Inbox/ }).click(); await shot("dashboard--inbox", { full: true }); }],
       ["archive", async () => { await page.getByRole("tab", { name: /^Archive/ }).click(); await shot("dashboard--archive"); }],
       ["task", async () => {
         await page.getByRole("tab", { name: /^Board/ }).click(); await page.getByRole("tab", { name: /^Work/ }).click();
