@@ -15,7 +15,7 @@ export function useArea(): [string, (a: string) => void] {
 }
 
 /** getRandomValues, not randomUUID: the room is also reached over plain http. */
-export const newThreadId = (): string => "t_" + Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
+export { newThreadId } from "../../data/entities/dashboard.ts";
 
 const kindOf = (src: string): string => /linear|TRY-|RCP-|GD-/i.test(src) ? "linear" : /slack|#/i.test(src) ? "slack"
   : /github|PR\b/i.test(src) ? "github" : /notion/i.test(src) ? "notion" : /^you$/i.test(src) ? "you" : /agent|routine|claude/i.test(src) ? "agent" : "";

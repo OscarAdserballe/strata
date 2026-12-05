@@ -1,28 +1,25 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { StrataWhy } from "../../data/api.ts";
-import { dash, useDashBoard, useRoutine, type DashItem, type DashTask } from "../../data/entities/dashboard.ts";
+import { dash, useDashBoard, useRoutine, type DashTask } from "../../data/entities/dashboard.ts";
 import { toast } from "../../shell/layers.ts";
-import { go, type Mode, type Sub } from "./nav.ts";
+import { go, type Mode } from "./nav.ts";
 import Writer from "../../capabilities/write/Writer.tsx";
-import { ByClaude, Grow, Src, age, hm, newThreadId, useArea, useTyped } from "./parts.tsx";
+import { ByClaude, Grow, age, hm, newThreadId, useArea, useTyped } from "./parts.tsx";
 import { move, saveText } from "./moves.ts";
 
 const OLD = 14 * 864e5;
 const said = (e: unknown, what: string) => toast(StrataWhy(e, what), 4200);
 
-/** Triage: what came in, what you keep, and what is next. The same in both modes; Dispatch takes a thread from here. */
-export default function Triage({ mode, sub }: { mode: Mode; sub: Sub }) {
+/** To-do: threads you chose to set aside for later. New work goes straight to Dispatch; this is what you send from when you're ready. */
+export default function Triage({ mode }: { mode: Mode }) {
   const board = useDashBoard();
   const [area, setArea] = useArea();
   const [open, setOpen] = useState<string | null>(null);
   const [unfold, setUnfold] = useState(false);
   const tasks = (board?.tasks ?? []).filter((t) => t.area === area);
-  const inbox = (board?.inbox ?? []).filter((i) => (i.area || "work") === area);
   const todo = tasks.filter((t) => t.stage === "todo").sort((a, b) => b.createdAt - a.createdAt);
   const old = todo.filter((t) => Date.now() - t.createdAt > OLD).length;
-  const counts: Record<Sub, number> = { inbox: inbox.length, todo: todo.length };
-
-  const where = sub === "inbox" ? counts.inbox ? `${counts.inbox} new` : "Inbox" : counts.todo ? `${counts.todo} to do` : "To-do";
+  const where = todo.length ? `${todo.length} to do` : "To-do";
   return (
     <div className="ws triage">
       <aside className="ws-list" aria-label="Triage">
@@ -36,63 +33,18 @@ export default function Triage({ mode, sub }: { mode: Mode; sub: Sub }) {
         </div>
         <section className="tr-main">
           {!board ? <p className="tr-empty">Loading…</p>
-            : sub === "inbox" ? <InboxList items={inbox} mode={mode} />
             : <>
                 <NewThread area={area} onMade={setOpen} />
                 <div className="tr-list">
                   {todo.filter((t) => unfold || Date.now() - t.createdAt <= OLD).map((t) => <Thread key={t.id} t={t} open={open === t.id} onOpen={setOpen} mode={mode} />)}
                   {!unfold && old ? <button className="tr-fold" onClick={() => setUnfold(true)}>{old} more, older than two weeks</button> : null}
-                  {todo.length ? null : <Empty title="Nothing in to-do" text="Keep something from the inbox, or write a thread above." act={["Open the inbox", () => go({ sub: "inbox" })]} />}
+                  {todo.length ? null : <Empty title="Nothing in to-do" text="New work goes straight to Dispatch. A thread you set aside for later waits here; write one above." act={["Open Decide", () => go({ mode: "dispatch", view: "decide" })]} />}
                 </div>
               </>}
         </section>
       </div>
     </div>
   );
-}
-
-function InboxList({ items, mode }: { items: DashItem[]; mode: Mode }) {
-  const [cur, setCur] = useState<string | null>(null);
-  const at = items.find((i) => i.id === cur) ? cur : items[0]?.id ?? null;
-  const next = (id: string) => { const i = items.findIndex((x) => x.id === id); setCur(items[i + 1]?.id ?? items[i - 1]?.id ?? null); };
-  const keep = (id: string, area: string) => { next(id); toast("Kept in to-do"); dash.keep(id, area).catch((e) => said(e, "not kept")); };
-  const drop = (id: string) => { next(id); toast("Dropped"); dash.drop(id).catch((e) => said(e, "not dropped")); };
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement;
-      if (!at || t.closest?.("input, textarea, [contenteditable=true]") || e.metaKey || e.ctrlKey || e.altKey) return;
-      const it = items.find((i) => i.id === at)!;
-      const k = e.key.toLowerCase();
-      if (k === "t") { e.preventDefault(); keep(at, it.area); }
-      else if (k === "x") { e.preventDefault(); drop(at); }
-      else if (k === "j" || k === "k") { const i = items.findIndex((x) => x.id === at); const n = items[i + (k === "j" ? 1 : -1)]; if (n) setCur(n.id); }
-    };
-    addEventListener("keydown", key);
-    return () => removeEventListener("keydown", key);
-  });
-  return <div className="tr-list">
-    {items.map((p) => p.id === at
-      ? <article key={p.id} className="tr-card in" aria-current="true">
-          <h3>{p.title}</h3>
-          {p.context ? <p className="tr-ctx">{p.context}</p> : null}
-          {p.from?.quote ? <blockquote>“{p.from.quote}”</blockquote> : null}
-          <div className="tr-meta"><Src from={p.from} /><span>{age(p.at)}</span></div>
-          <div className="acts-row">
-            <button className="btn dark" onClick={() => keep(p.id, p.area)}>Keep in to-do</button>
-            <button className="btn quiet" onClick={() => { const a = p.area === "personal" ? "work" : "personal"; next(p.id); toast(`Moved to ${a}`); dash.itemArea(p.id, a).catch((e) => said(e, "not moved")); }}>
-              Move to {p.area === "personal" ? "work" : "personal"}</button>
-            <span className="grow" />
-            <button className="btn quiet danger" onClick={() => drop(p.id)}>Drop</button>
-          </div>
-        </article>
-      : <button key={p.id} className="tr-row in" onClick={() => setCur(p.id)}>
-          <span className="t">{p.title}</span>
-          {p.context ? <span className="ctx">“{p.context}”</span> : null}
-          <span className="tr-meta"><Src from={p.from} /><span>{age(p.at)}</span></span>
-        </button>)}
-    {items.length ? null : <Empty title="Inbox zero" text="New things land here from your agents and from you. Keep each in to-do, or drop it." />}
-    {items.length ? <p className="tr-keys"><kbd>t</kbd> keep in to-do · <kbd>x</kbd> drop · <kbd>j</kbd> <kbd>k</kbd> move{mode === "dispatch" ? " · send a kept thread from to-do" : ""}</p> : null}
-  </div>;
 }
 
 /** A thread in to-do: one line until opened, then its title and prompt to trim, and where it goes next. */

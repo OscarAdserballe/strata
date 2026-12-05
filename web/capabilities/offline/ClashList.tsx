@@ -1,7 +1,7 @@
 // The writes that waited offline and met a newer text: each shown as this device's and the other, settled one at a time.
 import { useState } from "react";
 import { StrataPath, StrataWhy } from "../../data/api.ts";
-import { dash } from "../../data/entities/dashboard.ts";
+import { dash, newThreadId } from "../../data/entities/dashboard.ts";
 import { outbox, type Clash } from "../../data/outbox.ts";
 
 const QUOTE_MAX = 8000;
@@ -13,14 +13,12 @@ const linkOf = (c: Clash) => {
   return `${location.origin}${StrataPath(`/?${q}`)}`;
 };
 
-/** An inbox item quoting both texts, so an agent can merge them with the passage one click away. */
+/** A thread sent straight to Dispatch, quoting both texts, so an agent can merge them with the passage one click away. */
 export function handOff(c: Clash) {
   const cut = (t: string) => (t.length > QUOTE_MAX ? `${t.slice(0, QUOTE_MAX)}…` : t);
   return {
     title: `Merge two versions of ${placeOf(c)}`.slice(0, 300),
-    context: "Written offline on one device while the other text was saved elsewhere.",
-    body: `This device wrote:\n\n${cut(c.mine)}\n\n---\n\nThe other text, saved at revision ${c.rev}:\n\n${cut(c.theirs)}`,
-    from: { source: "Strata offline sync", url: linkOf(c) },
+    body: `Written offline on one device while the other text was saved elsewhere.\n\nThis device wrote:\n\n${cut(c.mine)}\n\n---\n\nThe other text, saved at revision ${c.rev}:\n\n${cut(c.theirs)}`,
     links: [{ kind: "strata", ref: c.where.board, title: placeOf(c).slice(0, 300), url: linkOf(c) }],
   };
 }
@@ -41,7 +39,7 @@ function ClashRow({ clash }: { clash: Clash }) {
     <div className="clash-actions">
       <button disabled={busy} onClick={act(() => outbox.resolve(clash.id, "mine"), "yours didn't save")}>Keep mine</button>
       <button disabled={busy} onClick={act(() => outbox.resolve(clash.id, "theirs"), "couldn't drop yours")}>Keep theirs</button>
-      <button disabled={busy} onClick={act(async () => { await dash.file(handOff(clash)); await outbox.resolve(clash.id, "theirs"); }, "couldn't hand that over")}>Hand to an agent</button>
+      <button disabled={busy} onClick={act(async () => { const id = newThreadId(); await dash.create({ id, area: "personal", ...handOff(clash) }); await dash.send(id); await outbox.resolve(clash.id, "theirs"); }, "couldn't hand that over")}>Hand to an agent</button>
     </div>
     {error ? <p className="clash-error" role="alert">{error}</p> : null}
   </li>;

@@ -2,14 +2,14 @@
 // Each op is checked before anything awaits, prepared (a page is built) outside the commit, then run inside it in order,
 // through the same functions the dashboard's routes call, so an op and its route can't drift apart.
 import { genId, now } from "../../platform/db/sql.ts";
-import { addItems, checkItem, checkLinks, DashError, dropItem, editItem, keepItem, padOf, patchTask, stageOf, writePad } from "./dashboard.ts";
+import { addThread, checkItem, checkLinks, DashError, padOf, patchTask, stageOf, writePad } from "./dashboard.ts";
 import { preparePost, sendThread } from "./dispatch.ts";
 import { dashboardRepo as q } from "./repo.ts";
 
 const fail = (msg: string): never => { throw new DashError(msg); };
 type Op = Record<string, unknown> & { op: string };
 const text = (max: number, about: string) => ({ type: "string", maxLength: max, description: about });
-const ID = { type: "string", description: "A thread's t_ id or an inbox item's in_ id, from dashboard_read." };
+const ID = { type: "string", description: "A thread's t_ id, from dashboard_read." };
 const BECAUSE = text(300, "Why, in a few words; the reader sees it on the thread as \"by Claude: …\".");
 const LINK = { type: "object", additionalProperties: false, required: ["kind", "ref"], properties: {
   kind: { type: "string", enum: ["linear", "github", "slack", "notion", "strata", "claude", "web"] }, ref: { type: "string", description: "e.g. GD-247, PR #42, #north-beds" }, title: { type: "string" }, url: { type: "string" } } };
@@ -22,8 +22,10 @@ export const AGENT_MOVES = ["todo", "thinking", "review", "done", "dropped"] as 
 /** At most this many sends in one apply, so a triage pass can't start a fleet of runs. */
 export const MAX_SENDS = 3;
 const isThread = (id: string): boolean => id.startsWith("t_");
-const isItem = (id: string): boolean => id.startsWith("in_");
-const idOf = (o: Op): string => { const id = typeof o.id === "string" ? o.id.trim() : ""; return isThread(id) || isItem(id) ? id : fail(`${o.op}: id is a t_ thread or an in_ inbox item.`); };
+const idOf = (o: Op): string => { const id = typeof o.id === "string" ? o.id.trim() : ""; return isThread(id) ? id : fail(`${o.op}: id is a t_ thread.`); };
+/** Where an added task lands; inbox is what an older routine names, and there is no inbox any more. */
+const ADD_TO = ["dispatch", "todo", "thinking"] as const;
+const addTo = (v: unknown): (typeof ADD_TO)[number] => (v === undefined || v === "inbox" ? "dispatch" : (ADD_TO as readonly unknown[]).includes(v) ? v as (typeof ADD_TO)[number] : fail("add: to is dispatch, todo or thinking."));
 const because = (o: Op): string | null => (o.because === undefined ? null : typeof o.because === "string" && o.because.trim() ? o.because.trim().slice(0, 300) : fail(`${o.op}: because is a few words.`));
 
 /** What an agent did to a thread shows on it as a dated line from Claude. */
@@ -42,39 +44,31 @@ interface DashOp {
 
 export const DASH_OPS: Record<string, DashOp> = {
   add: {
-    does: "Adds a task: to the inbox for the reader to keep or drop, or with to straight into to-do or thinking as a thread.",
-    fields: { title: text(300, "One line, the way the person would say it."), "context?": text(400, "A line or two on what this is and why it came up. The reader writes the rest, so don't draft a plan."),
+    does: "Adds a task as a thread. By default it goes straight to Dispatch (implementing), where a run writes its first page; with to, into to-do or thinking instead.",
+    fields: { title: text(300, "One line, the way the person would say it."), "context?": text(400, "A line or two on what this is and why it came up."),
       from: FROM, "links?": { type: "array", maxItems: 20, items: LINK, description: "What it is about and already exists." }, "area?": AREA,
-      "to?": { type: "string", enum: ["inbox", "todo", "thinking"], description: "Where it lands. Default inbox." } },
-    check: (o) => { checkItem({ ...o, op: undefined, to: undefined }, o.op); if (o.to !== undefined && !["inbox", "todo", "thinking"].includes(String(o.to))) fail("add: to is inbox, todo or thinking."); },
+      "to?": { type: "string", enum: [...ADD_TO], description: "Where it lands. Default dispatch." } },
+    check: (o) => { checkItem({ ...o, op: undefined, to: undefined }, o.op); addTo(o.to); },
     run: (o) => {
-      const { op: _op, to, ...raw } = o;
-      const it = checkItem(raw, "add");
-      if (to === undefined || to === "inbox") return `inbox ${addItems([it])[0]}: "${it.title}"`;
-      const [id] = addItems([it]);
-      const kept = keepItem(id, { stage: to });
-      said(kept.result, `Added to ${String(to)} by Claude`);
-      return `thread ${kept.result} in ${String(to)}: "${it.title}"`;
+      const { op: _op, to: _to, ...raw } = o;
+      const it = checkItem(raw, "add"), to = addTo(o.to);
+      const id = addThread(it, to === "dispatch" ? "todo" : to);
+      if (to === "dispatch") sendThread(id, null);
+      said(id, `Added to ${to === "dispatch" ? "Dispatch" : to} by Claude`);
+      return `thread ${id} in ${to === "dispatch" ? "implementing" : to}: "${it.title}"`;
     },
   },
   edit: {
-    does: "Changes a thread's or an open inbox item's title, notes (body), context, links or area. Each field is optional.",
-    fields: { id: ID, "title?": text(300, "A new title."), "body?": text(20000, "New notes; for a thread, the prompt the reader trims."), "context?": text(400, "An inbox item's new context."),
+    does: "Changes a thread's title, notes (body), links or area. Each field is optional.",
+    fields: { id: ID, "title?": text(300, "A new title."), "body?": text(20000, "New notes: the prompt the reader trims."),
       "links?": { type: "array", maxItems: 20, items: LINK, description: "The whole new list of links." }, "area?": AREA, "because?": BECAUSE },
     check: (o) => {
       idOf(o); because(o);
       if (o.links !== undefined) checkLinks(o.links, "edit.links");
-      if (!["title", "body", "context", "links", "area"].some((k) => o[k] !== undefined)) fail("edit: name at least one of title, body, context, links, area.");
+      if (!["title", "body", "links", "area"].some((k) => o[k] !== undefined)) fail("edit: name at least one of title, body, links, area.");
     },
     run: (o) => {
       const id = idOf(o);
-      if (isItem(id)) {
-        if (o.links !== undefined) fail("edit: an inbox item's links are kept as they came; move it to a thread first.");
-        const { op: _op, id: _id, because: _because, ...fields } = o;
-        editItem(id, fields);
-        return `edited inbox ${id}`;
-      }
-      if (o.context !== undefined) fail("edit: a thread has no context; write it into body.");
       const { op: _op, id: _id, because: _because, ...fields } = o;
       patchTask(id, fields);
       said(id, `Edited by Claude${because(o) ? `: ${because(o)}` : ""}`);
@@ -82,21 +76,14 @@ export const DASH_OPS: Record<string, DashOp> = {
     },
   },
   move: {
-    does: `Moves a thread to ${AGENT_MOVES.join(", ")}; dropped is delete, and the reader can bring it back from the archive. An inbox item moved to todo, thinking or review is kept there as a thread; moved to dropped, it is dropped. decide, implementing and finish are reached only through send or post.`,
+    does: `Moves a thread to ${AGENT_MOVES.join(", ")}; dropped is delete, and the reader can bring it back from the archive. decide, implementing and finish are reached only through send or post.`,
     fields: { id: ID, to: { type: "string", enum: [...AGENT_MOVES] }, "because?": BECAUSE },
     check: (o) => {
       idOf(o); because(o);
       if (!(AGENT_MOVES as readonly unknown[]).includes(o.to)) fail(`move: to is one of ${AGENT_MOVES.join(", ")}; a thread goes to decide, implementing or finish through send or post.`);
-      if (isItem(idOf(o)) && o.to === "done") fail("move: an inbox item is kept (todo, thinking, review) or dropped, not done.");
     },
     run: (o) => {
       const id = idOf(o), to = String(o.to), why = because(o);
-      if (isItem(id)) {
-        if (to === "dropped") { dropItem(id); return `dropped inbox ${id}`; }
-        const kept = keepItem(id, { stage: to });
-        said(kept.result, `Kept in ${to} by Claude${why ? `: ${why}` : ""}`);
-        return `kept inbox ${id} as ${kept.result} in ${to}`;
-      }
       const from = stageOf(q.task.get(id) ?? fail(`No thread ${id}.`));
       if (from === "implementing") fail(`move: ${id} is in implementing, with a run; post a page with lands instead.`);
       patchTask(id, { stage: to, ...(to === "done" || to === "dropped" ? { cleared: true } : {}) });
@@ -107,7 +94,7 @@ export const DASH_OPS: Record<string, DashOp> = {
   send: {
     does: `Sends a thread in to-do or thinking to Dispatch, as the reader's Send to Dispatch does: it moves to implementing, for a run to open with dashboard_read({ task, as: "json" }). brief is a line added to its notes, e.g. what to research. At most ${MAX_SENDS} per apply. It wakes no run: open it now, or the next run takes it.`,
     fields: { id: { type: "string", description: "The thread's t_ id." }, "brief?": text(2000, "What the run should do, added to the thread's notes.") },
-    check: (o) => { if (!isThread(idOf(o))) fail("send: id is a t_ thread; keep an inbox item with move first."); },
+    check: (o) => { idOf(o); },
     run: (o) => {
       const id = idOf(o);
       if (typeof o.brief === "string" && o.brief.trim()) {
@@ -125,7 +112,7 @@ export const DASH_OPS: Record<string, DashOp> = {
       "lands?": { type: "string", enum: ["decide", "review", "finish"], description: "Where the page goes. Default: where the reader pressed Send." },
       "replies?": { type: "object", additionalProperties: { type: "string" }, description: "{ noteId: \"text\" }, ids from the thread's notes." },
       "ask?": text(600, "The reader's ask as it stands now, in your words."), "heard?": text(600, "How you read it: what this version does about it.") },
-    check: (o) => { if (!isThread(idOf(o))) fail("post: id is a t_ thread."); },
+    check: (o) => { idOf(o); },
     prepare: (o, run) => preparePost(idOf(o), { page: o.page, replies: o.replies, lands: o.lands, ask: o.ask, heard: o.heard }, run),
   },
   pad: {

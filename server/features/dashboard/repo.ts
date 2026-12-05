@@ -27,13 +27,8 @@ export const dashboardRepo = {
   updates: stmt<UpdateRow>("SELECT * FROM dashboard_updates ORDER BY at, rowid"),
   updatesOf: stmt<UpdateRow>("SELECT * FROM dashboard_updates WHERE task_id = ? ORDER BY at, rowid"),
   insUpdate: stmt("INSERT INTO dashboard_updates (id, task_id, at, text, from_json, links) VALUES (?,?,?,?,?,?)"),
-  inboxOpen: stmt<InboxRow>("SELECT * FROM dashboard_inbox WHERE handled_at IS NULL ORDER BY at, rowid"),
-  inboxAll: stmt<InboxRow>("SELECT * FROM dashboard_inbox ORDER BY at, rowid"),
+  // The inbox is gone; what it dropped still counts as handled for a week.
   inboxDroppedSince: stmt<InboxRow>("SELECT * FROM dashboard_inbox WHERE outcome = 'dropped' AND handled_at >= ? ORDER BY handled_at, rowid"),
-  inboxItem: stmt<InboxRow>("SELECT * FROM dashboard_inbox WHERE id = ?"),
-  insInbox: stmt("INSERT INTO dashboard_inbox (id,kind,item,at) VALUES (?,?,?,?)"),
-  setInbox: stmt("UPDATE dashboard_inbox SET kind=?, item=? WHERE id = ? AND handled_at IS NULL"),
-  handleInbox: stmt("UPDATE dashboard_inbox SET handled_at=?, outcome=?, result_id=? WHERE id = ? AND handled_at IS NULL"),
   setStage: stmt("UPDATE dashboard_tasks SET stage = ?, state = ?, morning_at = NULL, pinned_at = NULL, cleared_at = ?, updated_at = ? WHERE id = ?"),
   // Dispatch: versions and presses; a version whose source was removed from its board is skipped.
   versions: stmt<VersionRow>("SELECT v.* FROM dashboard_versions v JOIN resources r ON r.id = v.resource_id ORDER BY v.task_id, v.n"),

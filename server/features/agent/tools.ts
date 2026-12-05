@@ -17,7 +17,7 @@ import { AgentError, boardList, boardOf, changes, CHANGE_KINDS, importContext, o
 import { guideTopics } from "./guide.ts";
 import { checkOps, OP_SCHEMAS, OPS, opLine, runOps } from "./ops.ts";
 import { publicOrigin, uploadUrl, type Caller, type Scope } from "./tokens.ts";
-import { addItems, checkItem, DashError, LINK_KINDS, STAGES as DASH_STAGES } from "../dashboard/dashboard.ts";
+import { DashError, STAGES as DASH_STAGES } from "../dashboard/dashboard.ts";
 import { renderDashboard } from "../dashboard/render.ts";
 import { board as dispatchBoard, claim, open as openThread, preparePost } from "../dashboard/dispatch.ts";
 import { checkDashOps, DASH_OP_SCHEMAS, prepareDashOps } from "../dashboard/ops.ts";
@@ -46,19 +46,6 @@ const ACCEPTED = /\.(pdf|md|markdown|txt|html?)$/i;
 
 const dashAsync = async <T,>(fn: () => Promise<T>): Promise<T> => { try { return await fn(); } catch (e) { if (e instanceof DashError) throw new AgentError(e.message); throw e; } };
 const dash = <T,>(fn: () => T): T => { try { return fn(); } catch (e) { if (e instanceof DashError) throw new AgentError(e.message); throw e; } };
-const DASH_LINK = schema({ kind: { type: "string", enum: [...LINK_KINDS] }, ref: { type: "string", description: "e.g. GD-247, PR #42, #north-beds" }, title: STR, url: STR }, ["kind", "ref"]);
-const DASH_FROM = schema({ source: { type: "string", description: "e.g. Notion · 1:1 with Mara · 23 Oct" }, url: STR, quote: { type: "string", description: "The words it came from." } }, ["source"]);
-const DASH_ITEM = {
-  type: "object", additionalProperties: false, required: ["title", "from"],
-  properties: {
-    kind: { type: "string", enum: ["task"] },
-    title: { type: "string", description: "One line, the way the person would say it." },
-    context: { type: "string", description: "A line or two on what this is and why it came up, at most 400 characters. The reader writes the rest themselves, so don't draft a plan." },
-    links: { type: "array", maxItems: 20, items: DASH_LINK, description: "What it is about and already exists: the Linear issue, PR, Slack thread, Notion page." },
-    from: DASH_FROM,
-    area: { type: "string", enum: ["work", "personal"], description: "Which list it lands in. Default: work for Slack, Linear, GitHub and meeting sources, personal otherwise." },
-  },
-};
 
 /** Opens a thread for Dispatch, claiming it for this run while it is in implementing. Runs inside a commit. */
 function openOne(id: string, run: string | null): string {
@@ -251,7 +238,7 @@ export const TOOLS: Tool[] = [
   // The dashboard is its own app that borrows this MCP server, so it gets its own two tools, read and apply, instead of board ops.
   {
     name: "dashboard_read", title: "Read the dashboard", scope: "read",
-    description: "The dashboard. As Markdown (the default): each thread with its notes and links, grouped by stage (To-do, Thinking, Decide, Implementing, Review, Finish), then the inbox; task for one thread in full, stages to narrow, done_since to include finished and archived ones. With as: \"json\": every open thread as [{ id, title, stage, claimed? }], those in implementing first; or with task, that thread as { id, title, text, stage, page, notes: [{ id, on, text }] }, where page is the newest version's HTML and a note on nothing is a press. Opening a thread in implementing as JSON claims it for this run for an hour, renewed by each open or post; while another run holds it, the open is refused, so leave it to that run.",
+    description: "The dashboard. As Markdown (the default): each thread with its notes and links, grouped by stage (To-do, Thinking, Decide, Implementing, Review, Finish), then the notepad, each line marked with the thread made from it; task for one thread in full, stages to narrow, done_since to include finished and archived ones. With as: \"json\": every open thread as [{ id, title, stage, claimed? }], those in implementing first; or with task, that thread as { id, title, text, stage, page, notes: [{ id, on, text }] }, where page is the newest version's HTML and a note on nothing is a press. Opening a thread in implementing as JSON claims it for this run for an hour, renewed by each open or post; while another run holds it, the open is refused, so leave it to that run.",
     inputSchema: schema({
       task: { type: "string", description: "A thread's id (or, as Markdown, its exact title): that thread in full." },
       as: { type: "string", enum: ["md", "json"], description: "md (default) to read; json for Dispatch: the board, or with task the thread with its page and notes." },
@@ -265,7 +252,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "dashboard_apply", title: "Change the dashboard", scope: "write",
-    description: "Does what the reader does on the dashboard, all together or not at all: add a task (to the inbox, or straight to to-do or thinking), edit, move (dropped is delete, undone from the archive), send a thread to Dispatch, post a thread's next page with replies, add a line to the notepad. Each op is one of the shapes in ops. Moving to decide, implementing or finish happens only through send and post; agents never press Send for the reader, write notes as them, or delete for good. Each thing done to a thread shows on it as a line from Claude, with because.",
+    description: "Does what the reader does on the dashboard, all together or not at all: add a task (straight to Dispatch, or to to-do or thinking), edit, move (dropped is delete, undone from the archive), send a thread to Dispatch, post a thread's next page with replies, add a line to the notepad. Each op is one of the shapes in ops. Moving to decide, implementing or finish happens only through send and post; agents never press Send for the reader, write notes as them, or delete for good. Each thing done to a thread shows on it as a line from Claude, with because.",
     inputSchema: schema({ key: KEY, ops: { type: "array", minItems: 1, maxItems: 50, items: { anyOf: DASH_OP_SCHEMAS } } }, ["key", "ops"]),
     write: (x, { run }) => dashAsync(async () => {
       const ops = dash(() => checkDashOps(x.ops));
@@ -278,20 +265,6 @@ export const TOOLS: Tool[] = [
     }),
   },
   // Older names for what dashboard_read and dashboard_apply now do; they go after a release.
-  {
-    name: "dashboard_add_items", title: "Add to the dashboard inbox", scope: "write",
-    description: "Older name, kept for a release: use dashboard_apply with add ops. Puts tasks in the dashboard's inbox; the reader keeps each in to-do, or drops it. A task is a title, a line or two of context, where it came from (from, with the words it came from as quote) and links to what already exists: Linear issues, GitHub PRs, Slack threads, Notion pages. The reader writes the notes themselves in Thinking, so don't draft a plan or a spec. Read dashboard_read first and don't add what is already there. All or nothing.",
-    inputSchema: schema({ key: KEY, items: { type: "array", minItems: 1, maxItems: 50, items: DASH_ITEM } }, ["key", "items"]),
-    write: async (x) => {
-      if (!Array.isArray(x.items) || !x.items.length || x.items.length > 50) fail("items is a list of 1 to 50 items.");
-      const items = dash(() => (x.items as unknown[]).map((it, i) => checkItem(it, `items[${i}]`)));
-      return () => {
-        const ids = addItems(items);
-        logEvent(db, APP, "dashboard_add", { n: ids.length }, null);
-        return `${ids.length} in the dashboard inbox: ${ids.join(", ")}. The reader keeps or drops each.`;
-      };
-    },
-  },
   {
     name: "dashboard_board", title: "Dispatch: the board", scope: "read",
     description: "Older name, kept for a release: use dashboard_read({ as: \"json\" }). Every open thread on the dashboard as JSON [{ id, title, stage, claimed? }], those in implementing first. A thread in implementing is waiting on a run: open it, unless claimed says another run holds it.",

@@ -1733,11 +1733,10 @@ const resplitRaces = {
 
 const dashboardTriage = {
   name: "dashboard-triage",
-  what: "an agent's inbox batch is sent four times with answers lost; you send each item on while the first two keeps lose their answers, then move a task to to-do from its row; each lands exactly once",
+  what: "an agent's add batch is sent four times with answers lost; you send each new to-do thread to Dispatch while the first two sends lose their answers; each lands exactly once",
   checks: {
-    agent: "the batch sent four times under one key made three inbox items",
-    kept: "each item was kept once as a thread, and nothing is left in the inbox",
-    moved: "the moved task is in to-do on the server",
+    agent: "the batch sent four times under one key made three to-do threads",
+    sent: "each thread was sent to Dispatch once: one press, in implementing on the server",
   },
   async run(t) {
     const tag = `${t.seed}-${Date.now().toString(36)}`;
@@ -1745,51 +1744,42 @@ const dashboardTriage = {
     let n = 0;
     const call = async (args, signal) => {
       const r = await fetch(`${t.base}/mcp`, { method: "POST", signal, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ jsonrpc: "2.0", id: ++n, method: "tools/call", params: { name: "dashboard_add_items", arguments: args } }) });
+        body: JSON.stringify({ jsonrpc: "2.0", id: ++n, method: "tools/call", params: { name: "dashboard_apply", arguments: args } }) });
       const body = await r.json();
-      if (!body.result || body.result.isError) throw new Error(`dashboard_add_items: ${JSON.stringify(body).slice(0, 200)}`);
+      if (!body.result || body.result.isError) throw new Error(`dashboard_apply: ${JSON.stringify(body).slice(0, 200)}`);
       return body.result.content[0].text;
     };
     const lose = (args, ms) => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return call(args, c.signal).catch(() => null); };
     const from = { source: `Slack · race transcript ${tag}` };
     const titles = [`Race task ${tag}`, `Race second ${tag}`, `Race third ${tag}`];
-    const batch = { key: `race-dash-${tag}`, items: titles.map((title) => ({ title, context: "Under loss.", from })) };
+    const batch = { key: `race-dash-${tag}`, ops: titles.map((title) => ({ op: "add", title, context: "Under loss.", from, to: "todo" })) };
     await Promise.all([lose(batch, (t.seed * 7) % 20), lose(batch, 0), call(batch), call(batch)]);
-    const items = t.sql("SELECT COUNT(*) n FROM dashboard_inbox WHERE json_extract(item,'$.from.source') = ?", from.source)[0].n;
-    t.check("agent", items === 3, `${items} inbox items from one batch`);
+    const made = t.sql("SELECT COUNT(*) n FROM dashboard_tasks WHERE json_extract(created_from,'$.source') = ? AND stage = 'todo'", from.source)[0].n;
+    t.check("agent", made === 3, `${made} to-do threads from one batch`);
 
-    const keeps = (e) => e.method === "POST" && /\/api\/dashboard\/inbox\/[^/]+\/keep$/.test(e.path);
-    const page = await t.open({ latency: true, lostAck: { match: keeps, pick: new Set([1, 2]), key: (e) => e.headers["idempotency-key"] ?? null } });
-    await page.goto(`${t.base}/dashboard?view=triage&sub=inbox`);
+    const sends = (e) => e.method === "POST" && /\/api\/dashboard\/tasks\/[^/]+\/send$/.test(e.path);
+    const page = await t.open({ latency: true, lostAck: { match: sends, pick: new Set([1, 2]), key: (e) => e.headers["idempotency-key"] ?? null } });
+    await page.goto(`${t.base}/dashboard?view=triage&sub=todo`);
     await page.getByRole("tab", { name: /^Work/ }).click();
     for (const name of titles) {
-      await page.locator(".tr-row, .tr-card.in", { hasText: name }).first().click();
-      await page.locator(".tr-card.in", { hasText: name }).getByRole("button", { name: "Keep in to-do" }).click();
+      const row = page.locator(".r", { hasText: name });
+      await row.waitFor();
+      await row.locator(".t").click();
+      await page.locator(".tr-card.open").getByRole("button", { name: "Send to Dispatch" }).click();
     }
     const until = performance.now() + GRACE_MS * 2;
-    let open = 3;
+    let rows = [];
     for (;;) {
-      open = t.sql("SELECT COUNT(*) n FROM dashboard_inbox WHERE handled_at IS NULL AND json_extract(item,'$.from.source') = ?", from.source)[0].n;
-      if (open === 0 || performance.now() > until) break;
+      rows = titles.map((title) => t.sql(`SELECT t.stage, (SELECT COUNT(*) FROM dashboard_presses p WHERE p.task_id = t.id) presses
+        FROM dashboard_tasks t WHERE t.title = ?`, title));
+      if (rows.every((r) => r.length === 1 && r[0].stage === "implementing") || performance.now() > until) break;
       await sleep(250);
     }
     await t.net.idle(500);
-    const counts = titles.map((title) => t.sql("SELECT COUNT(*) n FROM dashboard_tasks WHERE title = ?", title)[0].n);
-    t.check("kept", open === 0 && counts.every((n) => n === 1), `${open} still open; threads: ${counts.join(", ")}`);
-
-    await page.locator(".dh-todo").click();
-    const row = page.locator(".r", { hasText: `Race task ${tag}` });
-    await row.waitFor();
-    await row.locator(".t").click();
-    await page.locator(".tr-card.open").getByRole("button", { name: "Think it through" }).click();
-    const until2 = performance.now() + GRACE_MS;
-    let stage = "";
-    for (;;) {
-      stage = t.sql("SELECT stage FROM dashboard_tasks WHERE title = ?", `Race task ${tag}`)[0]?.stage ?? "";
-      if (stage === "thinking" || performance.now() > until2) break;
-      await sleep(250);
-    }
-    t.check("moved", stage === "thinking", `the task is "${stage}" on the server`);
+    rows = titles.map((title) => t.sql(`SELECT t.stage, (SELECT COUNT(*) FROM dashboard_presses p WHERE p.task_id = t.id) presses
+      FROM dashboard_tasks t WHERE t.title = ?`, title));
+    t.check("sent", rows.every((r) => r.length === 1 && r[0].stage === "implementing" && r[0].presses === 1),
+      rows.map((r, i) => `${titles[i].split(" ")[1]}: ${r.length} thread(s)${r[0] ? `, ${r[0].stage}, ${r[0].presses} press(es)` : ""}`).join("; "));
   },
 };
 

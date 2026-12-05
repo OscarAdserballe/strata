@@ -34,7 +34,7 @@ export default function Dashboard() {
     <div className="dash" data-mode={nav.mode} data-view={nav.view}>
       <Header />
       <main className="dash-main">
-        {nav.view === "triage" ? <Triage mode={nav.mode} sub={nav.sub} />
+        {nav.view === "triage" ? <Triage mode={nav.mode} />
           : nav.view === "thinking" ? <Thinking />
           : nav.view === "review" ? <FocusReview />
           : nav.view === "archive" ? <Archive />
@@ -55,9 +55,8 @@ function Header() {
   const nav = useNav();
   const board = useDashBoard(), pane = useDispatch();
   const tasks = board?.tasks ?? [], threads = pane?.threads ?? [];
-  const inbox = board?.inbox.length ?? 0;
   const todo = tasks.filter((t) => t.stage === "todo").length;
-  const on = (sub: "inbox" | "todo") => nav.view === "triage" && nav.sub === sub;
+  const on = nav.view === "triage";
   const count = (v: View): string => {
     if (v === "thinking") return String(tasks.filter((t) => t.stage === "thinking").length || "");
     if (v === "review") return String(tasks.filter((t) => t.stage === "review" && !t.dispatched).length || "");
@@ -73,11 +72,7 @@ function Header() {
           {(["focus", "dispatch"] as Mode[]).map((m) => <button key={m} role="tab" aria-selected={nav.mode === m} onClick={() => go({ mode: m })}>
             {m === "focus" ? "Focus" : "Dispatch"}</button>)}
         </div>
-        <button className={"dh-inbox" + (on("inbox") ? " on" : "")} aria-pressed={on("inbox")}
-          onClick={() => go({ view: "triage", sub: "inbox" })}>
-          Inbox <i>{inbox || ""}</i>
-        </button>
-        <button className={"dh-inbox dh-todo" + (on("todo") ? " on" : "")} aria-pressed={on("todo")}
+        <button className={"dh-inbox dh-todo" + (on ? " on" : "")} aria-pressed={on}
           onClick={() => go({ view: "triage", sub: "todo" })}>
           To-do <i>{todo || ""}</i>
         </button>
