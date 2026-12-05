@@ -132,14 +132,15 @@ export function mathOf(texts: readonly string[], typeset: (tex: string, display:
 
 function askTurns(doc: Document, it: FoldAsk): HTMLElement {
   const box = el(doc, "div", "fi-turns");
+  let named = false;
   const turn = (who: "you" | "claude", text: string, cls = "", slot = "") => {
     const t = el(doc, "div", "fi-turn " + who + cls);
-    const head = el(doc, "span", "fi-who", who === "you" ? "you" : "Claude");
+    if (who === "claude" && !named) { named = true; t.append(el(doc, "span", "fi-who", "AI")); }
     let say: HTMLElement;
     if (who === "you") say = el(doc, "p", "fi-say", text);
     else if (it.rich && slot) { say = el(doc, "div", "fi-say"); say.dataset.say = slot; }
     else say = mdInto(el(doc, "div", "fi-say md"), text, it.math);
-    t.append(head, say);
+    t.append(say);
     box.append(t);
   };
   it.turns.forEach((t, i) => turn(t.who, t.text, "", `${it.id}:${i}`));
@@ -507,7 +508,8 @@ export const FOLD_CSS = `
 .fi-turn{margin-top:7px;}
 .fi-who{display:block;font:500 9.3px var(--mono,ui-monospace,monospace);color:var(--ink-faint,#857f7a);margin-bottom:1px;}
 .fi-turn.agent .fi-who{color:var(--good,#587c5f);}
-.fi .fi-say,.fi .fi-say p,.fi .fi-say li{margin:0;font:12.3px/1.52 var(--sans,system-ui,sans-serif);color:var(--ink,#2a241f);white-space:pre-wrap;}
+.fi .fi-say,.fi .fi-say p,.fi .fi-say li{margin:0;font:12.3px/1.52 var(--sans,system-ui,sans-serif);color:var(--ink,#2a241f);}
+.fi p.fi-say{white-space:pre-wrap;}
 .fi-reply{display:flex;gap:7px;margin-top:9px;align-items:stretch;}
 .fi-field{flex:1;resize:none;border:1px solid var(--line,#e2ded7);border-radius:4px;background:#fff;padding:6px 8px;font:12px/1.4 var(--sans,system-ui,sans-serif);color:var(--ink,#2a241f);min-height:29px;outline:none;box-sizing:border-box;}
 .fi-field:focus{border-color:var(--warn,#bd7138);}
@@ -515,7 +517,17 @@ export const FOLD_CSS = `
 .fi.asked{border-left-color:var(--ink-soft,#58514c);}
 .fi.asked .fi-lab{color:var(--ink,#2a241f);}
 .fi.asked .fi-turn{margin-top:9px;}
-.fi.asked .fi-turn.claude .fi-who{color:var(--good,#587c5f);}
+.fi.asked .fi-turn.claude .fi-who{font:500 9px var(--mono,ui-monospace,monospace);letter-spacing:.08em;color:var(--ink-faint,#857f7a);margin:0 0 3px 14px;}
+.fi.asked .fi-turn.you{display:flex;justify-content:flex-end;}
+.fi.asked .fi-turn.you .fi-say{max-width:86%;background:var(--accent-soft,#ebf0f7);color:var(--accent-deep,#2e5683);border-radius:10px 10px 2px 10px;padding:7px 11px;font:13px/1.45 var(--serif,Georgia,serif);}
+.fi.asked .fi-turn.claude .fi-say{border-left:2px solid var(--accent-line,#c3d2e6);padding-left:12px;}
+.fi.asked .fi-turn.claude .fi-say,.fi.asked .fi-turn.claude .fi-say p,.fi.asked .fi-turn.claude .fi-say li{font:13.5px/1.6 var(--serif,Georgia,serif);}
+.fi.asked .fi-turn.claude .fi-say p{margin:0 0 8px;}
+.fi.asked .fi-turn.claude .fi-say p:last-child{margin-bottom:0;}
+.fi.asked .fi-turn.claude .fi-say li{margin-bottom:6px;}
+.fi .fi-say .katex{font-size:1em;}
+.fi .fi-say .mathblock,.fi .fi-say .katex-display{margin:.5em 0;font-size:.95em;overflow-x:auto;}
+.fi math{font-family:"Latin Modern Math","STIX Two Math","Cambria Math",math;font-size:1.05em;font-style:normal;}
 .fi.asked .fi-turn.writing .fi-say{color:var(--ink-soft,#58514c);}
 .fi.asked .fi-field:focus{border-color:var(--ink-soft,#58514c);}
 .fi.asked .fi-send{background:var(--ink-soft,#58514c);}
