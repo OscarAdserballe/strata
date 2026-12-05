@@ -2,6 +2,9 @@
 import { createHash } from "node:crypto";
 import { pick } from "./network.mjs";
 
+// mirrors bareName in web/shell/added.ts: the project page lists a file without its extension
+const shownName = (f) => { const m = /^(.+?)\.(pdf|md|markdown|txt|html?|epub)$/i.exec(f.trim()); return m ? m[1].replace(/_+/g, " ").replace(/\s+/g, " ").trim() || f : f; };
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const squash = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
 
@@ -435,7 +438,7 @@ function deleteOpenSource({ name, last }) {
       await page.locator(".q").filter({ hasText: "Doomed card" }).first().waitFor();
       await t.net.idle(400);
       await page.keyboard.press("h");
-      const row = page.locator(".pp-src").filter({ has: page.locator(".pp-sname", { hasText: doomed.filename }) });
+      const row = page.locator(".pp-src").filter({ has: page.locator(".pp-sname", { hasText: shownName(doomed.filename) }) });
       await row.hover();
       await row.locator(".tl-more").click();
       await row.getByRole("button", { name: "delete", exact: true }).click();
@@ -466,7 +469,7 @@ function deleteOpenSource({ name, last }) {
       if (!await page.locator(".pp-title").isVisible()) await page.keyboard.press("h");
       await page.locator(".pp-title").waitFor();
       const rail = await page.locator(".pp-sname").allInnerTexts();
-      t.check("rail", !rail.some((x) => x.includes(doomed.filename)), `listed: ${rail.map(squash).join(" · ")}`);
+      t.check("rail", !rail.some((x) => x.includes(shownName(doomed.filename))), `listed: ${rail.map(squash).join(" · ")}`);
     },
   };
 }
@@ -495,7 +498,7 @@ const sourceDeleteUndo = {
     const isDelete = (e) => e.method === "DELETE" && e.path.split("?")[0] === `/api/boards/${b.id}/resources/${doomed.rid}`;
     const page = await t.open({ latency: true, lostAck: { match: isDelete, pick: new Set([1]), key: (e) => e.headers["idempotency-key"] ?? null } });
     await page.goto(`${t.base}/?board=${b.id}`);
-    const row = page.locator(".pp-src").filter({ has: page.locator(".pp-sname", { hasText: doomed.filename }) });
+    const row = page.locator(".pp-src").filter({ has: page.locator(".pp-sname", { hasText: shownName(doomed.filename) }) });
     await row.waitFor({ timeout: 60_000 });
     await t.net.idle(400);
     const del = async () => {
@@ -535,7 +538,7 @@ const sourceDeleteUndo = {
       `cards left: ${left.map((x) => x.split("/").pop()).join(", ") || "none"}; ${notes} note(s) left`);
     const listed = await page.locator(".pp-sname").allInnerTexts();
     const toast = squash(await page.locator(".toast").allInnerTexts().then((x) => x.join(" ")));
-    t.check("shown", !listed.some((x) => x.includes(doomed.filename)) && !/couldn.t delete/.test(toast),
+    t.check("shown", !listed.some((x) => x.includes(shownName(doomed.filename))) && !/couldn.t delete/.test(toast),
       `listed: ${listed.map(squash).join(" · ")}${toast ? `; toast: ${toast}` : ""}`);
   },
 };
@@ -583,7 +586,7 @@ const chatSwitch = {
     t.say(`the reply is streaming after ${Math.round(performance.now() - sentAt)} ms; going to the other source`);
     const open = async (s, line) => {
       await page.keyboard.press("h");
-      await page.locator(".pp-sname", { hasText: s.filename }).first().click();
+      await page.locator(".pp-sname", { hasText: shownName(s.filename) }).first().click();
       await proseShown(page, line);
     };
     await page.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });
@@ -652,7 +655,7 @@ const sourceRename503 = {
       await route.fallback();
     });
     await page.goto(`${t.base}/?board=${b.id}`);
-    const row = page.locator(".pp-src").filter({ has: page.locator(".pp-sname", { hasText: src.filename }) });
+    const row = page.locator(".pp-src").filter({ has: page.locator(".pp-sname", { hasText: shownName(src.filename) }) });
     await row.hover();
     await row.locator(".tl-more").click();
     await row.getByRole("button", { name: "rename", exact: true }).click();
@@ -911,7 +914,7 @@ const captureLostAnswer = {
     const rows = t.sql("SELECT id, filename FROM resources WHERE board_id = ?", b.id);
     t.check("one", rows.length === 1, `${rows.length} source(s) on the server after ${presses} press(es) and ${sent.length} request(s)`);
     const label = (await t.api(`/api/boards/${b.id}`)).resources[0]?.filename ?? "";
-    const listed = outcome === "closed" && !!label && await page.locator(".pp-sname", { hasText: label }).first()
+    const listed = outcome === "closed" && !!label && await page.locator(".pp-sname", { hasText: shownName(label) }).first()
       .waitFor({ timeout: 5000 }).then(() => true, () => false);
     t.check("landed", listed, `the dialog ${outcome === "closed" ? "closed" : `is ${outcome}`}; ${label ? `the board ${listed ? "lists" : "does not list"} "${label}"` : "no page on the server"}`);
   },
@@ -1297,7 +1300,7 @@ async function cancelAndCaptureAgain(t, title, { lostAck = null, beforeSecondPre
 async function oneListed(t, page, b, closed) {
   const rows = t.sql("SELECT id FROM resources WHERE board_id = ?", b.id);
   const label = (await t.api(`/api/boards/${b.id}`)).resources[0]?.filename ?? "";
-  const listed = closed && !!label && await page.locator(".pp-sname", { hasText: label }).first()
+  const listed = closed && !!label && await page.locator(".pp-sname", { hasText: shownName(label) }).first()
     .waitFor({ timeout: 5000 }).then(() => true, () => false);
   return { rows, label, listed };
 }
