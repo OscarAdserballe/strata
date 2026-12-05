@@ -35,6 +35,8 @@ export interface Place {
   perClient: number;
   /** a card's words: where its last line starts and ends, the point its sheet hangs from */
   hang?: { x: number; y: number };
+  /** the words are scrolled out of the box that holds them: their sheet hides until they come back */
+  clipped?: boolean;
 }
 export interface LayerDom {
   spotOf(item: LayerItem): Spot | null;
@@ -59,6 +61,8 @@ export interface LayerDrawer {
   draw(items: readonly LayerItem[], on: LayerIntents): void;
   /** draws the last items again, for when the document moved under them */
   redraw(): void;
+  /** moves the open sheets back onto their words without drawing them again, for a scroll or resize inside the page */
+  follow(): void;
   /** opens the sheets of these items as soon as their passages can show them */
   openFor(ids: readonly string[]): void;
   forget(): void;
@@ -213,7 +217,7 @@ export function layerDrawer(dom: LayerDom): LayerDrawer {
   const moved = new Map<string, { x: number; y: number }>();
   const kept = sheetMemory();
   let order: string[] = [];
-  let shown: { key: string; place: Place; dock: number; at: { x: number; y: number; w: number }; colour: string; host: HTMLElement; margin: boolean }[] = [];
+  let shown: { key: string; spot: Spot; place: Place; dock: number; at: { x: number; y: number; w: number }; colour: string; host: HTMLElement; margin: boolean; off: boolean }[] = [];
   let last: { items: readonly LayerItem[]; on: LayerIntents } | null = null;
   // each sheet's height, as its observer last reported it: read after layout, never forced
   const tall = new Map<string, number>();
@@ -236,7 +240,7 @@ export function layerDrawer(dom: LayerDom): LayerDrawer {
   // sheets left where they landed don't cover one another: in reading order, each lies below any it would,
   // unless that takes it far from its words; then it stays by them, on top. True when a sheet moved
   function settle(): boolean {
-    const free = shown.filter((s) => !moved.has(s.key)).sort((a, b) => a.dock - b.dock);
+    const free = shown.filter((s) => !moved.has(s.key) && !s.off).sort((a, b) => a.dock - b.dock);
     const laid: { x: number; w: number; top: number; bottom: number }[] = [];
     let any = false;
     for (const s of free) {
@@ -268,6 +272,7 @@ export function layerDrawer(dom: LayerDom): LayerDrawer {
       svg!.append(e);
     };
     for (const s of shown) {
+      if (s.off) continue;
       const th = threadOf(s.place, s.at), u = s.place.unit;
       if (th.caret) {
         const c = doc.createElementNS(SVG, "path");
@@ -450,14 +455,9 @@ export function layerDrawer(dom: LayerDom): LayerDrawer {
       });
       grip(key, sheet.host, sheet.root);
       sizer(key, sheet.root);
-      const size = kept.sizeOf(key), small = kept.isMini(key), margin = !!marginOf(place);
-      const at = { ...dockOf(place), ...(moved.get(key) ?? {}) };
-      if (size) at.w = Math.min(size.w * place.unit, place.width - 8 * place.unit);
-      // a tab with no margin to lie in sits on the column's right edge, level with its words
-      if (small && !margin && !moved.has(key)) { at.x = Math.max(0, Math.min(place.column.right - 150 * place.unit, place.width - 150 * place.unit)); at.y = place.passage.top; }
+      const size = kept.sizeOf(key), small = kept.isMini(key), margin = !!marginOf(place), at = atOf(key, place), off = !!place.clipped;
       sheet.root.classList.toggle("mini", small);
-      // a sheet dropped near an edge stays reachable when the window narrows
-      at.x = Math.max(0, Math.min(at.x, place.width - at.w));
+      sheet.host.style.display = off ? "none" : "block";
       sheet.host.style.left = at.x + "px"; sheet.host.style.top = at.y + "px"; sheet.host.style.width = small ? "auto" : at.w + "px"; sheet.host.style.maxWidth = small ? at.w + "px" : "";
       // a sheet is never taller than most of the window, at whatever scale it is drawn
       const win = sheet.root.ownerDocument.defaultView;
@@ -465,7 +465,7 @@ export function layerDrawer(dom: LayerDom): LayerDrawer {
       else { sheet.root.style.removeProperty("--fold-h"); if (win) sheet.root.style.setProperty("--fold-max", Math.round(win.innerHeight * 0.72 * place.perClient / place.unit) + "px"); }
       watch(key, sheet.host);
       if (!was.has(key) || !order.includes(key)) order = [...order.filter((k) => k !== key), key];
-      now.push({ key, place, dock: at.y, at, colour: colourOf(vis), host: sheet.host, margin });
+      now.push({ key, spot: g.spot, place, dock: at.y, at, colour: colourOf(vis), host: sheet.host, margin, off });
     }
     shown = now;
     settle();
@@ -478,6 +478,34 @@ export function layerDrawer(dom: LayerDom): LayerDrawer {
     paintTints();
     threads();
     on.drawn?.();
+  }
+  function atOf(key: string, place: Place): { x: number; y: number; w: number } {
+    const size = kept.sizeOf(key), margin = !!marginOf(place);
+    const at = { ...dockOf(place), ...(moved.get(key) ?? {}) };
+    if (size) at.w = Math.min(size.w * place.unit, place.width - 8 * place.unit);
+    // a tab with no margin to lie in sits on the column's right edge, level with its words
+    if (kept.isMini(key) && !margin && !moved.has(key)) { at.x = Math.max(0, Math.min(place.column.right - 150 * place.unit, place.width - 150 * place.unit)); at.y = place.passage.top; }
+    // a sheet dropped near an edge stays reachable when the window narrows
+    at.x = Math.max(0, Math.min(at.x, place.width - at.w));
+    return at;
+  }
+  function follow(): void {
+    if (!shown.length) return;
+    // every place is read before any sheet moves, so moving one never makes the next read wait on layout
+    const places = shown.map((s) => dom.place(s.spot));
+    let any = false;
+    shown.forEach((s, i) => {
+      const place = places[i], off = !place || !!place.clipped;
+      if (off !== s.off) { s.off = off; s.host.style.display = off ? "none" : "block"; any = true; }
+      if (!place) return;
+      const at = atOf(s.key, place);
+      if (at.x !== s.at.x) s.host.style.left = at.x + "px";
+      if (at.y !== s.at.y) s.host.style.top = at.y + "px";
+      if (at.w !== s.at.w && !kept.isMini(s.key)) s.host.style.width = at.w + "px";
+      if (at.x !== s.at.x || at.y !== s.at.y || at.w !== s.at.w || JSON.stringify(place) !== JSON.stringify(s.place)) any = true;
+      s.place = place; s.at = at; s.dock = at.y; s.margin = !!marginOf(place);
+    });
+    if (settle() || any) threads();
   }
   function opened(it: LayerItem): void {
     pinned.add(it.id);
@@ -541,6 +569,7 @@ export function layerDrawer(dom: LayerDom): LayerDrawer {
   return {
     draw,
     redraw,
+    follow,
     openFor: (ids) => { for (const id of ids) { wanted.add(id); shut.delete(id); } redraw(); },
     forget: () => {
       pinned.clear(); wanted.clear(); shut.clear(); asked.clear(); moved.clear(); tall.clear(); kept.forget(); order = []; shown = []; last = null;
