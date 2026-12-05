@@ -25,7 +25,7 @@ export default function Thinking() {
           {t?.id === x.id ? <span className="m">Your notes · {x.area} · since {new Date(x.updatedAt).toLocaleDateString([], { day: "numeric", month: "short" })}</span> : null}</button>)}
         {rest.length ? <h3 className="ws-group">To-do</h3> : null}
         {rest.map((x) => <button key={x.id} className="ws-card wait dim" onClick={() => take(x)} title="Open in Thinking"><span className="t">{x.title}</span></button>)}
-        {!open.length && !rest.length ? <p className="ws-none">Nothing to think about yet. Keep threads from the inbox in to-do.</p> : null}
+        {!open.length && !rest.length ? <p className="ws-none">Nothing to think about yet. Move a thread here from to-do or Decide.</p> : null}
       </aside>
       <div className="ws-room">
         <div className={"ws-sheet" + (t ? " fit" : "")}>

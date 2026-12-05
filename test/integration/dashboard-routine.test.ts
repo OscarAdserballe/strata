@@ -79,7 +79,7 @@ test("a task added on the board goes straight to to-do", async () => {
   const made = await send("/api/dashboard/tasks", "POST", { id: "t_boardadd1", title: "Why does the pump go quiet?", area: "work" }, "board-add-0001");
   assert.equal(made.status, 201);
   const { tasks, inbox } = (await server.api("/api/dashboard")).body;
-  assert.deepEqual(inbox, []);
+  assert.equal(inbox, undefined, "there is no inbox");
   const t = tasks.find((x: { id: string }) => x.id === "t_boardadd1");
   assert.deepEqual([t.stage, t.area, t.createdFrom.source], ["todo", "work", "You"]);
 });

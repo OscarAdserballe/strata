@@ -228,8 +228,8 @@ export interface VersionView { n: number; resourceId: string; at: number; landed
 export interface PressView { kind: string; stage: string; version: number | null; at: number; sessionUrl: string | null }
 export interface DispatchThread { id: string; title: string; stage: string; links: Link[]; updatedAt: number; versions: VersionView[]; press: PressView | null; lands: string | null }
 
-/** What the left pane shows: threads in Decide, Implementing, Review (those Dispatch sent) and Finish, and the inbox count. */
-export function pane(inbox: number): { rev: number; board: string | null; inbox: number; threads: DispatchThread[] } {
+/** What the left pane shows: threads in Decide, Implementing, Review (those Dispatch sent) and Finish. */
+export function pane(): { rev: number; board: string | null; threads: DispatchThread[] } {
   const counts = new Map(q.noteCounts.all().map((r) => [r.resource_id, r.n]));
   const vs = new Map<string, VersionView[]>();
   for (const v of q.versions.all()) {
@@ -246,5 +246,5 @@ export function pane(inbox: number): { rev: number; board: string | null; inbox:
       press: p ? { kind: p.kind, stage: p.stage, version: p.version, at: p.at, sessionUrl: p.session_url } : null,
       lands: stage === "implementing" ? landsIn(p) : null }];
   });
-  return { rev: q.dashRev.get()!.rev, board: dispatchBoardId(), inbox, threads };
+  return { rev: q.dashRev.get()!.rev, board: dispatchBoardId(), threads };
 }

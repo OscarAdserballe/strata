@@ -95,4 +95,50 @@ try {
   assert.ok(near, `the note's sheet lies by its words, not under the grid: ${JSON.stringify({ ...at, sheetTop })}`);
   assert.deepEqual(errors, []);
   console.log("✓ a note in a grid's cell hangs just under its words, as a card does");
+
+  // a page that scrolls inside its own box: an Ask's sheet stays on its words as the box scrolls, hides while they are
+  // out of it, and quotes KaTeX as it reads, not its hidden MathML
+  const para = (i) => `<p>Paragraph ${i} of the boxed primer keeps its box tall enough to scroll a long way.</p>`;
+  const KATEX = `<span class="katex"><span class="katex-mathml"><math><semantics><mrow><mi>Δ</mi></mrow><annotation encoding="application/x-tex">\\Delta</annotation></semantics></math></span><span class="katex-html" aria-hidden="true">Δ</span></span>`;
+  const BOXED = `<!doctype html><html><head><title>Boxed primer</title><style>html,body{height:100%;margin:0}#box{height:100%;overflow:auto;padding:0 24px;max-width:600px}</style><script>window.x = 1</script></head>
+<body><div id="box">${[0, 1, 2].map(para).join("")}<p id="asked">The asked words sit on ${KATEX} here in the box.</p>${Array.from({ length: 60 }, (_, i) => para(i + 3)).join("")}</div></body></html>`;
+  const bx = await api(`/api/boards/${board.id}/resources`, "POST", { filename: "boxed.html", base64: Buffer.from(BOXED).toString("base64"), pair: true });
+  const bxPair = bx.state.pairs.find((p) => p.resourceId === bx.id);
+  await page.goto(`${base}/?board=${board.id}&pair=${bxPair.id}`, { waitUntil: "networkidle" });
+  const bf = page.frameLocator("iframe.html-frame");
+  await bf.locator("#asked").waitFor({ timeout: 15000 });
+  await bf.locator("#asked").selectText();
+  await bf.locator("#asked").dispatchEvent("mouseup");
+  await page.locator(".selmenu").getByRole("button", { name: "Mark", exact: true }).click({ timeout: 5000 });
+  await page.locator(".markchips").getByRole("button", { name: "Ask", exact: true }).click({ timeout: 3000 });
+  const bframe = await (await page.waitForSelector("iframe.html-frame")).contentFrame();
+  await bframe.waitForFunction(() => [...document.querySelectorAll("strata-fold")].some((h) => h.shadowRoot?.querySelector(".fi.asked")), null, { timeout: 5000 });
+  const where = () => bframe.evaluate(() => {
+    const host = [...document.querySelectorAll("strata-fold")].find((h) => h.shadowRoot?.querySelector(".fi.asked"));
+    const words = document.createRange(); words.selectNodeContents(document.getElementById("asked"));
+    const dots = [...document.querySelectorAll("strata-fold.fold-threads")].flatMap((t) => [...t.shadowRoot.querySelectorAll("circle")]);
+    return {
+      shown: !!host && getComputedStyle(host).display !== "none", sheet: host?.getBoundingClientRect().top ?? null, words: words.getBoundingClientRect().top,
+      dot: dots[0] ? dots[0].getBoundingClientRect().top : null, quote: host?.shadowRoot.querySelector(".fi.asked i")?.textContent ?? "",
+    };
+  });
+  const scrollBox = async (y) => { await bframe.evaluate((to) => { document.getElementById("box").scrollTop = to; }, y); await bframe.waitForTimeout(150); };
+  const before = await where();
+  assert.ok(before.shown && before.dot !== null, "the asked words open their sheet and its thread: " + JSON.stringify(before));
+  assert.match(before.quote, /sit on Δ here/, "the quote reads KaTeX as shown: " + before.quote);
+  assert.doesNotMatch(before.quote, /\\Delta|ΔΔ/, "…not its hidden MathML: " + before.quote);
+  await scrollBox(80);
+  const moved = await where();
+  assert.ok(moved.shown && Math.abs(moved.words - (before.words - 80)) < 2, "the words scrolled with their box: " + JSON.stringify({ before, moved }));
+  assert.ok(Math.abs((moved.sheet - moved.words) - (before.sheet - before.words)) < 2, "the sheet followed its words: " + JSON.stringify({ before, moved }));
+  assert.ok(Math.abs((moved.dot - moved.words) - (before.dot - before.words)) < 2, "…and so did its thread: " + JSON.stringify({ before, moved }));
+  await scrollBox(3000);
+  assert.equal((await where()).shown, false, "the sheet hides while its words are scrolled out of their box");
+  await scrollBox(0);
+  const back = await where();
+  assert.ok(back.shown && Math.abs((back.sheet - back.words) - (before.sheet - before.words)) < 2, "…and comes back on them: " + JSON.stringify({ before, back }));
+  const mark = (await api(`/api/boards/${board.id}`)).marks.find((m) => m.resourceId === bx.id);
+  assert.equal(mark?.quote, "The asked words sit on Δ here in the box.", "the mark keeps the words as read");
+  assert.deepEqual(errors, []);
+  console.log("✓ an Ask's sheet follows its words as a box inside the page scrolls, and hides while they are out of it");
 } finally { await browser.close(); await api(`/api/boards/${board.id}`, "DELETE"); }

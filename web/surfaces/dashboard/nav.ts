@@ -4,26 +4,24 @@ import { StrataPath } from "../../data/api.ts";
 // Where you are on the dashboard: the mode is the path (/dashboard or /dispatch), the view and tab are the query.
 export type Mode = "focus" | "dispatch";
 export type View = "triage" | "thinking" | "review" | "decide" | "implementing" | "built" | "finish" | "archive";
-export type Sub = "inbox" | "todo";
+export type Sub = "todo";
 export interface Nav { mode: Mode; view: View; sub: Sub }
 
 const VIEWS: Record<Mode, View[]> = { focus: ["triage", "thinking", "review"], dispatch: ["triage", "decide", "implementing", "built", "finish", "archive"] };
-const SUBS: Sub[] = ["inbox", "todo"];
 // Focus opens where the hour puts you, as it always has; Dispatch opens on what waits for you
 const byHour = (): View => { const h = new Date().getHours(); return h < 11 ? "thinking" : h >= 13 && h < 16 ? "review" : "triage"; };
 
 function read(): Nav {
   const mode: Mode = /\/dispatch\/?$/.test(location.pathname) ? "dispatch" : "focus";
   const p = new URLSearchParams(location.search);
+  // An old link to the inbox or the backlog opens to-do: the inbox is gone, and new work goes straight to Dispatch.
   const inbox = location.hash === "#inbox";
   const v = p.get("view") as View | null;
   const view: View = inbox ? "triage" : v && VIEWS[mode].includes(v) ? v : mode === "focus" ? byHour() : "decide";
-  // An old link to the backlog opens to-do, where those threads now are.
-  const s = (p.get("sub") === "backlog" ? "todo" : p.get("sub")) as Sub | null;
-  return { mode, view, sub: inbox ? "inbox" : s && SUBS.includes(s) ? s : "inbox" };
+  return { mode, view, sub: "todo" };
 }
 
-let now: Nav = typeof location === "undefined" ? { mode: "focus", view: "triage", sub: "inbox" } : read();
+let now: Nav = typeof location === "undefined" ? { mode: "focus", view: "triage", sub: "todo" } : read();
 const heard = new Set<() => void>();
 const tell = () => { for (const cb of [...heard]) cb(); };
 const path = (n: Nav): string => {

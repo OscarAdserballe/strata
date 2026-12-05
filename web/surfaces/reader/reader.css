@@ -39,10 +39,9 @@
 .rbar-board{color:var(--accent-deep) !important;max-width:22vw;overflow:hidden;text-overflow:ellipsis;}
 .rbar-board:hover{text-decoration:underline;}
 .rbar-file{color:var(--ink-soft);max-width:30vw;overflow:hidden;text-overflow:ellipsis;}
-.rbar-kind{background:var(--accent-soft);color:var(--accent-deep);border-radius:2px;padding:1.5px 4px;text-transform:uppercase;letter-spacing:.04em;}
+.rbar-added{color:var(--ink-faint);white-space:nowrap;}
 .rbar-grow{flex:1;}
 .rbar-imports{font:inherit;}
-.rbar-lbl{color:var(--ink-faint);}
 .rbar-modes{display:inline-flex;gap:1px;padding:1px;border:1px solid var(--line);border-radius:7px;}
 .rbar-mode{padding:2px 6px !important;border-radius:5px;color:var(--ink-faint) !important;}
 .rbar-mode:hover{color:var(--ink) !important;}

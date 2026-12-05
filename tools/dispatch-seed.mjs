@@ -64,14 +64,6 @@ const had = await api("/api/dashboard/dispatch");
 if (had.threads.length) { console.log(`· ${BASE} already has ${had.threads.length} Dispatch threads; nothing seeded`); process.exit(0); }
 token = (await api("/api/agent/tokens", "POST", { name: "dispatch seed", write: true })).token;
 
-// Inbox · 3, counting what the demo seed already put there
-const room = 3 - had.inbox;
-for (const it of [
-  { title: "Saved timers vanish when a second one starts", context: "Starting a new timer made the previous one disappear (a race of some kind?)", from: { source: "Linear · RCP-118" } },
-  { title: "Why does importing a cookbook take so long?", context: "Work out why a 40-recipe import takes minutes.", from: { source: "Linear · RCP-117" } },
-  { title: "The shopping list is hard to read", context: "People went straight for the photos; the quantities were too faint to see.", from: { source: "Slack · #product" } },
-].slice(0, Math.max(0, room))) await api("/api/dashboard/inbox", "POST", it);
-
 // To-do · 4
 await thread("Units switch back to cups after a reload", "The metric setting doesn't survive a reload. Find where it is dropped.", [{ kind: "linear", ref: "RCP-109" }]);
 await thread("Design the sharing path for family cookbooks", "Who can edit a shared cookbook, and how is that asked?");
@@ -133,5 +125,5 @@ await post(d1, { replies: { [`hl_${n1}`]: "The edit comes back refused with \"ch
 
 const p = await api("/api/dashboard/dispatch");
 const count = (s) => p.threads.filter((t) => t.stage === s).length;
-console.log(`· seeded ${BASE}: inbox ${p.inbox} · decide ${count("decide")} · implementing ${count("implementing")} · review ${count("review")}`);
+console.log(`· seeded ${BASE}: decide ${count("decide")} · implementing ${count("implementing")} · review ${count("review")}`);
 console.log(`  → ${BASE}/dispatch`);

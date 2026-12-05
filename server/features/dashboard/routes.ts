@@ -1,6 +1,6 @@
 import { sendJson } from "../../platform/http/http.ts";
 import { route, type Route } from "../../platform/router/router.ts";
-import { addItems, archive, checkItem, createTask, dropItem, editItem, keepItem, padOf, patchTask, snapshot, taskView, writePad } from "./dashboard.ts";
+import { archive, createTask, padOf, patchTask, snapshot, taskView, writePad } from "./dashboard.ts";
 import { dashboardRepo as q } from "./repo.ts";
 import { fireRoutine, recordRun, routineView, setRoutine, wake } from "./routine.ts";
 import { runs } from "./runs.ts";
@@ -9,7 +9,7 @@ import { checkPress, checkSend, pane, pressLabel, pressThread, sendThread } from
 const ID = "([A-Za-z0-9_]{3,60})";
 // Every write answers with the board and the Dispatch pane as they now are: a dashboard write leaves the room's revision
 // where it was, so the page can't tell a fresh read from a stale one any other way.
-const state = () => ({ board: snapshot(), pane: pane(q.inboxOpen.all().length) });
+const state = () => ({ board: snapshot(), pane: pane() });
 
 export const dashboardRoutes: Route[] = [
   route("GET", "/api/dashboard", ({ res }) => { sendJson(res, 200, snapshot()); }),
@@ -19,27 +19,6 @@ export const dashboardRoutes: Route[] = [
 
   // Loaded only when Archive opens: each run, the presses it held and how long each waited for its page.
   route("GET", "/api/dashboard/runs", ({ res, url }) => { sendJson(res, 200, runs(url.searchParams.get("since"))); }),
-
-  // An item you add yourself goes through the same inbox as an agent's.
-  route("POST", "/api/dashboard/inbox", async ({ body, commit }) => {
-    const b = await body();
-    const item = checkItem({ from: { source: "You" }, ...b }, "item");
-    commit(() => ({ status: 201, body: { id: addItems([item])[0], ...state() } }));
-  }, { receipt: "atomic" }),
-
-  route("PATCH", new RegExp(`^/api/dashboard/inbox/${ID}$`), async ({ params, body, commit }) => {
-    const b = await body();
-    commit(() => ({ status: 200, body: { ...editItem(params[0], b), ...state() } }));
-  }, { receipt: "atomic" }),
-
-  route("POST", new RegExp(`^/api/dashboard/inbox/${ID}/keep$`), async ({ params, body, commit }) => {
-    const edits = await body();
-    commit(() => ({ status: 200, body: { ...keepItem(params[0], edits), ...state() } }));
-  }, { receipt: "atomic" }),
-
-  route("POST", new RegExp(`^/api/dashboard/inbox/${ID}/drop$`), ({ params, commit }) => {
-    commit(() => { dropItem(params[0]); return { status: 200, body: { outcome: "dropped", ...state() } }; });
-  }, { receipt: "atomic" }),
 
   route("POST", "/api/dashboard/tasks", async ({ body, commit }) => {
     const b = await body();
@@ -65,7 +44,7 @@ export const dashboardRoutes: Route[] = [
   }, { receipt: "atomic" }),
 
   // Dispatch: the left pane's threads, and the presses that hand a thread to Claude.
-  route("GET", "/api/dashboard/dispatch", ({ res }) => { sendJson(res, 200, pane(q.inboxOpen.all().length)); }),
+  route("GET", "/api/dashboard/dispatch", ({ res }) => { sendJson(res, 200, pane()); }),
 
   route("POST", new RegExp(`^/api/dashboard/tasks/${ID}/send$`), async ({ params, commit }) => {
     checkSend(params[0]);

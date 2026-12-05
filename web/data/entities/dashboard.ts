@@ -9,7 +9,7 @@ export interface DispatchThread {
   id: string; title: string; stage: string; links: DispatchLink[]; updatedAt: number;
   versions: DispatchVersion[]; press: DispatchPress | null; lands: string | null;
 }
-export interface DispatchPane { rev: number; board: string | null; inbox: number; threads: DispatchThread[] }
+export interface DispatchPane { rev: number; board: string | null; threads: DispatchThread[] }
 
 export const DISPATCH_KEY = "dispatch";
 export const dispatchRead: Fetcher<DispatchPane> = () => fetched<DispatchPane>("/api/dashboard/dispatch", (v) => v.rev);
@@ -24,10 +24,11 @@ export interface DashTask {
   area: string; dispatched: boolean;
   updates: { id: string; at: number; text: string; from: DashFrom | null; links: DashLink[] }[];
 }
-export interface DashItem { id: string; at: number; kind: string; title: string; context?: string; body?: string; area: string; from?: DashFrom; links?: DashLink[] }
-export interface DashBoard { rev: number; tasks: DashTask[]; inbox: DashItem[]; archived: number; links: { label: string; url: string }[] }
+export interface DashBoard { rev: number; tasks: DashTask[]; archived: number; links: { label: string; url: string }[] }
 export interface RoutineView { connected: boolean; url: string | null; ranAt: number | null; sessionUrl: string | null; error: string | null }
 
+/** The page mints a new thread's id, so a resent create is a no-op. */
+export const newThreadId = (): string => "t_" + Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
 export const DASH_KEY = "dashboard";
 export const ARCHIVE_KEY = "dashboard-archive";
 export const ROUTINE_KEY = "dashboard-routine";
@@ -62,21 +63,6 @@ const onTasks = (id: string, fn: (t: DashTask) => DashTask | null) => (v: DashBo
 const lane = (id: string) => `dash:${id}`;
 
 export const dashOps = {
-  keep(id: string, area: string, s: Store = roomStore): Op<DashAnswer> {
-    return { label: "keep that item", lanes: [lane(id)], method: "POST", path: `/api/dashboard/inbox/${id}/keep`, body: { stage: "todo", area },
-      optimistic: [{ key: DASH_KEY, apply: (v: DashBoard | undefined) => v && { ...v, inbox: v.inbox.filter((i) => i.id !== id) } }],
-      confirm: (res, meta) => takeState(res, meta, s) };
-  },
-  drop(id: string, s: Store = roomStore): Op<DashAnswer> {
-    return { label: "drop that item", lanes: [lane(id)], method: "POST", path: `/api/dashboard/inbox/${id}/drop`, body: {},
-      optimistic: [{ key: DASH_KEY, apply: (v: DashBoard | undefined) => v && { ...v, inbox: v.inbox.filter((i) => i.id !== id) } }],
-      confirm: (res, meta) => takeState(res, meta, s) };
-  },
-  itemArea(id: string, area: string, s: Store = roomStore): Op<DashAnswer> {
-    return { label: "move that item", lanes: [lane(id)], method: "PATCH", path: `/api/dashboard/inbox/${id}`, body: { area },
-      optimistic: [{ key: DASH_KEY, apply: (v: DashBoard | undefined) => v && { ...v, inbox: v.inbox.map((i) => (i.id === id ? { ...i, area } : i)) } }],
-      confirm: (res, meta) => takeState(res, meta, s) };
-  },
   create(task: { id: string; title: string; area: string; body?: string; stage?: string; links?: DashLink[] }, now = Date.now(), s: Store = roomStore): Op<DashAnswer> {
     const t: DashTask = { id: task.id, title: task.title, body: task.body ?? "", stage: task.stage ?? "todo", links: task.links ?? [],
       createdFrom: { source: "You" }, createdAt: now, updatedAt: now, clearedAt: null, area: task.area, dispatched: false, updates: [] };
@@ -115,11 +101,6 @@ export const dashOps = {
       optimistic: [{ key: DASH_KEY, apply: onTasks(id, (t) => ({ ...t, stage: "implementing", dispatched: true })) }],
       confirm: (res, meta) => takeState(res, meta, s) };
   },
-  /** An item you file yourself lands in the same inbox an agent's does; the server names it. */
-  file(item: { title: string; body: string; context?: string; area?: string; from: DashFrom; links?: DashLink[] }, s: Store = roomStore): Op<DashAnswer & { id: string }> {
-    return { label: "hand that to an agent", lanes: ["dash:inbox"], method: "POST", path: "/api/dashboard/inbox", body: item,
-      confirm: (res, meta) => takeState(res, meta, s) };
-  },
   routine(body: Record<string, unknown>, s: Store = roomStore): Op<RoutineView> {
     return { label: "save the routine", lanes: [ROUTINE_KEY], method: "PUT", path: "/api/dashboard/routine", body,
       confirm: (res) => { s.apply(ROUTINE_KEY, Date.now(), res, "wire", {}); } };
@@ -146,16 +127,12 @@ export const dashOps = {
 };
 
 export const dash = {
-  keep: (id: string, area: string) => mutate(dashOps.keep(id, area)),
-  drop: (id: string) => mutate(dashOps.drop(id)),
-  itemArea: (id: string, area: string) => mutate(dashOps.itemArea(id, area)),
   create: (t: Parameters<typeof dashOps.create>[0]) => mutate(dashOps.create(t)),
   patch: (id: string, body: Record<string, unknown>, local: (t: DashTask) => DashTask | null) => mutate(dashOps.patch(id, body, local)),
   text: (id: string, field: "title" | "body", value: string) => mutate(dashOps.text(id, field, value)),
   send: (id: string) => mutate(dashOps.send(id)),
   end: (id: string, stage: "dropped" | "done" = "dropped") => mutate(dashOps.end(id, stage)),
   aside: (id: string, stage: "todo" | "thinking") => mutate(dashOps.aside(id, stage)),
-  file: (item: Parameters<typeof dashOps.file>[0]) => mutate(dashOps.file(item)),
   routine: (body: Record<string, unknown>) => mutate(dashOps.routine(body)),
   runRoutine: () => mutate(dashOps.runRoutine()),
   press: (id: string) => mutate(dashOps.press(id)),

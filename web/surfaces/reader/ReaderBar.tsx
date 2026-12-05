@@ -6,13 +6,17 @@ import { openKeysSheet } from "../../capabilities/keys/registry.ts";
 import { type Layer, switches } from "../../capabilities/fold/switches.ts";
 import { barSlot } from "./barSlot.ts";
 import { PICK_LABELS, PICK_MODES, pickMode } from "../../capabilities/annotate/mode.ts";
+import { addedExact, addedLabel, bareName } from "../../shell/added.ts";
 
 export interface ReaderBarProps {
   board: string;
   file: string;
-  kind: string;
+  /** when the source was added */
+  added: number;
   /** the source's primer door, beside its name */
   primer?: ReactNode;
+  /** "Make a primer", in the ⋯ menu while none is asked for */
+  primerAsk?: ReactNode;
   onBoards(): void;
   onHome(): void;
   onAdd(kind: "file" | "link", study?: boolean): void;
@@ -28,7 +32,6 @@ export interface ReaderBarProps {
   deleteAsk?: () => string;
 }
 
-const KIND: Record<string, string> = { pdf: "PDF", html: "HTML", transcript: "transcript" };
 const LAYERS: [Layer, string][] = [["notes", "notes"], ["cards", "cards"], ["ask", "ask"]];
 
 // While a source is open the bar is one row: where you are, and which layers are on.
@@ -53,8 +56,8 @@ export default function ReaderBar(p: ReaderBarProps) {
       </button>
       <button className="rbar-board" onClick={p.onHome} title="this board's home">{p.board}</button>
       <span className="rbar-slash">/</span>
-      <span className="rbar-file" title={p.file}>{p.file}</span>
-      <span className="rbar-kind">{KIND[p.kind] || "text"}</span>
+      <span className="rbar-file" title={p.file}>{bareName(p.file)}</span>
+      {p.added ? <span className="rbar-added" title={addedExact(p.added)}>· added {addedLabel(p.added)}</span> : null}
       {p.primer}
       <span className="rbar-grow" />
       {p.imports ? <ImportsStatus onOpen={p.onImport} className="rbar-imports" /> : null}
@@ -65,8 +68,7 @@ export default function ReaderBar(p: ReaderBarProps) {
             title={m === "read" ? "selecting offers Mark" : `selecting text ${m === "highlight" ? "highlights it" : m === "note" ? "opens a note on it" : m === "ask" ? "asks about it" : "writes a card on it"}`}
             onMouseDown={(e) => e.preventDefault()} onClick={() => pickMode.set(m)}>{PICK_LABELS[m]}</button>)}
       </span>
-      <span className="rbar-lbl">layers</span>
-      {LAYERS.filter(([l]) => l !== "ask" || sw.count.ask > 0).map(([l, label]) =>
+      {LAYERS.filter(([l]) => sw.count[l] > 0).map(([l, label]) =>
         <button key={l} className={"rbar-chip " + (l === "ask" ? "asks" : l) + (sw.on[l] ? "" : " off")} aria-pressed={sw.on[l]}
           title={`${sw.on[l] ? "hide" : "show"} ${label}`} onClick={() => switches.flip(l)}>
           <i />{label}<b>{sw.count[l]}</b>
@@ -80,6 +82,7 @@ export default function ReaderBar(p: ReaderBarProps) {
           <button className="rbar-study" aria-pressed={study} onClick={() => setStudy((v) => !v)}>make flashcards: {study ? "on" : "off"}</button>
           <button onPointerDown={() => void loadCapture().catch(() => {})} onClick={() => add("link")}><b>Add from a link</b>youtube / article</button>
           <button onClick={() => { setMenu(false); p.onNewCard(); }}><b>New card</b>c</button>
+          {p.primerAsk}
           {p.follow !== null ? <button aria-pressed={p.follow} onClick={p.onFollow}><b>Follow chapters</b>{p.follow ? "on" : "off"}</button> : null}
           {p.onDelete ? <button className={"rbar-del" + (armDel ? " arm" : "")}
             onClick={() => { if (armDel) { setMenu(false); p.onDelete!(); } else setArmDel(p.deleteAsk ? p.deleteAsk() : "delete this source?"); }}>

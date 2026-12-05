@@ -55,7 +55,22 @@ export default function PrimerButton({ board, src, of, onOpen }: PrimerButtonPro
       <button className="rbar-primer redraw" disabled={asking || waiting} title={waiting ? "being redrawn" : why ?? "draw the primer again"} onClick={ask}>{waiting ? "redrawing…" : "↻"}</button>
     </span>;
   }
+  // not asked for yet: the ask lives in the bar's ⋯ menu (PrimerAsk)
+  if (!asking && !waiting && !why) return null;
   return <button className="rbar-primer" disabled={asking || waiting}
     title={why ?? (waiting ? "asked for: the routine is drawing it" : "ask the routine to draw a one-page primer of this source")}
-    onClick={ask}>{asking ? "asking…" : waiting ? "primer coming…" : why ? "primer: try again" : "make a primer"}</button>;
+    onClick={ask}>{asking ? "asking…" : waiting ? "primer coming…" : "primer: try again"}</button>;
+}
+
+/** The ⋯ menu's "Make a primer", for a source with none asked for. */
+export function PrimerAsk({ board, src }: { board: string; src: ResourceMeta }) {
+  const [asking, setAsking] = useState(false);
+  const [why, setWhy] = useState<string | null>(null);
+  if (src.primerOf || src.primer?.id || src.primer?.askedAt) return null;
+  return <button disabled={asking} title={why ?? "ask the routine to draw a one-page primer of this source"} onClick={() => {
+    setAsking(true); setWhy(null);
+    sources.primer(board, src.id)
+      .catch((e: unknown) => setWhy(StrataWhy(e, "the primer couldn't be asked for")))
+      .finally(() => setAsking(false));
+  }}><b>{asking ? "Asking…" : why ? "Primer: try again" : "Make a primer"}</b>a page before p. 1</button>;
 }

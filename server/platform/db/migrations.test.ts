@@ -69,3 +69,22 @@ test("a thread left in the backlog or picked for tomorrow morning is in to-do af
     { stage: "todo", morning_at: null, pinned_at: null }, { stage: "todo", morning_at: null, pinned_at: null }, { stage: "thinking", morning_at: null, pinned_at: null },
   ]);
 });
+
+test("the inbox is gone: each item still waiting becomes a thread sent to Dispatch, once; handled ones stay history", () => {
+  const db = new DatabaseSync(":memory:");
+  migrate(db);
+  const add = db.prepare("INSERT INTO dashboard_inbox (id,kind,item,at,handled_at,outcome) VALUES (?,?,?,?,?,?)");
+  add.run("in_wait0001", "task", JSON.stringify({ kind: "task", title: "Reply to Mara", body: "Asked in #beds.", area: "work", from: { source: "Slack · #beds" }, links: [{ kind: "slack", ref: "#beds" }] }), 5, null, null);
+  add.run("in_wait0002", "update", JSON.stringify({ kind: "update", text: "Seed count first.\nThen the rota." }), 6, null, null);
+  add.run("in_gone0001", "task", JSON.stringify({ kind: "task", title: "Dropped already" }), 1, 2, "dropped");
+  migrate(db);
+  migrate(db);
+  const threads = db.prepare("SELECT id, title, body, stage, area, links, created_at FROM dashboard_tasks ORDER BY created_at").all() as Record<string, unknown>[];
+  assert.deepEqual(threads.map((t) => [t.id, t.title, t.stage, t.area]), [["t_wait0001", "Reply to Mara", "implementing", "work"], ["t_wait0002", "Seed count first.", "implementing", "personal"]]);
+  assert.equal(threads[0].created_at, 5, "a thread keeps when its item came in");
+  assert.deepEqual(JSON.parse(String(threads[0].links)), [{ kind: "slack", ref: "#beds" }]);
+  assert.deepEqual(db.prepare("SELECT task_id, kind, stage FROM dashboard_presses ORDER BY task_id").all().map((r) => ({ ...r })), [
+    { task_id: "t_wait0001", kind: "send", stage: "todo" }, { task_id: "t_wait0002", kind: "send", stage: "todo" }], "each is sent, so Dispatch shows it as waiting on a run");
+  assert.deepEqual(db.prepare("SELECT id, outcome, result_id FROM dashboard_inbox ORDER BY id").all().map((r) => ({ ...r })), [
+    { id: "in_gone0001", outcome: "dropped", result_id: null }, { id: "in_wait0001", outcome: "kept", result_id: "t_wait0001" }, { id: "in_wait0002", outcome: "kept", result_id: "t_wait0002" }]);
+});
