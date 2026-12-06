@@ -141,4 +141,44 @@ try {
   assert.equal(mark?.quote, "The asked words sit on Δ here in the box.", "the mark keeps the words as read");
   assert.deepEqual(errors, []);
   console.log("✓ an Ask's sheet follows its words as a box inside the page scrolls, and hides while they are out of it");
+
+  // a page of two panes that scroll side by side: each Ask's sheet stays in its own pane and inside the window, and the
+  // page under the panes never scrolls
+  const pane = (id, n) => `<section id="${id}">${Array.from({ length: n }, (_, i) => `<p>${id} paragraph ${i} says enough to wrap across a line or two of its pane.</p>`).join("")}</section>`;
+  const PANES = `<!doctype html><html><head><title>Two panes</title><style>html,body{height:100%;margin:0}body{display:grid;grid-template-columns:42% 1fr}section{overflow:auto;padding:16px 24px}</style><script>window.x = 1</script></head>
+<body>${pane("left", 30)}${pane("right", 80)}</body></html>`;
+  const tp = await api(`/api/boards/${board.id}/resources`, "POST", { filename: "panes.html", base64: Buffer.from(PANES).toString("base64"), pair: true });
+  await page.goto(`${base}/?board=${board.id}&pair=${tp.state.pairs.find((p) => p.resourceId === tp.id).id}`, { waitUntil: "networkidle" });
+  const pf = await (await page.waitForSelector("iframe.html-frame")).contentFrame();
+  await pf.locator("#right p").nth(14).waitFor({ timeout: 15000 });
+  const askOn = async (sel, text) => {
+    await pf.locator(sel).selectText();
+    await pf.locator(sel).dispatchEvent("mouseup");
+    await page.locator(".selmenu").getByRole("button", { name: "Mark", exact: true }).click({ timeout: 5000 });
+    await page.locator(".markchips").getByRole("button", { name: "Ask", exact: true }).click({ timeout: 3000 });
+    const input = pf.locator("strata-fold textarea:visible, strata-fold input[type=text]:visible").last();
+    await input.fill(text); await input.press("Enter");
+    await pf.waitForFunction((n) => [...document.querySelectorAll("strata-fold:not(.fold-threads)")].filter((h) => getComputedStyle(h).display !== "none").length >= n, text === "left?" ? 1 : 2, { timeout: 8000 });
+    await pf.waitForTimeout(400);
+  };
+  await askOn("#left p:nth-of-type(3)", "left?");
+  await askOn("#right p:nth-of-type(15)", "right?");
+  const panes = () => pf.evaluate(() => {
+    const box = (e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
+    const sheets = [...document.querySelectorAll("strata-fold:not(.fold-threads)")].filter((h) => getComputedStyle(h).display !== "none").map(box).sort((a, b) => a.left - b.left);
+    return { sheets, left: box(document.getElementById("left")), right: box(document.getElementById("right")), words: box(document.querySelector("#right p:nth-of-type(15)")), still: document.documentElement.scrollHeight <= innerHeight + 2 && scrollY === 0, h: innerHeight };
+  });
+  const two = await panes();
+  assert.equal(two.sheets.length, 2, "both sheets are open: " + JSON.stringify(two));
+  assert.ok(two.sheets[0].right <= two.left.right + 1, "the left pane's sheet stays in its pane, off the right one: " + JSON.stringify(two));
+  assert.ok(two.sheets[1].left >= two.right.left - 1, "the right pane's sheet stays in its pane: " + JSON.stringify(two));
+  assert.ok(two.sheets.every((s) => s.bottom <= two.h + 1), "neither sheet hangs below the window: " + JSON.stringify(two));
+  assert.ok(two.still, "the page under the panes doesn't scroll: " + JSON.stringify(two));
+  await pf.evaluate(() => { document.getElementById("right").scrollTop += 60; });
+  await pf.waitForTimeout(200);
+  const after = await panes();
+  assert.ok(Math.abs((after.sheets[1].top - after.words.top) - (two.sheets[1].top - two.words.top)) < 2, "the right sheet follows its words: " + JSON.stringify({ two, after }));
+  assert.ok(Math.abs(after.sheets[0].top - two.sheets[0].top) < 1, "…and the left one stays on its own: " + JSON.stringify({ two, after }));
+  assert.deepEqual(errors, []);
+  console.log("✓ on a page of panes, each Ask's sheet stays in its own pane and the page under them never scrolls");
 } finally { await browser.close(); await api(`/api/boards/${board.id}`, "DELETE"); }

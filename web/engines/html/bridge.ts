@@ -6,7 +6,7 @@ import { slugOf } from "../../../shared/reading/prose-slugs.ts";
 import { findQuote } from "../../../shared/reading/quote.ts";
 import { pageApi } from "./page-state.ts";
 import { FOLD_CSS, clearTicks, drawTick } from "../fold/view.ts";
-import { type LayerDom, type LayerItem, type Spot, THREADS, layerDrawer, tintWords } from "../fold/layers.ts";
+import { type LayerDom, type LayerItem, type Place, type Spot, THREADS, layerDrawer, tintWords } from "../fold/layers.ts";
 import { compileQuote, widenQuote } from "../../../shared/reading/compile-quote.ts";
 import { sentenceAround } from "../../../shared/reading/sentence.ts";
 
@@ -217,6 +217,26 @@ function boxesOf(el: Element | null): Element[] {
   }
   return out;
 }
+// the box the words scroll in, when it is wide enough to read in: a page of panes lays each pane's sheets inside it
+function paneOf(spot: PageSpot, z: number): DOMRect | null {
+  for (const e of spot.boxes ?? []) {
+    const cs = getComputedStyle(e);
+    if (!/(auto|scroll)/.test(cs.overflowY + cs.overflowX)) continue;
+    const r = e.getBoundingClientRect();
+    if (r.width >= 320 * z) return r;
+  }
+  return null;
+}
+function inPane(p: Place, spot: PageSpot, z: number): Place {
+  const r = paneOf(spot, z);
+  if (!r) return p;
+  const X = scrollX, Y = scrollY, left = r.left + X, right = r.right + X;
+  const ceiling = Math.max(r.top, 0) + Y, floor = Math.min(r.bottom, innerHeight) + Y;
+  // the room right of the pane is a margin only while nothing of the page is drawn there
+  const y = Math.min(Math.max(r.top, 0) + 40, innerHeight - 1), beside = document.elementFromPoint(Math.min(r.right + 24, innerWidth - 1), y);
+  const filled = r.right + 24 < innerWidth && !!beside && beside !== document.body && beside !== document.documentElement && !beside.closest(OURS);
+  return { ...p, column: { left: Math.max(p.column.left, left), right: Math.min(p.column.right, right) }, left, width: filled ? Math.min(p.width, right) : p.width, ceiling, floor };
+}
 const outOfBox = (spot: PageSpot, top: number, bottom: number, left: number, right: number): boolean =>
   !!spot.boxes?.some((e) => { const c = e.getBoundingClientRect(); return bottom <= c.top || top >= c.bottom || right <= c.left || left >= c.right; });
 
@@ -369,13 +389,13 @@ const pageDom: LayerDom = {
       const top = Math.min(...rs.map((r) => r.top)), bottom = Math.max(...rs.map((r) => r.bottom)), last = rs.filter((r) => r.bottom > bottom - 2);
       const left = Math.min(...rs.map((r) => r.left)), right = Math.max(...rs.map((r) => r.right));
       const wide = b.width >= 320 * z ? b : (spot.block.parentElement ?? spot.block).getBoundingClientRect();
-      return {
+      return inPane({
         passage: { top: top + Y, bottom: bottom + Y, left: left + X, right: right + X },
         column: { left: wide.left + X, right: wide.right + X },
         hang: { x: Math.min(...last.map((r) => r.left)) + X, y: bottom + Y },
         width: document.documentElement.clientWidth, unit: z, perClient: 1,
         clipped: outOfBox(spot, top, bottom, left, right),
-      };
+      }, spot, z);
     }
     let bottom = b.bottom;
     // a card on a heading asks about the section under it: its sheet lies after that text, not over it
@@ -394,7 +414,7 @@ const pageDom: LayerDom = {
     const wide = spot.kind === "row" ? spot.block.closest("table") : b.width >= 320 * z ? null : spot.block.parentElement;
     const c = wide && wide !== document.documentElement ? wide.getBoundingClientRect() : b;
     const width = document.documentElement.clientWidth;
-    return {
+    const at: Place = {
       passage: { top: b.top + Y, bottom: bottom + Y, left: b.left + X, right: b.right + X },
       column: { left: c.left + X, right: c.right + X },
       width, unit: z, perClient: 1,
@@ -402,6 +422,7 @@ const pageDom: LayerDom = {
       dock: spot.kind === "app" ? Math.min(bottom + 8 * z, innerHeight * 0.55) + Y : undefined,
       clipped: outOfBox(spot, b.top, bottom, b.left, b.right),
     };
+    return spot.kind === "app" ? at : inPane(at, spot, z);
   },
   sheet(key) {
     const had = sheets.get(key);

@@ -37,6 +37,11 @@ export interface Place {
   hang?: { x: number; y: number };
   /** the words are scrolled out of the box that holds them: their sheet hides until they come back */
   clipped?: boolean;
+  /** the left edge of the pane the words scroll in; an unmoved sheet stays right of it */
+  left?: number;
+  /** the top and bottom of the pane the words scroll in; an unmoved sheet stays between them */
+  ceiling?: number;
+  floor?: number;
 }
 export interface LayerDom {
   spotOf(item: LayerItem): Spot | null;
@@ -101,8 +106,15 @@ export function dockOf(p: Place): { x: number; y: number; w: number } {
   const w = Math.max(Math.min(SHEET_W * u, col - 16 * u, p.width - 8 * u), Math.min(220 * u, p.width - 8 * u));
   let x = p.column.left + Math.max(0, Math.min(INSET * u, col - w));
   if (p.hang) x = Math.max(p.column.left - 20 * u, Math.min(p.hang.x - 24 * u, p.column.right + 20 * u - w));
-  x = Math.max(4 * u, Math.min(x, p.width - w - 4 * u));
+  x = Math.max((p.left ?? 0) + 4 * u, Math.min(x, p.width - w - 4 * u));
   return { x, y: p.hang ? p.hang.y + (GAP + 2) * u : p.dock ?? p.passage.bottom + GAP * u, w };
+}
+
+/** How tall a sheet may be: most of the window, and in a pane no more than the room under or over its words. */
+export function roomOf(p: Place, most: number): number {
+  if (p.floor === undefined) return most;
+  const u = p.unit, below = p.floor - (p.hang ? p.hang.y + (GAP + 2) * u : p.passage.bottom + GAP * u), above = p.passage.top - GAP * u - (p.ceiling ?? 0);
+  return Math.min(most, Math.max(below, above, 160 * u));
 }
 
 /** A bracket beside the passage on the side nearer its sheet, and a thread from it to the sheet's corner; a card's sheet
@@ -248,6 +260,11 @@ export function layerDrawer(dom: LayerDom): LayerDrawer {
       let y = s.dock;
       for (const p of laid) if (s.at.x < p.x + p.w && p.x < s.at.x + s.at.w && y < p.bottom + gap && y + h > p.top) y = p.bottom + gap;
       if (!s.margin && y - s.dock > PUSH * s.place.unit) y = s.dock;
+      // a sheet below its pane's bottom would grow the page under the panes: it rises to fit
+      if (s.place.floor !== undefined && y + h > s.place.floor) {
+        const above = s.place.passage.top - h - GAP * s.place.unit;
+        y = above >= (s.place.ceiling ?? 0) ? above : Math.max(s.place.floor - h, s.place.ceiling ?? 0);
+      }
       if (y !== s.at.y) { s.at = { ...s.at, y }; s.host.style.top = y + "px"; any = true; }
       laid.push({ x: s.at.x, w: s.at.w, top: y, bottom: y + h });
     }
@@ -462,7 +479,7 @@ export function layerDrawer(dom: LayerDom): LayerDrawer {
       // a sheet is never taller than most of the window, at whatever scale it is drawn
       const win = sheet.root.ownerDocument.defaultView;
       if (size) { sheet.root.style.setProperty("--fold-h", size.h + "px"); sheet.root.style.setProperty("--fold-max", size.h + "px"); }
-      else { sheet.root.style.removeProperty("--fold-h"); if (win) sheet.root.style.setProperty("--fold-max", Math.round(win.innerHeight * 0.72 * place.perClient / place.unit) + "px"); }
+      else { sheet.root.style.removeProperty("--fold-h"); if (win) sheet.root.style.setProperty("--fold-max", Math.round(roomOf(place, win.innerHeight * 0.72 * place.perClient) / place.unit) + "px"); }
       watch(key, sheet.host);
       if (!was.has(key) || !order.includes(key)) order = [...order.filter((k) => k !== key), key];
       now.push({ key, spot: g.spot, place, dock: at.y, at, colour: colourOf(vis), host: sheet.host, margin, off });
@@ -486,7 +503,7 @@ export function layerDrawer(dom: LayerDom): LayerDrawer {
     // a tab with no margin to lie in sits on the column's right edge, level with its words
     if (kept.isMini(key) && !margin && !moved.has(key)) { at.x = Math.max(0, Math.min(place.column.right - 150 * place.unit, place.width - 150 * place.unit)); at.y = place.passage.top; }
     // a sheet dropped near an edge stays reachable when the window narrows
-    at.x = Math.max(0, Math.min(at.x, place.width - at.w));
+    at.x = Math.max(moved.has(key) ? 0 : place.left ?? 0, Math.min(at.x, place.width - at.w));
     return at;
   }
   function follow(): void {
