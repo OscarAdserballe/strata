@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { FoldCard, FoldNote } from "./view.ts";
-import { type Place, dockOf, marginOf, onWords, sheetMemory, tabOf, threadOf } from "./layers.ts";
+import { type Place, dockOf, marginOf, onWords, roomOf, sheetMemory, tabOf, threadOf } from "./layers.ts";
 
 const place = (over: Partial<Place> = {}): Place => ({
   passage: { top: 100, bottom: 180, left: 40, right: 600 }, column: { left: 40, right: 600 }, width: 680, unit: 1, perClient: 1, ...over,
@@ -94,6 +94,20 @@ test("with room beside the column, a sheet lies in the margin level with its wor
 test("a margin too narrow for a sheet leaves it under its words", () => {
   assert.equal(marginOf(place({ width: 780 })), null);
   assert.ok(marginOf(place({ width: 830 })));
+});
+
+test("words in the right pane of a page of panes keep their sheet in that pane", () => {
+  const p = place({ passage: { top: 100, bottom: 120, left: 700, right: 760 }, column: { left: 640, right: 1360 }, width: 1400, left: 600 });
+  const at = dockOf({ ...p, width: 1380 });
+  assert.equal(marginOf({ ...p, width: 1380 }), null, "the pane has no margin beside its column");
+  assert.ok(at.x >= 604 && at.x + at.w <= 1380, JSON.stringify(at));
+});
+
+test("in a pane, a sheet is no taller than the room under or over its words", () => {
+  const p = place({ passage: { top: 300, bottom: 320, left: 40, right: 600 }, ceiling: 90, floor: 860 });
+  assert.equal(roomOf(p, 640), 860 - 328);
+  assert.equal(roomOf({ ...p, passage: { top: 700, bottom: 720, left: 40, right: 600 } }, 640), 700 - 8 - 90);
+  assert.equal(roomOf(place(), 640), 640, "a page with no panes keeps most of the window");
 });
 
 test("a shrunk sheet's tab says what it holds", () => {
