@@ -144,9 +144,12 @@ try {
   await page.keyboard.press("Escape");
 
   // a question is asked under words of the page, in the fold that opens under them: in Ask mode, letting go of picked words opens it
+  let modeWhy = "";
   const pickMode = (name) => page.locator(".rbar-modes").getByRole("radio", { name, exact: true }).click({ timeout: 5000 })
-    .then(() => page.locator(".rbar-modes").getByRole("radio", { name, exact: true, checked: true }).waitFor({ timeout: 3000 })).then(() => true, () => false);
+    .then(() => page.locator(".rbar-modes").getByRole("radio", { name, exact: true, checked: true }).waitFor({ timeout: 3000 }))
+    .then(() => true, (e) => { modeWhy = String(e.message).split("\n").slice(0, 6).join(" / "); return false; });
   const asked = await pickMode("Ask");
+  if (!asked) await page.screenshot({ path: "/tmp/smoke-mode.png" }).catch(() => {});
   // words on the page: the book may rest on a blank stretch, so a run of them is brought into view first
   await page.evaluate(() => [...document.querySelectorAll(".tlayer [data-i]")]
     .find((e) => e.textContent.length >= 16 && e.getBoundingClientRect().width > 80)?.scrollIntoView({ block: "center" }));
@@ -170,7 +173,7 @@ try {
   }
   const line = page.locator(".fold .fi.asked .fi-q");
   const opened = !!asked && !!run && await line.waitFor({ timeout: 5000 }).then(() => true, () => false);
-  check("Ask on picked words opens a fold under them", opened, `mode ${asked} · words in view ${!!run} · picked "${picked}"`);
+  check("Ask on picked words opens a fold under them", opened, `mode ${asked}${modeWhy ? ` (${modeWhy})` : ""} · words in view ${!!run} · picked "${picked}"`);
   const answers = () => page.locator(".fold .fi.asked .fi-turn.claude:not(.writing)");
   const turnsNow = () => page.$$eval(".fold .fi.asked .fi-turn", (ts) => ts.map((t) => t.querySelector(".fi-say").innerText));
   await line.fill("why does repetition discipline pricing?");
