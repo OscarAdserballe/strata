@@ -108,7 +108,7 @@ try {
   const bf = page.frameLocator("iframe.html-frame");
   await bf.locator("#asked").waitFor({ timeout: 15000 });
   // Ask mode: letting go of picked words opens a question under them
-  await page.locator(".rbar-modes").getByRole("radio", { name: "Ask", exact: true }).click();
+  await page.locator(".rbar .pick-modes").getByRole("radio", { name: "Ask", exact: true }).click();
   await bf.locator("#asked").selectText();
   await bf.locator("#asked").dispatchEvent("mouseup");
   const bframe = await (await page.waitForSelector("iframe.html-frame")).contentFrame();

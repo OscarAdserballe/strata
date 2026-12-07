@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium, devices } from "playwright";
 
-// node tools/dispatch-smoke.mjs [base]: Dispatch draws a page posted while Decide is open, on a phone too, opens a note on picked words at once, keeps it on the sheet when another thread arrives, and drops threads from Decide and Thinking, and To-do opens from the header.
+// node tools/dispatch-smoke.mjs [base]: Dispatch draws a page posted while Decide is open, on a phone too, keeps picked words a selection in Read and opens a note on them in Note, keeps it on the sheet when another thread arrives, and drops threads from Decide and Thinking, and To-do opens from the header.
 const base = (process.argv[2] || "http://127.0.0.1:8804").replace(/\/+$/, "");
 let n = 0;
 const key = () => `smoke-${Date.now().toString(36)}-${++n}`;
@@ -40,7 +40,20 @@ try {
   if (process.env.DISPATCH_SHOT) await page.screenshot({ path: process.env.DISPATCH_SHOT });
   console.log("✓ the ask and how Claude read it sit above the page");
 
-  // words picked on the page open a note at once, as Note mode does in the reader: no Mark button, no chips
+  // the reader's Read / Highlight / Note switch is on the card too, one setting: in Read picked words stay a selection, to copy
+  const modes = page.locator(".ws-card .pick-modes");
+  assert.deepEqual(await modes.locator(".pick-mode").allTextContents(), ["Read", "Highlight", "Note"]);
+  await modes.getByRole("radio", { name: "Read", exact: true }).click();
+  await frame.locator("h1").selectText();
+  await frame.locator("h1").dispatchEvent("mouseup");
+  await page.waitForTimeout(400);
+  assert.equal(await frame.locator(".fi-edit").count(), 0, "Read opens no note");
+  assert.equal(await frame.evaluate(() => getSelection().toString().trim()), "Posted while you looked", "Read keeps the selection to copy");
+  console.log("✓ in Read, picked words on a Dispatch page stay a selection");
+
+  // in Note, picked words open a note at once, as in the reader: no Mark button, no chips
+  await modes.getByRole("radio", { name: "Note", exact: true }).click();
+  assert.equal(await page.evaluate(() => localStorage.getItem("strata.pickMode")), "note", "Dispatch sets the reader's own mode");
   await frame.locator("h1").selectText();
   await frame.locator("h1").dispatchEvent("mouseup");
   await frame.locator(".fi-edit").waitFor({ timeout: 3000 });

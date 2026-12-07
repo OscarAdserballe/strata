@@ -45,12 +45,12 @@ try {
     await page.mouse.move(box.x + 2, box.y + 10); await page.mouse.down();
     await page.mouse.move(box.x + 180, box.y + 10, { steps: 6 }); await page.mouse.up();
   };
-  const mode = (name) => page.locator(".rbar-modes").getByRole("radio", { name, exact: true });
+  const mode = (name) => page.locator(".rbar .pick-modes").getByRole("radio", { name, exact: true });
   const shut = () => page.locator(".fold .fold-shut").first().click({ timeout: 2000 }).catch(() => {});
   await para("Highlight words").waitFor({ timeout: 15000 });
 
   assert.equal(await mode("Read").getAttribute("aria-checked"), "true", "a fresh reader starts in Read");
-  assert.deepEqual(await page.locator(".rbar-mode").allTextContents(), ["Read", "Highlight", "Note", "Ask", "Card"]);
+  assert.deepEqual(await page.locator(".rbar .pick-mode").allTextContents(), ["Read", "Highlight", "Note", "Ask", "Card"]);
   console.log("✓ the bar shows Read · Highlight · Note · Ask · Card, starting in Read");
 
   // the highlight paints before its save answers

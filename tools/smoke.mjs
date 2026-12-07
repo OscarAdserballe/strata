@@ -146,8 +146,8 @@ try {
   await page.waitForSelector(".keys-sheet", { state: "detached", timeout: 5000 }).catch(() => {});
 
   // a question is asked under words of the page, in the fold that opens under them: in Ask mode, letting go of picked words opens it
-  const pickMode = (name) => page.locator(".rbar-modes").getByRole("radio", { name, exact: true }).click({ timeout: 5000 })
-    .then(() => page.locator(".rbar-modes").getByRole("radio", { name, exact: true, checked: true }).waitFor({ timeout: 3000 })).then(() => true, () => false);
+  const pickMode = (name) => page.locator(".rbar .pick-modes").getByRole("radio", { name, exact: true }).click({ timeout: 5000 })
+    .then(() => page.locator(".rbar .pick-modes").getByRole("radio", { name, exact: true, checked: true }).waitFor({ timeout: 3000 })).then(() => true, () => false);
   const asked = await pickMode("Ask");
   // words on the page: the book may rest on a blank stretch, so a run of them is brought into view first
   await page.evaluate(() => [...document.querySelectorAll(".tlayer [data-i]")]

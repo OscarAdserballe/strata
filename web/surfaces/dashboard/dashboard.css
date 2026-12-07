@@ -215,6 +215,8 @@ a.src:hover{color:var(--d-ink);text-decoration:none}
 .ws-ask .heard{padding:9px 10px;border-radius:8px;background:#fdf7f1}
 .ws-ask .heard .lab{color:var(--d-wait)}
 .ws-card .notes-switch{align-self:flex-start}
+.ws-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ws-tools .pick-modes{font-size:12px}
 .ws.railed .ws-card .acts{flex-wrap:wrap;gap:4px 2px}
 .ws.railed .ws-card .acts:empty{display:none}
 .ws.railed .ws-card .acts .btn.dark{flex:1 0 100%}

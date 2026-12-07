@@ -29,3 +29,7 @@ export function actFor(m: PickMode, offer: { ask: boolean; card: boolean }): Exc
   if ((m === "ask" && !offer.ask) || (m === "card" && !offer.card)) return null;
   return m;
 }
+
+/** the modes a notes-only page (Dispatch) acts on; Ask and Card fall back to Note there, so the shared setting never leaves a selection doing nothing */
+export const NOTES_ONLY_MODES: readonly PickMode[] = ["read", "highlight", "note"];
+export const notesOnlyMode = (m: PickMode): PickMode => (NOTES_ONLY_MODES.includes(m) ? m : "note");

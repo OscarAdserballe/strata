@@ -5,7 +5,8 @@ import Suggest from "../../capabilities/feedback/Suggest.tsx";
 import { openKeysSheet } from "../../capabilities/keys/registry.ts";
 import { type Layer, switches } from "../../capabilities/fold/switches.ts";
 import { barSlot } from "./barSlot.ts";
-import { PICK_LABELS, PICK_MODES, pickMode } from "../../capabilities/annotate/mode.ts";
+import { PICK_MODES } from "../../capabilities/annotate/mode.ts";
+import PickModes from "../../capabilities/annotate/PickModes.tsx";
 import { addedExact, addedLabel, bareName } from "../../shell/added.ts";
 
 export interface ReaderBarProps {
@@ -37,7 +38,6 @@ const LAYERS: [Layer, string][] = [["notes", "notes"], ["cards", "cards"], ["ask
 // While a source is open the bar is one row: where you are, and which layers are on.
 export default function ReaderBar(p: ReaderBarProps) {
   const sw = useSyncExternalStore(switches.subscribe, switches.getSnapshot);
-  const mode = useSyncExternalStore(pickMode.subscribe, pickMode.getSnapshot);
   const [menu, setMenu] = useState(false);
   const [study, setStudy] = useState(true);
   const [armDel, setArmDel] = useState<string | null>(null);
@@ -62,12 +62,7 @@ export default function ReaderBar(p: ReaderBarProps) {
       <span className="rbar-grow" />
       {p.imports ? <ImportsStatus onOpen={p.onImport} className="rbar-imports" /> : null}
       <span className="rbar-slot" ref={barSlot.set} />
-      <span className="rbar-modes" role="radiogroup" aria-label="selecting text">
-        {PICK_MODES.map((m) =>
-          <button key={m} role="radio" aria-checked={mode === m} className={"rbar-mode" + (mode === m ? " on" : "")}
-            title={m === "read" ? "selecting text only selects it, to copy" : `selecting text ${m === "highlight" ? "highlights it" : m === "note" ? "opens a note on it" : m === "ask" ? "asks about it" : "writes a card on it"}`}
-            onMouseDown={(e) => e.preventDefault()} onClick={() => pickMode.set(m)}>{PICK_LABELS[m]}</button>)}
-      </span>
+      <PickModes modes={PICK_MODES} />
       {LAYERS.filter(([l]) => sw.count[l] > 0).map(([l, label]) =>
         <button key={l} className={"rbar-chip " + (l === "ask" ? "asks" : l) + (sw.on[l] ? "" : " off")} aria-pressed={sw.on[l]}
           title={`${sw.on[l] ? "hide" : "show"} ${label}`} onClick={() => switches.flip(l)}>

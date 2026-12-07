@@ -4,6 +4,8 @@ import { dash, useDispatch, type DispatchThread, type DispatchVersion } from "..
 import { toast } from "../../shell/layers.ts";
 import LivePage from "../../capabilities/live/LivePage.tsx";
 import { switches } from "../../capabilities/fold/switches.ts";
+import PickModes from "../../capabilities/annotate/PickModes.tsx";
+import { NOTES_ONLY_MODES, notesOnlyMode } from "../../capabilities/annotate/mode.ts";
 import type { View } from "./nav.ts";
 import { age, hm } from "./parts.tsx";
 import NewThread from "./NewThread.tsx";
@@ -112,7 +114,7 @@ function Detail({ id, v }: { id: string; v: DispatchVersion | null }) {
       <div className="heard"><span className="lab">Claude heard · v{v.n}</span><p>{v.heard}</p></div>
     </div> : null}
     {v ? <span className="m wrote">v{v.n} by <RunLink run={v.run} /></span> : null}
-    {v ? <NotesSwitch /> : null}
+    {v ? <div className="ws-tools"><NotesSwitch /><PickModes modes={NOTES_ONLY_MODES} here={notesOnlyMode} /></div> : null}
     <details className="hist-fold"><summary>History</summary><History id={id} /></details>
   </>;
 }

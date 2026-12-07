@@ -1,0 +1,4 @@
+.pick-modes{display:inline-flex;gap:1px;padding:1px;border:1px solid var(--line);border-radius:7px;}
+.pick-mode{font:inherit;background:none;border:0;cursor:pointer;padding:2px 6px;border-radius:5px;color:var(--ink-faint);}
+.pick-mode:hover{color:var(--ink);}
+.pick-mode.on{background:var(--paper-3);color:var(--ink);}
