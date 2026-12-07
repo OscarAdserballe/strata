@@ -4,6 +4,7 @@ import { StrataAPI, StrataSourceText, StrataWireDown } from "../../data/api.ts";
 import { store as roomStore } from "../../data/store.ts";
 import { marksKey } from "../../data/entities/boards.ts";
 import { marksOn, useMarks } from "../../capabilities/annotate/useMarks.ts";
+import { pickMode } from "../../capabilities/annotate/mode.ts";
 import { PdfEngine } from "../../engines/pdf/PdfEngine.ts";
 import type { HtmlEngine } from "../../engines/html/HtmlEngine.ts";
 import { liveEngine, liveUrlOf, noteFolds, paintLiveMarks, type LiveAt } from "../../capabilities/live/live.ts";
@@ -163,7 +164,7 @@ export function useSourceColumn(room: SourceRoom, v: SourceColumnView, { pageRef
   const liveUrl = liveUrlOf({ bid: activeId, src });
 
   const pageIndex = (page: number) => engine().text?.get(page);
-  const marks = useMarks({ ...room, pageRef, proseRef, pdfHostRef, docRef, pageIndex, clearLive: () => live.clearSelection(), liveHere: () => live.here() }, { pairIdx, loading, modes: true });
+  const marks = useMarks({ ...room, pageRef, proseRef, pdfHostRef, docRef, pageIndex, clearLive: () => live.clearSelection(), liveHere: () => live.here() }, { pairIdx, loading, mode: pickMode.getSnapshot });
   liveMarks.current = marks;
   function paintLive() { paintLiveMarks(live, liveAt(), marks.openMarkRef.current?.id); }
   const { openMark, paintPdfMarks } = marks;

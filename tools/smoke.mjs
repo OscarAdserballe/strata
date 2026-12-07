@@ -158,12 +158,12 @@ try {
     const r = el.getBoundingClientRect();
     return { x0: r.left + 2, x1: r.left + r.width * 0.8, y: r.top + r.height / 2 };
   });
-  if (run) {
+  const pickMode = (name) => page.locator(".rbar-modes").getByRole("radio", { name, exact: true }).click({ timeout: 3000 }).then(() => true, () => false);
+  const asked = run && await pickMode("Ask");
+  if (asked) {
     await page.mouse.move(run.x0, run.y); await page.mouse.down();
     await page.mouse.move(run.x1, run.y, { steps: 8 }); await page.mouse.up();
   }
-  const asked = run && await page.locator(".selmenu").getByRole("button", { name: "Mark", exact: true }).click({ timeout: 3000 })
-    .then(() => page.locator(".markchips").getByRole("button", { name: "Ask", exact: true }).click({ timeout: 3000 })).then(() => true, () => false);
   const line = page.locator(".fold .fi.asked .fi-q");
   check("Ask on picked words opens a fold under them", !!asked && await line.waitFor({ timeout: 5000 }).then(() => true, () => false));
   const answers = () => page.locator(".fold .fi.asked .fi-turn.claude:not(.writing)");
@@ -204,12 +204,11 @@ try {
     const r = el.getBoundingClientRect();
     return { x0: r.left + 2, x1: r.left + r.width * 0.8, y: r.top + r.height / 2 };
   });
-  if (words) {
+  const carded = words && await pickMode("Card");
+  if (carded) {
     await page.mouse.move(words.x0, words.y); await page.mouse.down();
     await page.mouse.move(words.x1, words.y, { steps: 8 }); await page.mouse.up();
   }
-  const carded = words && await page.locator(".selmenu").getByRole("button", { name: "Mark", exact: true }).click({ timeout: 3000 })
-    .then(() => page.locator(".markchips").getByRole("button", { name: "Card", exact: true }).click({ timeout: 3000 })).then(() => true, () => false);
   const draft = page.locator(".fold .fi.draft");
   const drafted = !!carded && await draft.waitFor({ timeout: 5000 }).then(() => true, () => false);
   check("Card on picked words opens a draft that offers Format, not Keep", drafted
@@ -225,6 +224,7 @@ try {
     check("Keep saves the formatted card and the draft leaves the fold",
       await page.locator(".fold .fi.draft").waitFor({ state: "detached", timeout: 10000 }).then(() => true, () => false));
   }
+  if (carded) await pickMode("Read");
 
   // the dock is the board's: asked from the board's page
   await page.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });

@@ -1,11 +1,11 @@
-// node tools/selmenu-check.mjs URL [board resource pair]: the selection menu opens and stays up
+// node tools/pick-check.mjs URL [board resource pair]: on a production-sized PDF the reader keeps still, and in Highlight mode a drag marks its words
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { atRest } from "./settled.mjs";
 
 const base = (process.argv[2] || "http://127.0.0.1:8805").replace(/\/$/, "");
-// no sleeps: WATCH and MENU_WAIT are the length of the property checked, and end when it breaks
-const POSITIONS = Number(process.env.SELMENU_POSITIONS) || 40, TICK = 250, WATCH = 1000, MENU_WAIT = 1000;
+// no sleeps: WATCH and MARK_WAIT are the length of the property checked, and end when it breaks
+const POSITIONS = Number(process.env.PICK_POSITIONS) || 40, TICK = 250, WATCH = 1000, MARK_WAIT = 3000;
 // a reader that never rests is check 1's failure, so settle() reports it instead of throwing
 const settle = () => atRest(page, ".page", { every: TICK, timeout: 10_000 }).then(() => true, () => false);
 let page;
@@ -32,7 +32,9 @@ const browser = await chromium.launch();
 const failures = [];
 const check = (ok, what) => { console.log(`${ok ? "ok  " : "FAIL"} ${what}`); if (!ok) failures.push(what); };
 try {
-  page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await context.addInitScript(() => { try { localStorage.setItem("strata.pickMode", "highlight"); } catch { /* no storage */ } });
+  page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.goto(`${base}/?board=${t.board}&resource=${t.id}&pair=${t.pair}`, { waitUntil: "domcontentloaded" });
@@ -75,21 +77,21 @@ try {
       return null;
     });
   };
+  // in Highlight mode letting go is the mark: the drag, and the mark it saved (null when none came), taken back after
   const drag = async (from, to) => {
+    const saved = page.waitForResponse((x) => x.url().endsWith(`/api/boards/${t.board}/marks`) && x.request().method() === "POST", { timeout: MARK_WAIT })
+      .then((r) => r.json(), () => null);
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
     await page.mouse.move(to.x, to.y, { steps: 10 });
     await page.mouse.up();
-  };
-  const menu = async () => {
-    const opened = await page.waitForSelector(".selmenu", { timeout: 1000 }).then(() => true, () => false);
-    const closed = opened && await page.waitForSelector(".selmenu", { state: "detached", timeout: MENU_WAIT }).then(() => true, () => false);
-    return { opened, alive: opened && !closed };
-  };
-  const putDown = async () => {
-    await page.keyboard.press("Shift");         // any key ends the gesture
+    const body = await saved;
+    const mark = body ? { ...(body.mark || {}), id: body.id || body.mark?.id } : null;
+    if (mark?.id) await fetch(`${base}/api/boards/${t.board}/marks/${mark.id}`, { method: "DELETE" }).catch(() => {});
     await page.evaluate(() => getSelection().removeAllRanges());
+    return mark;
   };
+  const whole = (m) => !!m && !!String(m.quote || "").trim() && (m.rects || []).length > 0;
 
   const height = await page.evaluate(() => document.querySelector(".page").scrollHeight);
   const moving = [], late = [], quiet = [], restless = [];
@@ -115,10 +117,8 @@ try {
       const p = await twoLines();
       if (!p) continue;
       selectable ??= y;
-      await drag(p.a, p.b);
-      const m = await menu();
-      check(m.opened && m.alive, `selecting at y=${y}: the menu opens and is still up ${MENU_WAIT} ms later (opened=${m.opened}, up=${m.alive})`);
-      await putDown();
+      const m = await drag(p.a, p.b);
+      check(whole(m), `selecting at y=${y}: letting go marks the words (${m ? `${String(m.quote || "").length} chars, ${(m.rects || []).length} boxes` : "no mark"})`);
       done++;
     }
   }
@@ -127,10 +127,8 @@ try {
   await park(selectable);
   {
     const p = await twoLines(), R = await reader();
-    await drag(p.a, { x: R.left - 40, y: p.b.y });
-    const m = await menu();
-    check(m.opened && m.alive, `a drag let go over the deck still gets the menu (opened=${m.opened}, up=${m.alive})`);
-    await putDown();
+    const m = await drag(p.a, { x: R.left - 40, y: p.b.y });
+    check(whole(m), `a drag let go over the deck still marks the words (${m ? "marked" : "no mark"})`);
   }
 
   {
@@ -161,23 +159,13 @@ try {
       }, n);
     }
     assert.ok(ends, "no page whose foot and the next page's head are in view together");
-    await drag(ends.a, ends.b);
-    const m = await menu();
-    check(m.opened && m.alive, `a drag across pages ${pts.n}–${pts.n + 1} gets the menu (opened=${m.opened}, up=${m.alive})`);
-    if (m.opened && m.alive) {
-      const saved = page.waitForResponse((x) => x.url().endsWith(`/api/boards/${t.board}/marks`) && x.request().method() === "POST");
-      await page.locator(".selmenu button", { hasText: "Mark" }).click();
-      const body = await (await saved).json();
-      await page.keyboard.press("Escape");
-      const mark = body.mark || {};
-      check(mark.page === pts.n && !!String(mark.quote || "").trim() && (mark.rects || []).length > 0,
-        `…and Mark marks page ${pts.n}, where the drag started (page=${mark.page}, ${String(mark.quote || "").length} chars, ${(mark.rects || []).length} boxes)`);
-      if (body.id || mark.id) await fetch(`${base}/api/boards/${t.board}/marks/${body.id || mark.id}`, { method: "DELETE" }).catch(() => {});
-    }
+    const mark = await drag(ends.a, ends.b);
+    check(!!mark && mark.page === pts.n && whole(mark),
+      `a drag across pages ${pts.n}–${pts.n + 1} marks page ${pts.n}, where it started (${mark ? `page=${mark.page}, ${String(mark.quote || "").length} chars, ${(mark.rects || []).length} boxes` : "no mark"})`);
   }
   check(!errors.length, `no page errors${errors.length ? ": " + errors.slice(0, 3).join(" | ") : ""}`);
 } finally {
   await browser.close();
 }
-if (failures.length) { console.error(`\n${failures.length} selection-menu check(s) failed`); process.exit(1); }
-console.log("\nthe selection menu holds");
+if (failures.length) { console.error(`\n${failures.length} selection check(s) failed`); process.exit(1); }
+console.log("\nselecting text holds");

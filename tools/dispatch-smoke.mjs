@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium, devices } from "playwright";
 
-// node tools/dispatch-smoke.mjs [base]: Dispatch draws a page posted while Decide is open, on a phone too, keeps it on the sheet when another thread arrives, and drops threads from Decide and Thinking, and To-do opens from the header.
+// node tools/dispatch-smoke.mjs [base]: Dispatch draws a page posted while Decide is open, on a phone too, opens a note on picked words at once, keeps it on the sheet when another thread arrives, and drops threads from Decide and Thinking, and To-do opens from the header.
 const base = (process.argv[2] || "http://127.0.0.1:8804").replace(/\/+$/, "");
 let n = 0;
 const key = () => `smoke-${Date.now().toString(36)}-${++n}`;
@@ -39,6 +39,15 @@ try {
   assert.equal(await page.locator(".ws-ask .heard p").textContent(), "Two fields above every page: the ask, and how Claude read it.");
   if (process.env.DISPATCH_SHOT) await page.screenshot({ path: process.env.DISPATCH_SHOT });
   console.log("✓ the ask and how Claude read it sit above the page");
+
+  // words picked on the page open a note at once, as Note mode does in the reader: no Mark button, no chips
+  await frame.locator("h1").selectText();
+  await frame.locator("h1").dispatchEvent("mouseup");
+  await frame.locator(".fi-edit").waitFor({ timeout: 3000 });
+  assert.equal(await page.locator(".selmenu, .markchips").count(), 0, "Dispatch offers no old Mark button or chips");
+  await frame.locator(".fi-edit").fill("Say it plainer");
+  await frame.locator(".fi-edit").press("Escape");
+  console.log("✓ picked words on a Dispatch page open a note at once");
 
   // a phone draws the same page in its frame, on a sheet tall enough to read
   const phone = await browser.newContext(devices["iPhone 13"]);

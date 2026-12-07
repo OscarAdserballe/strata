@@ -127,7 +127,6 @@
     firstTlayer: () => !!q(".slide .tlayer"),
     firstMark: () => !!q(".slide .mkbox"),
     proseText: () => { const c = q(".page-col.prose"); return !!c && c.childElementCount > 3; },
-    selMenu: () => !!q(".selmenu"),
     chatInput: () => !!q(".line input"),
     chatThread: () => !!q(".turns .turn"),
     askLine: () => !!q(".fold .fi.asked .fi-q"),

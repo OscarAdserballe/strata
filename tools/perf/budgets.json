@@ -19,7 +19,7 @@
     "pdf-marked/reopen": { "t.ms": 1200, "extra.workerFetches": 0, "extra.pdfWorkers": ["eq", 1] },
     "scroll-marked/steps": { "extra.roomRenders": 0, "extra.otherPagePaints": 0, "extra.drawsMissingMarks": 0, "extra.markedPageDraws": ["min", 1], "extra.pagesDrew": ["min", 1] },
     "scroll-marked/wheel": { "extra.roomRenders": 0, "extra.pagesDrawn": ["min", 1], "w.longtasks.ms": 100, "t.ms": 250 },
-    "highlight/marked": { "extra.roomRenders": 0, "extra.menuRoomRenders": 0, "extra.marksOnPage": ["min", 1], "extra.mkboxInsertsDuringPaint": 12, "w.requests": 1, "w.commits": 5, "t.ms": 120 },
+    "highlight/marked": { "extra.roomRenders": 0, "extra.marksOnPage": ["min", 1], "extra.mkboxInsertsDuringPaint": 12, "w.requests": 1, "w.commits": 5, "t.ms": 120 },
     "reader/toast": { "extra.roomRenders": 0, "extra.shown": ["min", 1], "w.commits": 2 },
     "reader/find": { "extra.roomRenders": 0, "extra.pagetextFetches": ["eq", 1], "extra.typedWhileOut": ["min", 1], "extra.found": ["min", 2] },
     "reader/split": { "extra.roomRenders": 0, "extra.moved": ["min", 1], "extra.commitsPerMove": 1, "extra.markRepaints": 16 },

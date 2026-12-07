@@ -6,8 +6,7 @@ import type { HtmlEngine } from "../../engines/html/HtmlEngine.ts";
 import { sourceAdapters } from "../../engines/source/adapter.ts";
 import { toast } from "../../shell/layers.ts";
 import { marksOn, useMarks } from "../annotate/useMarks.ts";
-import SelectionMenu, { MarkChips } from "../annotate/SelectionMenu.tsx";
-import { TOUCH } from "../../platform/device.js";
+import PickConfirm from "../annotate/PickConfirm.tsx";
 import { paintFolds, type FoldHost } from "../fold/folds.ts";
 import { switches } from "../fold/switches.ts";
 import HtmlSource from "./HtmlSource.tsx";
@@ -25,7 +24,7 @@ export interface LivePageProps {
 const NO_EL = { current: null };
 const NO_DOC = { current: { maps: [] as number[][], text: "" } };
 
-/** One live HTML source, read for its notes outside the room: the room's reader wiring with no deck, asks or chapters. */
+/** One live HTML source, read for its notes outside the room: the room's reader wiring with no deck, asks or chapters, so picked words open a note at once. */
 export default function LivePage({ board, resource, scale = 1, onHeight }: LivePageProps) {
   const view = useBoardView(board);
   const src = view?.resources?.find((r) => r.id === resource) ?? null;
@@ -53,7 +52,7 @@ export default function LivePage({ board, resource, scale = 1, onHeight }: LiveP
     toast, toastWhy: (e, said) => toast(StrataWhy(e, said), 4200),
     reread: (b) => { StrataAPI.getBoard(b).then((st) => { applyBoardState(st, StrataAnswer(st) ?? {}); }).catch(() => {}); },
     clearLive: () => engine.clearSelection(),
-  }, { pairIdx: 0, loading: !src, notesOnly: true });
+  }, { pairIdx: 0, loading: !src, notesOnly: true, mode: () => "note" });
   marksRef.current = marks;
 
   const hostRef = useRef<FoldHost | null>(null);
@@ -82,8 +81,7 @@ export default function LivePage({ board, resource, scale = 1, onHeight }: LiveP
   return (
     <div className="livepage" ref={pageRef} onMouseDown={marks.onReaderDown} onClick={marks.onReaderClick}>
       {url && src ? <HtmlSource engine={engine} url={url} scale={scale} /> : <p className="livepage-wait">Loading the page…</p>}
-      {marks.selMenu ? <SelectionMenu at={marks.selMenu} under={TOUCH} onMark={() => void marks.markSelection()} /> : null}
-      {marks.chips && marks.chipOffer ? <MarkChips at={marks.chips} offer={marks.chipOffer} onAct={marks.chipAct} /> : null}
+      {marks.confirm ? <PickConfirm at={marks.confirm} verb="Note" onPress={marks.pressConfirm} /> : null}
     </div>
   );
 }
