@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Store } from "../store.ts";
 import { Mutator, type SendAnswer, type SendRequest } from "../mutate.ts";
-import { DASH_KEY, DISPATCH_KEY, dashOps as dispatchOps, type DashBoard, type DispatchPane, type DispatchThread } from "./dashboard.ts";
+import { ARCHIVE_KEY, DASH_KEY, DISPATCH_KEY, dashOps as dispatchOps, type ArchivedTask, type DashBoard, type DispatchPane, type DispatchThread } from "./dashboard.ts";
 
 const tick = async () => { for (let i = 0; i < 3; i++) await new Promise((resolve) => setImmediate(resolve)); };
 const thread = (id: string, stage: string): DispatchThread => ({ id, title: id, stage, links: [], updatedAt: 1, versions: [{ n: 1, resourceId: `res-${id}`, at: 1, landed: stage, notes: 0 }], press: null, lands: null });
@@ -37,6 +37,21 @@ test("the press's answer carries the pane, since a dashboard write leaves the ro
   sent[0].reply({ status: 200, body: { press: {}, pane: after }, rev: 7, epoch: "e" });
   await done;
   assert.equal(store.get<DispatchPane>(DISPATCH_KEY)!.threads[0].stage, "implementing", "the card stays moved once the layer is gone");
+});
+
+test("a thread reopened from the archive stays out of it once the press lands, before the archive is read again", async () => {
+  const store = new Store();
+  const archived = [{ id: "t_old" }, { id: "t_keep" }] as ArchivedTask[];
+  store.apply(ARCHIVE_KEY, 4, { tasks: archived }, "wire", { epoch: "e", stamp: 4 });
+  const sent: { req: SendRequest; reply: (a: SendAnswer) => void }[] = [];
+  const m = new Mutator({ store, transport: (req) => new Promise<SendAnswer>((resolve) => sent.push({ req, reply: resolve })), setTimer: () => 0, clearTimer: () => {} });
+  const ids = () => store.get<{ tasks: ArchivedTask[] }>(ARCHIVE_KEY)!.tasks.map((t) => t.id);
+  const done = m.mutate(dispatchOps.press("t_old", "send", Date.now, store));
+  await tick();
+  assert.deepEqual(ids(), ["t_keep"], "it leaves the archive at once");
+  sent[0].reply({ status: 200, body: { press: {} }, rev: 9, epoch: "e" });
+  await done;
+  assert.deepEqual(ids(), ["t_keep"], "and doesn't come back while the archive is read again");
 });
 
 test("a replayed answer to a resent press can't put back a thread a later press moved", () => {

@@ -129,10 +129,17 @@ export const dashOps = {
         { key: ARCHIVE_KEY, apply: (v: { tasks: ArchivedTask[] } | undefined) => v && { ...v, tasks: v.tasks.filter((t) => t.id !== id) } }],
       invalidates: [ARCHIVE_KEY],
       // a replayed answer to a resent press is older than a later press's, and its revision says so
-      confirm: (res, meta) => takeState(res, meta, s),
+      confirm: (res, meta) => { takeState(res, meta, s); leaveArchive(id, s); },
     };
   },
 };
+
+// the layer goes when the press lands, before the archive is read again: the held copy drops the thread too
+function leaveArchive(id: string, s: Store): void {
+  const held = s.entry<{ tasks: ArchivedTask[] }>(ARCHIVE_KEY);
+  if (!held?.held || !held.base?.tasks.some((t) => t.id === id)) return;
+  s.apply(ARCHIVE_KEY, held.rev, { ...held.base, tasks: held.base.tasks.filter((t) => t.id !== id) }, held.origin, { epoch: held.epoch, stamp: held.stamp });
+}
 
 export const dash = {
   create: (t: Parameters<typeof dashOps.create>[0]) => mutate(dashOps.create(t)),
