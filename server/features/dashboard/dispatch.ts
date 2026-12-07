@@ -1,4 +1,5 @@
 // Dispatch: a thread Claude answers with one HTML page per version, every version kept; the last press says where the next lands.
+import { createHash } from "node:crypto";
 import { genId, now } from "../../platform/db/sql.ts";
 import { MAX_UPLOAD_BYTES } from "../../platform/config.ts";
 import { insertBoard } from "../boards/create.ts";
@@ -7,7 +8,7 @@ import { htmlSource, prepareSource, writeSource, type PreparedSource } from "../
 import { bytesOf } from "../sources/blobs.ts";
 import { htmlProblems } from "../sources/check-html.ts";
 import { DashError, stageOf } from "./dashboard.ts";
-import { dashboardRepo as q, type ClaimRow, type PressRow, type TaskRow, type VersionRow } from "./repo.ts";
+import { dashboardRepo as q, type ClaimRow, type PressRow, type RunRow, type TaskRow, type VersionRow } from "./repo.ts";
 import type { Link } from "./dashboard.ts";
 
 const fail = (msg: string): never => { throw new DashError(msg); };
@@ -86,9 +87,33 @@ export function claim(id: string, run: string | null): "took" | "renewed" | null
   const other = theirs(id, run, at);
   if (other) refuse(other, at);
   if (!run) return null;
-  const had = live(id, at);
+  return hold(id, run, at);
+}
+
+/** Takes or renews the lease; a take is kept in the thread's history, with why this run has it. */
+function hold(id: string, run: string, at: number): "took" | "renewed" {
+  const had = q.claimOf.get(id);
   q.putClaim.run(id, run, at + LEASE_MS, at);
-  return had ? "renewed" : "took";
+  if (had && had.run === run && had.until > at) return "renewed";
+  const last = q.lastTakeOf.get(id), press = q.lastPress.get(id);
+  if (last?.run === run && (!press || press.at <= last.at)) return "renewed";
+  const why = press && (!last || press.at > last.at) ? "pressed" : last && last.run !== run ? "took-over" : "again";
+  q.insTake.run(genId("tk_"), id, run, at, why);
+  seen(run, null, at);
+  return "took";
+}
+
+// ---------- runs: who did what ----------
+
+const SESSION = /^https:\/\/[^\s"'<>]{8,300}$/;
+/** The Claude session a run says it is: an https link, kept once per run. */
+export function checkSession(raw: unknown): string | null {
+  if (raw === undefined || raw === null || raw === "") return null;
+  return typeof raw === "string" && SESSION.test(raw.trim()) ? raw.trim() : fail("session is this run's Claude session link, https://….");
+}
+/** Notes a run, and its session once it names one. Runs inside the commit. */
+export function seen(run: string | null, session: string | null, at = now()): void {
+  if (run) q.putRun.run(run, session, at, at);
 }
 
 /** A run that ends (DELETE /mcp) lets its threads go at once instead of when their leases lapse. */
@@ -160,7 +185,7 @@ export async function preparePost(id: string, raw: { page?: unknown; replies?: u
     if (stageOf(q.task.get(id)!) === "implementing") {
       const other = theirs(id, run, at);
       if (other) refuse(other, at);
-      if (run && !prepared) q.putClaim.run(id, run, at + LEASE_MS, at);
+      if (run && !prepared) hold(id, run, at);
     }
     for (const [mid, text] of replies) {
       const m = q.noteMark.get(mid)!;
@@ -173,7 +198,8 @@ export async function preparePost(id: string, raw: { page?: unknown; replies?: u
       const lands = (raw.lands as Lands | undefined) ?? landsIn(q.lastPress.get(id));
       const n = q.lastN.get(id)!.n + 1;
       const rid = writeSource(dispatchBoard(), prepared);
-      q.insVersion.run(id, n, rid, lands, at, ask, heard);
+      if (run && q.lastTakeOf.get(id)?.run !== run) hold(id, run, at);
+      q.insVersion.run(id, n, rid, lands, at, ask, heard, run);
       moveTo(cur, lands, at);
       q.dropClaim.run(id);
       said.push(`v${n} posted; the thread is in ${lands === "finish" ? "Finish" : lands === "decide" ? "Decide" : "Review"}`);
@@ -224,27 +250,74 @@ export const dispatchBoardId = (): string | null => a.boardByHandle.get(HANDLE)?
 
 // ---------- the pane ----------
 
-export interface VersionView { n: number; resourceId: string; at: number; landed: string; notes: number; ask: string | null; heard: string | null }
+export interface VersionView { n: number; resourceId: string; at: number; landed: string; notes: number; ask: string | null; heard: string | null; run: RunView | null }
 export interface PressView { kind: string; stage: string; version: number | null; at: number; sessionUrl: string | null }
-export interface DispatchThread { id: string; title: string; stage: string; links: Link[]; updatedAt: number; versions: VersionView[]; press: PressView | null; lands: string | null }
+/** A run: when it first showed up, and its Claude session once it said which. */
+export interface RunView { at: number; tag: string; sessionUrl: string | null }
+export interface DispatchThread { id: string; title: string; stage: string; links: Link[]; updatedAt: number; versions: VersionView[]; press: PressView | null; lands: string | null; run: RunView | null }
 
 /** What the left pane shows: threads in Decide, Implementing, Review (those Dispatch sent) and Finish. */
 export function pane(): { rev: number; board: string | null; threads: DispatchThread[] } {
   const counts = new Map(q.noteCounts.all().map((r) => [r.resource_id, r.n]));
+  const runs = runsById(), at = now();
   const vs = new Map<string, VersionView[]>();
   for (const v of q.versions.all()) {
     const list = vs.get(v.task_id) ?? [];
-    list.push({ n: v.n, resourceId: v.resource_id, at: v.at, landed: v.landed, notes: counts.get(v.resource_id) ?? 0, ask: v.ask, heard: v.heard });
+    list.push({ n: v.n, resourceId: v.resource_id, at: v.at, landed: v.landed, notes: counts.get(v.resource_id) ?? 0, ask: v.ask, heard: v.heard, run: runView(runs, v.run) });
     vs.set(v.task_id, list);
   }
   const last = new Map<string, PressRow>();
   for (const p of q.presses.all()) last.set(p.task_id, p);
+  const held = new Map(q.claims.all().filter((c) => c.until > at).map((c) => [c.task_id, c.run]));
   const threads = q.tasks.all().flatMap((t): DispatchThread[] => {
     const stage = stageOf(t), p = last.get(t.id);
     if (stage !== "decide" && stage !== "implementing" && stage !== "finish" && !(stage === "review" && p)) return [];
     return [{ id: t.id, title: t.title, stage, links: JSON.parse(t.links || "[]") as Link[], updatedAt: t.updated_at, versions: vs.get(t.id) ?? [],
       press: p ? { kind: p.kind, stage: p.stage, version: p.version, at: p.at, sessionUrl: p.session_url } : null,
-      lands: stage === "implementing" ? landsIn(p) : null }];
+      lands: stage === "implementing" ? landsIn(p) : null, run: stage === "implementing" ? runView(runs, held.get(t.id)) : null }];
   });
   return { rev: q.dashRev.get()!.rev, board: dispatchBoardId(), threads };
+}
+
+// ---------- a thread's history ----------
+
+const runsById = (): Map<string, RunRow> => new Map(q.runs.all().map((r) => [r.run, r]));
+function runView(runs: Map<string, RunRow>, run: string | null | undefined): RunView | null {
+  if (!run) return null;
+  const r = runs.get(run);
+  // a hash, not the session id itself, tells two runs from the same minute apart
+  return { at: r?.first_at ?? 0, tag: createHash("sha256").update(run).digest("hex").slice(0, 4), sessionUrl: r?.session_url ?? null };
+}
+
+export type HistoryKind = "press" | "take" | "page" | "said" | "note";
+export interface HistoryEvent { at: number; kind: HistoryKind; who: "you" | "claude"; run: RunView | null; text: string; version?: number }
+const TAKE: Record<string, string> = { pressed: "took it after your press", "took-over": "took it over from the run before, which had let it go", again: "took it again" };
+const LANDED: Record<string, string> = { decide: "Decide", review: "Review", finish: "Finish", done: "Finish" };
+
+/** Everything that happened to a thread, oldest first: presses, the runs that took it, pages, and lines from Claude, each naming its run. */
+export function history(id: string): { id: string; title: string; events: HistoryEvent[] } {
+  const t = thread(id), runs = runsById();
+  const events: HistoryEvent[] = [
+    ...q.pressesOf.all(id).map((p): HistoryEvent => ({ at: p.at, kind: "press", who: "you", run: null,
+      text: !p.version ? "Sent to Dispatch" : `${pressLabel(p.kind, p.stage)} on v${p.version}`, version: p.version ?? undefined })),
+    ...q.takesOf.all(id).map((k): HistoryEvent => ({ at: k.at, kind: "take", who: "claude", run: runView(runs, k.run), text: TAKE[k.why] ?? "took it" })),
+    ...q.versionsOf.all(id).map((v): HistoryEvent => ({ at: v.at, kind: "page", who: "claude", run: runView(runs, v.run),
+      text: `posted v${v.n} → ${LANDED[v.landed] ?? v.landed}`, version: v.n })),
+    ...q.updatesOf.all(id).map((u): HistoryEvent => {
+      const claude = (JSON.parse(u.from_json || "null") as { source?: string } | null)?.source === "Claude";
+      return { at: u.at, kind: claude ? "said" : "note", who: claude ? "claude" : "you", run: runView(runs, u.run), text: u.text };
+    }),
+  ];
+  const order: HistoryKind[] = ["press", "take", "page", "said", "note"];
+  events.sort((a, b) => a.at - b.at || order.indexOf(a.kind) - order.indexOf(b.kind));
+  return { id: t.id, title: t.title, events };
+}
+
+/** The last run that touched each thread, for the Archive's cards. */
+export function lastRuns(): Map<string, RunView> {
+  const runs = runsById(), out = new Map<string, { at: number; run: string }>();
+  const bump = (task: string, at: number, run: string | null | undefined) => { if (run && (out.get(task)?.at ?? -1) <= at) out.set(task, { at, run }); };
+  for (const k of q.lastTakes.all()) bump(k.task_id, k.at, k.run);
+  for (const v of q.versions.all()) bump(v.task_id, v.at, v.run);
+  return new Map([...out].map(([task, r]) => [task, runView(runs, r.run)!]));
 }

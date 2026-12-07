@@ -301,6 +301,11 @@ const MIGRATIONS: [name: string, run: () => void][] = [
     addColumn("dashboard_versions", "heard", "TEXT");
   }],
   ["dashboard-no-inbox", inboxToDispatch],
+  // A page and a line from Claude name the run that wrote them.
+  ["dispatch-runs", () => {
+    addColumn("dashboard_versions", "run", "TEXT");
+    addColumn("dashboard_updates", "run", "TEXT");
+  }],
 ];
 
 // The inbox is gone: each item still waiting becomes a thread sent to Dispatch, as a new item now is, so a run writes its first page.

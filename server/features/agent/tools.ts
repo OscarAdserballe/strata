@@ -19,7 +19,7 @@ import { checkOps, OP_SCHEMAS, OPS, opLine, runOps } from "./ops.ts";
 import { publicOrigin, uploadUrl, type Caller, type Scope } from "./tokens.ts";
 import { DashError, STAGES as DASH_STAGES } from "../dashboard/dashboard.ts";
 import { renderDashboard } from "../dashboard/render.ts";
-import { board as dispatchBoard, claim, open as openThread, preparePost } from "../dashboard/dispatch.ts";
+import { board as dispatchBoard, checkSession, claim, open as openThread, preparePost, seen } from "../dashboard/dispatch.ts";
 import { checkDashOps, DASH_OP_SCHEMAS, prepareDashOps } from "../dashboard/ops.ts";
 
 /** run: the MCP session the call came in on, one per routine run; null from a client that sends none. */
@@ -37,6 +37,7 @@ const BOARD = { type: "string", description: "The board's handle or id, as whoam
 const CURSOR = { type: "string", description: "The cursor from the end of a previous answer, to get the next part." };
 const MAX = { type: "integer", minimum: 500, maximum: 24000, description: "Size limit in tokens (default 6000)." };
 const STUDY = { type: "boolean", description: "Default false: the source arrives without flashcards, and the reader can make them later with a button on the page. Pass true only when the reader wants cards from it now (a book takes minutes)." };
+const SESSION_ARG = { type: "string", description: "This run's Claude session link (https://claude.ai/code/session_…), if you know it: the reader's history of a thread links each run to it." };
 const KEY = { type: "string", pattern: "^[A-Za-z0-9-]{8,80}$", description: "A fresh id for this write, 8–80 letters, digits or dashes. Resending the same key returns the first answer instead of writing twice." };
 
 const GUIDE = guideTopics((body) => body.replace("{{OPS}}", Object.keys(OPS).map(opLine).join("\n")));
@@ -48,7 +49,8 @@ const dashAsync = async <T,>(fn: () => Promise<T>): Promise<T> => { try { return
 const dash = <T,>(fn: () => T): T => { try { return fn(); } catch (e) { if (e instanceof DashError) throw new AgentError(e.message); throw e; } };
 
 /** Opens a thread for Dispatch, claiming it for this run while it is in implementing. Runs inside a commit. */
-function openOne(id: string, run: string | null): string {
+function openOne(id: string, run: string | null, session: unknown): string {
+  dash(() => seen(run, checkSession(session)));
   const took = dash(() => claim(id, run));
   if (took) logEvent(db, APP, "dispatch_claim", { thread: id, took }, run);
   return JSON.stringify(dash(() => openThread(id)), null, 1);
@@ -245,19 +247,20 @@ export const TOOLS: Tool[] = [
       stages: { type: "array", items: { type: "string", enum: [...DASH_STAGES] }, description: "Only these stages. Default: every open one." },
       done_since: { type: "string", description: "A date, e.g. 2026-10-20: also show threads done or dropped since then." },
       area: { type: "string", enum: ["work", "personal"], description: "Only that area's threads. Default: both." },
-      cursor: CURSOR, max_tokens: MAX,
+      cursor: CURSOR, max_tokens: MAX, session: SESSION_ARG,
     }),
     claims: (x) => x.as === "json" && typeof x.task === "string",
-    read: (x, env) => x.as === "json" ? (typeof x.task === "string" ? openOne(x.task, env.run) : JSON.stringify(dispatchBoard(env.run), null, 1)) : renderDashboard(x, budgetOf(x.max_tokens)),
+    read: (x, env) => x.as === "json" ? (typeof x.task === "string" ? openOne(x.task, env.run, x.session) : JSON.stringify(dispatchBoard(env.run), null, 1)) : renderDashboard(x, budgetOf(x.max_tokens)),
   },
   {
     name: "dashboard_apply", title: "Change the dashboard", scope: "write",
     description: "Does what the reader does on the dashboard, all together or not at all: add a task (straight to Dispatch, or to to-do or thinking), edit, move (dropped is delete, undone from the archive), send a thread to Dispatch, post a thread's next page with replies, add a line to the notepad. Each op is one of the shapes in ops. Moving to decide, implementing or finish happens only through send and post; agents never press Send for the reader, write notes as them, or delete for good. Each thing done to a thread shows on it as a line from Claude, with because.",
-    inputSchema: schema({ key: KEY, ops: { type: "array", minItems: 1, maxItems: 50, items: { anyOf: DASH_OP_SCHEMAS } } }, ["key", "ops"]),
+    inputSchema: schema({ key: KEY, ops: { type: "array", minItems: 1, maxItems: 50, items: { anyOf: DASH_OP_SCHEMAS } }, session: SESSION_ARG }, ["key", "ops"]),
     write: (x, { run }) => dashAsync(async () => {
-      const ops = dash(() => checkDashOps(x.ops));
+      const ops = dash(() => checkDashOps(x.ops)), session = dash(() => checkSession(x.session));
       const write = await prepareDashOps(ops, run);
       return () => {
+        seen(run, session);
         const said = dash(write);
         logEvent(db, APP, "dashboard_apply", { n: ops.length, ops: [...new Set(ops.map((o) => o.op))] }, run);
         return `Applied ${ops.length}:\n${said}`;
@@ -274,9 +277,9 @@ export const TOOLS: Tool[] = [
   {
     name: "dashboard_open", title: "Dispatch: one thread", scope: "read",
     description: "Older name, kept for a release: use dashboard_read({ task, as: \"json\" }). One thread in full as JSON { id, title, text, stage, page, notes: [{ id, on, text }] }: page is the newest version's HTML (null before the first), notes are the reader's on that version, oldest first, on naming the words each is on. A note on nothing is a press (Send, or Reopen on a Finish page); the notes before it say what the reader wants, and you decide what comes next. No page: write one. Opening a thread in implementing claims it for this run for an hour, renewed by each open or post; while another run holds it, open is refused, so leave it to that run.",
-    inputSchema: schema({ id: { type: "string", description: "The thread's id, from dashboard_board." } }, ["id"]),
+    inputSchema: schema({ id: { type: "string", description: "The thread's id, from dashboard_board." }, session: SESSION_ARG }, ["id"]),
     claims: () => true,
-    read: (x, { run }) => openOne(String(x.id ?? ""), run),
+    read: (x, { run }) => openOne(String(x.id ?? ""), run, x.session),
   },
   {
     name: "dashboard_post", title: "Dispatch: say something back", scope: "write",
@@ -288,10 +291,12 @@ export const TOOLS: Tool[] = [
       replies: { type: "object", additionalProperties: { type: "string" }, description: "{ noteId: \"text\" }, ids from dashboard_open's notes." },
       ask: { type: "string", maxLength: 600, description: "The reader's ask as it stands now, synthesised from the thread and their notes: a line or two." },
       heard: { type: "string", maxLength: 600, description: "How you read it: what this version does about the ask, a line or two." },
+      session: SESSION_ARG,
     }, ["key", "id"]),
     write: (x, { run }) => dashAsync(async () => {
+      const session = dash(() => checkSession(x.session));
       const write = await preparePost(String(x.id ?? ""), { page: x.page, replies: x.replies, lands: x.lands, ask: x.ask, heard: x.heard }, run);
-      return () => { const said = dash(write); logEvent(db, APP, "dispatch_post", { thread: String(x.id ?? ""), page: x.page !== undefined, lands: x.lands ?? null, replies: x.replies ? Object.keys(x.replies as object).length : 0 }, run); return said; };
+      return () => { seen(run, session); const said = dash(write); logEvent(db, APP, "dispatch_post", { thread: String(x.id ?? ""), page: x.page !== undefined, lands: x.lands ?? null, replies: x.replies ? Object.keys(x.replies as object).length : 0 }, run); return said; };
     }),
   },
 ];

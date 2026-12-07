@@ -29,8 +29,8 @@ const addTo = (v: unknown): (typeof ADD_TO)[number] => (v === undefined || v ===
 const because = (o: Op): string | null => (o.because === undefined ? null : typeof o.because === "string" && o.because.trim() ? o.because.trim().slice(0, 300) : fail(`${o.op}: because is a few words.`));
 
 /** What an agent did to a thread shows on it as a dated line from Claude. */
-function said(taskId: string, line: string): void {
-  q.insUpdate.run(genId("u_"), taskId, now(), line, JSON.stringify({ source: "Claude" }), "[]");
+function said(taskId: string, line: string, run: string | null): void {
+  q.insUpdate.run(genId("u_"), taskId, now(), line, JSON.stringify({ source: "Claude" }), "[]", run);
 }
 
 interface DashOp {
@@ -39,7 +39,7 @@ interface DashOp {
   check(o: Op): void;
   /** Awaits what the op needs outside the commit; the function it returns runs inside it. */
   prepare?(o: Op, run: string | null): Promise<() => string>;
-  run?(o: Op): string;
+  run?(o: Op, run: string | null): string;
 }
 
 export const DASH_OPS: Record<string, DashOp> = {
@@ -49,12 +49,12 @@ export const DASH_OPS: Record<string, DashOp> = {
       from: FROM, "links?": { type: "array", maxItems: 20, items: LINK, description: "What it is about and already exists." }, "area?": AREA,
       "to?": { type: "string", enum: [...ADD_TO], description: "Where it lands. Default dispatch." } },
     check: (o) => { checkItem({ ...o, op: undefined, to: undefined }, o.op); addTo(o.to); },
-    run: (o) => {
+    run: (o, run) => {
       const { op: _op, to: _to, ...raw } = o;
       const it = checkItem(raw, "add"), to = addTo(o.to);
       const id = addThread(it, to === "dispatch" ? "todo" : to);
       if (to === "dispatch") sendThread(id, null);
-      said(id, `Added to ${to === "dispatch" ? "Dispatch" : to} by Claude`);
+      said(id, `Added to ${to === "dispatch" ? "Dispatch" : to} by Claude`, run);
       return `thread ${id} in ${to === "dispatch" ? "implementing" : to}: "${it.title}"`;
     },
   },
@@ -67,11 +67,11 @@ export const DASH_OPS: Record<string, DashOp> = {
       if (o.links !== undefined) checkLinks(o.links, "edit.links");
       if (!["title", "body", "links", "area"].some((k) => o[k] !== undefined)) fail("edit: name at least one of title, body, links, area.");
     },
-    run: (o) => {
+    run: (o, run) => {
       const id = idOf(o);
       const { op: _op, id: _id, because: _because, ...fields } = o;
       patchTask(id, fields);
-      said(id, `Edited by Claude${because(o) ? `: ${because(o)}` : ""}`);
+      said(id, `Edited by Claude${because(o) ? `: ${because(o)}` : ""}`, run);
       return `edited ${id}`;
     },
   },
@@ -82,12 +82,12 @@ export const DASH_OPS: Record<string, DashOp> = {
       idOf(o); because(o);
       if (!(AGENT_MOVES as readonly unknown[]).includes(o.to)) fail(`move: to is one of ${AGENT_MOVES.join(", ")}; a thread goes to decide, implementing or finish through send or post.`);
     },
-    run: (o) => {
+    run: (o, run) => {
       const id = idOf(o), to = String(o.to), why = because(o);
       const from = stageOf(q.task.get(id) ?? fail(`No thread ${id}.`));
       if (from === "implementing") fail(`move: ${id} is in implementing, with a run; post a page with lands instead.`);
       patchTask(id, { stage: to, ...(to === "done" || to === "dropped" ? { cleared: true } : {}) });
-      said(id, `Moved ${from} → ${to} by Claude${why ? `: ${why}` : ""}`);
+      said(id, `Moved ${from} → ${to} by Claude${why ? `: ${why}` : ""}`, run);
       return `moved ${id} ${from} → ${to}`;
     },
   },
@@ -95,14 +95,14 @@ export const DASH_OPS: Record<string, DashOp> = {
     does: `Sends a thread in to-do or thinking to Dispatch, as the reader's Send to Dispatch does: it moves to implementing, for a run to open with dashboard_read({ task, as: "json" }). brief is a line added to its notes, e.g. what to research. At most ${MAX_SENDS} per apply. It wakes no run: open it now, or the next run takes it.`,
     fields: { id: { type: "string", description: "The thread's t_ id." }, "brief?": text(2000, "What the run should do, added to the thread's notes.") },
     check: (o) => { idOf(o); },
-    run: (o) => {
+    run: (o, run) => {
       const id = idOf(o);
       if (typeof o.brief === "string" && o.brief.trim()) {
         const t = q.task.get(id) ?? fail(`No thread ${id}.`);
         patchTask(id, { body: `${t.body.trimEnd()}${t.body.trim() ? "\n\n" : ""}Brief from Claude: ${o.brief.trim()}` });
       }
       sendThread(id, null);
-      said(id, "Sent to Dispatch by Claude");
+      said(id, "Sent to Dispatch by Claude", run);
       return `sent ${id}; it is in implementing`;
     },
   },
@@ -156,7 +156,7 @@ export async function prepareDashOps(ops: Op[], run: string | null): Promise<() 
   const steps: (() => string)[] = [];
   for (const o of ops) {
     const def = DASH_OPS[o.op];
-    steps.push(def.prepare ? await def.prepare(o, run) : () => def.run!(o));
+    steps.push(def.prepare ? await def.prepare(o, run) : () => def.run!(o, run));
   }
   return () => steps.map((step, i) => {
     try { return `- ${step()}`; } catch (e) { if (e instanceof DashError) fail(`ops[${i}] (${ops[i].op}): ${e.message} Nothing was applied.`); throw e; }

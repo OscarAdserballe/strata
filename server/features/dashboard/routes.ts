@@ -3,7 +3,7 @@ import { route, type Route } from "../../platform/router/router.ts";
 import { archive, createTask, padOf, patchTask, snapshot, taskView, writePad } from "./dashboard.ts";
 import { dashboardRepo as q } from "./repo.ts";
 import { fireRoutine, recordRun, routineView, setRoutine, wake } from "./routine.ts";
-import { checkPress, checkSend, pane, pressLabel, pressThread, sendThread } from "./dispatch.ts";
+import { checkPress, checkSend, history, lastRuns, pane, pressLabel, pressThread, sendThread } from "./dispatch.ts";
 
 const ID = "([A-Za-z0-9_]{3,60})";
 // Every write answers with the board and the Dispatch pane as they now are: a dashboard write leaves the room's revision
@@ -14,9 +14,13 @@ export const dashboardRoutes: Route[] = [
   route("GET", "/api/dashboard", ({ res }) => { sendJson(res, 200, snapshot()); }),
 
   // Loaded only when the Done fold opens: the board never pays for what you cleared.
-  route("GET", "/api/dashboard/archive", ({ res }) => { sendJson(res, 200, archive()); }),
+  route("GET", "/api/dashboard/archive", ({ res }) => {
+    const runs = lastRuns();
+    sendJson(res, 200, { tasks: archive().tasks.map((t) => ({ ...t, lastRun: runs.get(t.id) ?? null })) });
+  }),
 
-  // Loaded only when Archive opens: each run, the presses it held and how long each waited for its page.
+  // Loaded only when a thread's history opens: its presses, the runs that took it, pages and lines from Claude.
+  route("GET", new RegExp(`^/api/dashboard/tasks/${ID}/history$`), ({ res, params }) => { sendJson(res, 200, history(params[0])); }),
 
   route("POST", "/api/dashboard/tasks", async ({ body, commit }) => {
     const b = await body();
