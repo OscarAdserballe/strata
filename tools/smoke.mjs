@@ -155,6 +155,14 @@ try {
     return page.locator(".rbar-modes").getByRole("radio", { name, exact: true, checked: true }).waitFor({ timeout: 3000 }).then(() => true, () => false);
   };
   const asked = await pickMode("Ask");
+  if (!asked) modeWhy += " / " + JSON.stringify(await page.evaluate(async () => {
+    const b = document.querySelector('.rbar-modes [title="selecting text asks about it"]')?.getBoundingClientRect();
+    const top = b ? document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2) : null;
+    let frames = 0; const t0 = performance.now();
+    await new Promise((r) => { const f = () => { frames++; if (performance.now() - t0 < 500) requestAnimationFrame(f); else r(); }; requestAnimationFrame(f); });
+    return { top: top ? `${top.tagName}.${[...top.classList].join(".")}` : null, frames, veils: [...document.querySelectorAll(".veil, [class*=veil]")].map((v) => v.className), active: document.activeElement?.className ?? null,
+      mode: (() => { try { return localStorage.getItem("strata.pickMode"); } catch { return "?"; } })() };
+  }));
   // words on the page: the book may rest on a blank stretch, so a run of them is brought into view first
   await page.evaluate(() => [...document.querySelectorAll(".tlayer [data-i]")]
     .find((e) => e.textContent.length >= 16 && e.getBoundingClientRect().width > 80)?.scrollIntoView({ block: "center" }));
