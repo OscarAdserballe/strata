@@ -313,3 +313,27 @@ a.src:hover{color:var(--d-ink);text-decoration:none}
   .tr-main{overflow:visible}
   .doc{padding:28px 22px}
 }
+
+/* A thread's history: who did what, each run linked to its session. */
+.run{color:var(--d-ink);font-weight:600}
+a.run{color:var(--d-link)}
+.run.none{font-weight:400;color:var(--d-mute)}
+.hist{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:10px;font-size:12.5px}
+.hist li{display:flex;gap:9px}
+.hist li>i{flex:none;width:8px;height:8px;margin-top:5px;border-radius:50%;background:var(--d-line-2)}
+.hist li.claude>i{background:var(--d-link)}
+.hist .who{display:flex;gap:8px;align-items:baseline}
+.hist .who b{font-weight:600;color:var(--d-ink)}
+.hist .at{color:var(--d-mute);font-size:11.5px}
+.hist .what{display:block;color:var(--d-ink-2)}
+.hist-none{font-size:12.5px;color:var(--d-mute);margin:6px 0}
+.hist-fold{font-size:12.5px;margin-top:4px}
+.hist-fold summary{cursor:pointer;color:var(--d-mute)}
+.hist-fold[open] summary{color:var(--d-ink)}
+.ws-card .wrote{font-size:12px}
+.arc-card .last-run .run{font-weight:400;color:inherit}
+.arc-body{display:grid;grid-template-columns:280px 1fr;gap:10px;min-height:0;flex:1}
+.arc-hist{background:#fff;border-radius:10px;padding:12px 14px;overflow:auto;min-height:0}
+.arc-hist h3{margin:0;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--d-mute)}
+.arc-nopage{display:flex;align-items:center;justify-content:center;color:var(--d-mute)}
+@media (max-width:900px){.arc-body{grid-template-columns:1fr}.arc-hist{max-height:40vh}}
