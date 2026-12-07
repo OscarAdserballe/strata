@@ -161,6 +161,10 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # One publish at a time, so two quick merges cannot push latest out of order.
+    concurrency:
+      group: publish-image
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: write
@@ -174,4 +178,7 @@ jobs:
           echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker build --build-arg STRATA_COMMIT="$GITHUB_SHA" --build-arg STRATA_REPO="$GITHUB_REPOSITORY" -t "$repo:$GITHUB_SHA" -t "$repo:latest" .
           docker push "$repo:$GITHUB_SHA"
-          docker push "$repo:latest"
+          # Production pulls latest: only the head of main moves it, never a commit main has moved past.
+          head="$(git ls-remote origin refs/heads/main | cut -f1)"
+          if [ "$head" = "$GITHUB_SHA" ]; then docker push "$repo:latest"
+          else echo "main is at $head now, so $GITHUB_SHA is pushed by revision only; latest is left to main's own run"; fi
