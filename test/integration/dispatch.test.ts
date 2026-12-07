@@ -166,6 +166,28 @@ test("Send leaves where it lands to Claude: the post's lands puts it in Decide, 
   assert.deepEqual([fold.pages, fold.lastPage], [4, lastPage], "with its last page, for the Archive card to open");
 });
 
+test("Reopen in the archive sends an archived thread back to Claude with the notes on its last page", async () => {
+  const id = await newThread("Reopen threads from archive");
+  await send(`/api/dashboard/tasks/${id}/send`, "POST", {});
+  await post(id, { page: page("Merged", "Open the archive: Reopen is there."), lands: "finish" });
+  const v = (await thread(id)).versions.at(-1), board = (await pane()).board!;
+  assert.equal((await send(`/api/dashboard/tasks/${id}`, "PATCH", { stage: "done", cleared: true })).status, 200);
+  await note(board, v.resourceId, "Reopen is there", "It should also let me write notes");
+
+  assert.equal((await send(`/api/dashboard/tasks/${id}/press`, "POST", { kind: "go" })).status, 400, "the archive reopens with send only");
+  const reopened = await send(`/api/dashboard/tasks/${id}/press`, "POST", { kind: "send" });
+  assert.equal(reopened.status, 200, JSON.stringify(reopened.body));
+  const t = await thread(id);
+  assert.deepEqual([t.stage, t.lands, t.press.stage], ["implementing", "decide", "done"], "back in Dispatch, its next page a proposal");
+  const opened = await open(id);
+  assert.deepEqual(opened.notes.map((x: any) => x.text), ["It should also let me write notes", "Reopen"], "the note written in the archive goes with the press");
+  assert.equal((await server.api("/api/dashboard/archive")).body.tasks.some((x: any) => x.id === id), false, "and it leaves the archive");
+
+  const never = await newThread("Dropped before Dispatch");
+  await send(`/api/dashboard/tasks/${never}`, "PATCH", { stage: "dropped", cleared: true });
+  assert.equal((await send(`/api/dashboard/tasks/${never}/press`, "POST", { kind: "send" })).status, 400, "only a thread archived from Dispatch reopens there");
+});
+
 test("a press needs a page on you, and a resent post writes one version", async () => {
   const id = await newThread("Get rid of per-step configurable timeouts");
   assert.equal((await send(`/api/dashboard/tasks/${id}/press`, "POST", { kind: "go" })).status, 400, "nothing to press on in to-do");
