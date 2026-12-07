@@ -146,23 +146,9 @@ try {
   await page.waitForSelector(".keys-sheet", { state: "detached", timeout: 5000 }).catch(() => {});
 
   // a question is asked under words of the page, in the fold that opens under them: in Ask mode, letting go of picked words opens it
-  let modeWhy = "";
-  // on a busy runner the bar can sit still for seconds and still fail the click's stability wait, so after 10 s the click is forced, and said
-  const pickMode = async (name) => {
-    const radio = page.locator(".rbar-modes").getByRole("radio", { name, exact: true });
-    try { await radio.click({ timeout: 10_000 }); }
-    catch (e) { modeWhy = "forced: " + String(e.message).split("\n").slice(-1)[0].trim(); await radio.click({ force: true, timeout: 3000 }).catch(() => {}); }
-    return page.locator(".rbar-modes").getByRole("radio", { name, exact: true, checked: true }).waitFor({ timeout: 3000 }).then(() => true, () => false);
-  };
+  const pickMode = (name) => page.locator(".rbar-modes").getByRole("radio", { name, exact: true }).click({ timeout: 5000 })
+    .then(() => page.locator(".rbar-modes").getByRole("radio", { name, exact: true, checked: true }).waitFor({ timeout: 3000 })).then(() => true, () => false);
   const asked = await pickMode("Ask");
-  if (!asked) modeWhy += " / " + JSON.stringify(await page.evaluate(async () => {
-    const b = document.querySelector('.rbar-modes [title="selecting text asks about it"]')?.getBoundingClientRect();
-    const top = b ? document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2) : null;
-    let frames = 0; const t0 = performance.now();
-    await new Promise((r) => { const f = () => { frames++; if (performance.now() - t0 < 500) requestAnimationFrame(f); else r(); }; requestAnimationFrame(f); });
-    return { top: top ? `${top.tagName}.${[...top.classList].join(".")}` : null, frames, veils: [...document.querySelectorAll(".veil, [class*=veil]")].map((v) => v.className), active: document.activeElement?.className ?? null,
-      mode: (() => { try { return localStorage.getItem("strata.pickMode"); } catch { return "?"; } })() };
-  }));
   // words on the page: the book may rest on a blank stretch, so a run of them is brought into view first
   await page.evaluate(() => [...document.querySelectorAll(".tlayer [data-i]")]
     .find((e) => e.textContent.length >= 16 && e.getBoundingClientRect().width > 80)?.scrollIntoView({ block: "center" }));
@@ -186,7 +172,7 @@ try {
   }
   const line = page.locator(".fold .fi.asked .fi-q");
   const opened = !!asked && !!run && await line.waitFor({ timeout: 5000 }).then(() => true, () => false);
-  check("Ask on picked words opens a fold under them", opened, `mode ${asked}${modeWhy ? ` (${modeWhy})` : ""} · words in view ${!!run} · picked "${picked}"`);
+  check("Ask on picked words opens a fold under them", opened, `mode ${asked} · words in view ${!!run} · picked "${picked}"`);
   const answers = () => page.locator(".fold .fi.asked .fi-turn.claude:not(.writing)");
   const turnsNow = () => page.$$eval(".fold .fi.asked .fi-turn", (ts) => ts.map((t) => t.querySelector(".fi-say").innerText));
   await line.fill("why does repetition discipline pricing?");
