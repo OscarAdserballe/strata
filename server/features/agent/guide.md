@@ -141,7 +141,7 @@ A page is one self-contained, light HTML file, short enough to decide from, in p
 
 **The reader's attention is the scarce thing.** Readers scan before they read: on a web page most people read about a fifth of the words, and look hardest at the top and down the left edge. So put the answer in the first line, order the rest by importance, and fold away whatever a reader only needs if they doubt the answer. A person holds about four things in mind at once, so group content into a few named chunks and put the things to compare side by side instead of asking anyone to remember one screen while looking at another. Colour, position, size and shape are seen before a word is read, so give each one a single meaning and use it to mark the one thing that needs attention. Every mark, word and box must carry something the reader needs: label things directly, drop decoration and repetition, and let people recognise what they see instead of decoding it.
 
-**What the reader likes to see.** Before and after, side by side. Pseudocode as the abstraction of a code change, rather than the diff. A mock of the screen when the change is visual, designed in Figma when that helps (link the frame, and draw the gist inline). Beyond that, use your judgment.
+**What the reader likes to see.** The before-state first, drawn, then before and after side by side, with every option drawn, not only the pick. Pseudocode as the abstraction of a code change, rather than the diff. A mock of the screen when the change is visual, designed in Figma when that helps (link the frame, and draw the gist inline). Beyond that, use your judgment.
 
 Give each option and claim a stable `data-strata-id`, so the reader's notes land on it.
 
@@ -163,7 +163,26 @@ An agent that uploads a source may draw its primer too, the same way, without be
 
 ## proposal
 
-A proposal lands in `decide`. It always offers two or three real options and says which one you would pick and why; that is what makes it quick to answer. Everything else (how you show the problem, what you compare, how long it is) follows from the task.
+A proposal lands in `decide`. It always offers two or three real options and says which one you would pick and why; that is what makes it quick to answer. Dispatch often brings the reader back to something they haven't seen in a while, so the page first puts them back in it: what the problem is, drawn, before any option.
+
+Every proposal has the same four parts, top to bottom:
+
+1. **The decision, answered.** A headline of about 12 words that says what you would do.
+2. **The before-state, drawn.** The problem as a picture or a number, not a paragraph: what it is like now and where it hurts.
+3. **Every option, drawn.** Each option gets its own picture of what things would be like after it, in the same frame and at the same scale as the before-state, so the difference between them is something seen, not read. Your pick comes first and largest; the others follow below it, one each, so the reader can drill down and choose without holding one in mind while looking at another. A page that draws only the pick hides the choice. Under the pictures, one table compares them on what matters (what it covers, its risk, the work).
+4. **The pick, in green**, and what a note should say to go ahead.
+
+Give each colour one meaning on every page: orange is the problem, green is the pick, grey is everything else. Offer only options you would defend; if there are really two, offer two. Fold away whatever a reader needs only if they doubt the answer.
+
+What the picture is depends on the kind of task. Most threads are one of five shapes:
+
+- **System change** (alerts, pipelines, flows): the flow as boxes and arrows, the orange box where it stops; each option redraws the flow.
+- **Screen change**: the screen as it is beside the screen as it would be, one mock per option.
+- **Something broke**: the line over time with the moment it broke marked; each option draws what it does to that line.
+- **Errand or admin**: what is done, and the one step only the reader can take, in orange.
+- **A question to answer**: the answer as one big number, with the picture that backs it; each candidate answer gets its own.
+
+The rest (writing something, a plan or sequence, picking one of several tools, reviewing PRs, making material) need no shape of their own: draw the thing itself (the draft, each ordering on one calendar, the options on one scale, a row per PR, the material) and keep the four parts. When no shape fits, say so and design from the four parts. The [exemplars in Figma](https://www.figma.com/design/VUrVbWGdVPQubJjTCU96jw/Dispatch-page-shapes-exemplars) show one frame per kind, each from a real thread.
 
 ## built
 
