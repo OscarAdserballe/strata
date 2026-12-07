@@ -22,6 +22,10 @@ Run `--quick` after each step and the whole thing before a PR. Each stage serves
   one fewer request doesn't lower one. If a budget fails, fix the cause; if the cost is deliberate,
   raise the budget and say why in the PR.
   `node tools/perf/run.mjs --base <url> --scenarios <names> --profile` shows where time goes.
+- **placement** (`node tools/placement-check.mjs`, in the browser stage and its own CI job): opens every card,
+  ask and note on prose, live, PDF and slide pages (desk, zoomed, phone) and fails if one opens more than 40px
+  from its words. Today's misses are listed in `tools/placement-misses.json`; a new miss fails, and so does a
+  listed one that now lands. When you fix one, take it off the list (`--write` rewrites it from a run).
 - **race** (`npm run race`): drives journeys over a seeded slow, lossy network (`tools/race/`) and
   checks invariants against the server's database. `tools/race/known-failures.json` is empty and
   stays empty: a check you break is a bug. A new write path that can race gets a scenario.

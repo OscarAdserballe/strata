@@ -38,7 +38,8 @@ async function browser() {
   catch (e) { console.error(e.message); return false; }
   try {
     if (!run(NODE, ["tools/smoke-all.mjs", room.base])) return false;
-    return run(NODE, ["tools/pdf-scroll-check.mjs", room.base, "chromium"]);
+    if (!run(NODE, ["tools/pdf-scroll-check.mjs", room.base, "chromium"])) return false;
+    return run(NODE, ["tools/placement-check.mjs", room.base]);
   } finally { await room.stop(); }
 }
 

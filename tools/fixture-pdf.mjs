@@ -223,6 +223,12 @@ export function slides() {
   return { bytes: buildPdf(built.map((b) => b.stream), { size: SLIDE }), pages: built.length, sections: [], pageText: built.map((b) => b.text) };
 }
 
+// pages of blocks ({ text, size, bold, above, below }), portrait or as slides, for a check that needs its words in known places
+export function pdfOf(pages, { slide = false } = {}) {
+  const built = pages.map((blocks) => contentStream(blocks, slide ? SLIDE : A4, slide ? 56 : 64));
+  return { bytes: buildPdf(built.map((b) => b.stream), { size: slide ? SLIDE : A4 }), pages: built.length, pageText: built.map((b) => b.text) };
+}
+
 // a scanned book: grey-texture pages with invisible OCR-style text (render mode 3)
 export function scan({ pages: count = 45, width = 850, height = 1100, title = "A Scanned Course Reader" } = {}) {
   const streams = [], pageText = [], images = [];
