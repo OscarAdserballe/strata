@@ -107,10 +107,10 @@ try {
   await page.goto(`${base}/?board=${board.id}&pair=${bxPair.id}`, { waitUntil: "networkidle" });
   const bf = page.frameLocator("iframe.html-frame");
   await bf.locator("#asked").waitFor({ timeout: 15000 });
+  // Ask mode: letting go of picked words opens a question under them
+  await page.locator(".rbar-modes").getByRole("radio", { name: "Ask", exact: true }).click();
   await bf.locator("#asked").selectText();
   await bf.locator("#asked").dispatchEvent("mouseup");
-  await page.locator(".selmenu").getByRole("button", { name: "Mark", exact: true }).click({ timeout: 5000 });
-  await page.locator(".markchips").getByRole("button", { name: "Ask", exact: true }).click({ timeout: 3000 });
   const bframe = await (await page.waitForSelector("iframe.html-frame")).contentFrame();
   await bframe.waitForFunction(() => [...document.querySelectorAll("strata-fold")].some((h) => h.shadowRoot?.querySelector(".fi.asked")), null, { timeout: 5000 });
   const where = () => bframe.evaluate(() => {
@@ -137,8 +137,6 @@ try {
   await scrollBox(0);
   const back = await where();
   assert.ok(back.shown && Math.abs((back.sheet - back.words) - (before.sheet - before.words)) < 2, "…and comes back on them: " + JSON.stringify({ before, back }));
-  const mark = (await api(`/api/boards/${board.id}`)).marks.find((m) => m.resourceId === bx.id);
-  assert.equal(mark?.quote, "The asked words sit on Δ here in the box.", "the mark keeps the words as read");
   assert.deepEqual(errors, []);
   console.log("✓ an Ask's sheet follows its words as a box inside the page scrolls, and hides while they are out of it");
 
@@ -154,8 +152,6 @@ try {
   const askOn = async (sel, text) => {
     await pf.locator(sel).selectText();
     await pf.locator(sel).dispatchEvent("mouseup");
-    await page.locator(".selmenu").getByRole("button", { name: "Mark", exact: true }).click({ timeout: 5000 });
-    await page.locator(".markchips").getByRole("button", { name: "Ask", exact: true }).click({ timeout: 3000 });
     const input = pf.locator("strata-fold textarea:visible, strata-fold input[type=text]:visible").last();
     await input.fill(text); await input.press("Enter");
     await pf.waitForFunction((n) => [...document.querySelectorAll("strata-fold:not(.fold-threads)")].filter((h) => getComputedStyle(h).display !== "none").length >= n, text === "left?" ? 1 : 2, { timeout: 8000 });

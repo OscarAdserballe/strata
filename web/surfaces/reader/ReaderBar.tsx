@@ -65,7 +65,7 @@ export default function ReaderBar(p: ReaderBarProps) {
       <span className="rbar-modes" role="radiogroup" aria-label="selecting text">
         {PICK_MODES.map((m) =>
           <button key={m} role="radio" aria-checked={mode === m} className={"rbar-mode" + (mode === m ? " on" : "")}
-            title={m === "read" ? "selecting offers Mark" : `selecting text ${m === "highlight" ? "highlights it" : m === "note" ? "opens a note on it" : m === "ask" ? "asks about it" : "writes a card on it"}`}
+            title={m === "read" ? "selecting text only selects it, to copy" : `selecting text ${m === "highlight" ? "highlights it" : m === "note" ? "opens a note on it" : m === "ask" ? "asks about it" : "writes a card on it"}`}
             onMouseDown={(e) => e.preventDefault()} onClick={() => pickMode.set(m)}>{PICK_LABELS[m]}</button>)}
       </span>
       {LAYERS.filter(([l]) => sw.count[l] > 0).map(([l, label]) =>

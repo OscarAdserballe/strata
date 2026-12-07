@@ -53,6 +53,13 @@ try {
   console.log(`✓ offline, all ${saved.length} saved reads answer from the device`);
   await page.getByRole("navigation", { name: "Strata" }).getByRole("button", { name: "Today", exact: true }).click();
   assert.ok(await page.locator(".connection-mark.off").isVisible(), "library must retain the offline marker");
+  // the marker never sits over a button: at the top right it hid the nav's buttons and the reader bar's modes
+  const covered = await page.evaluate(() => {
+    const m = document.querySelector(".connection-mark").getBoundingClientRect();
+    return [...document.querySelectorAll("button, [role=radio]")].filter((b) => !b.closest(".connection-mark")).map((b) => [b, b.getBoundingClientRect()])
+      .filter(([, r]) => r.width && r.height && r.left < m.right && r.right > m.left && r.top < m.bottom && r.bottom > m.top).map(([b]) => b.textContent.trim().slice(0, 30));
+  });
+  assert.deepEqual(covered, [], "the offline marker covers no button");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload({ waitUntil: "domcontentloaded" });
   // measure only once the library's entrance animation has stopped moving the banner

@@ -18,7 +18,9 @@
 .clash-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;}
 .clash-error{margin:6px 0 0;color:#8a2b12;}
 @media (max-width:640px){.clash-texts{grid-template-columns:1fr;}}
-.connection-mark{position:fixed;top:8px;right:12px;z-index:var(--layer-banner);display:flex;align-items:center;gap:6px;height:24px;padding:0 10px;border:1px solid var(--line,#e4e2dc);border-radius:12px;background:#fff;color:var(--ink-soft,#6b6a65);font:12px/1 var(--sans);box-shadow:0 1px 2px rgb(0 0 0 / 5%);}
+/* bottom-left, the one corner no bar keeps buttons in: top-right would sit over the reader's modes and the nav's buttons */
+.connection-mark{position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:var(--layer-banner);display:flex;align-items:center;gap:6px;height:24px;padding:0 10px;border:1px solid var(--line,#e4e2dc);border-radius:12px;background:#fff;color:var(--ink-soft,#6b6a65);font:12px/1 var(--sans);box-shadow:0 1px 2px rgb(0 0 0 / 5%);}
+body:has(.askwrap.float) .connection-mark{bottom:calc(76px + env(safe-area-inset-bottom));}
 .connection-mark i{width:7px;height:7px;border-radius:50%;background:#2f7d4f;}
 .connection-mark.off i{background:#9a958c;}
 .connection-mark .n{min-width:16px;padding:1px 5px;border-radius:8px;background:#f0eee9;text-align:center;}

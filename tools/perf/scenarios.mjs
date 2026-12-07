@@ -303,6 +303,7 @@ export async function pdfScroll(env, t, label) {
 const SLOW_SAVE_MS = 250;
 export async function highlight(env, t, pageN) {
   const s = await session(onTailnet(env), ["view", "firstCanvas", "firstTlayer"]);
+  await pickModeOf(s, "highlight");
   let made = null;
   await s.page.route(/\/marks$/, async (route) => {
     if (route.request().method() === "POST") await new Promise((r) => setTimeout(r, SLOW_SAVE_MS));
@@ -333,31 +334,24 @@ export async function highlight(env, t, pageN) {
       return null;
     }, pageN);
     if (!pts) throw new Error("no selectable line pair on page " + pageN);
-    // neither the selection menu nor the painted mark may render the board route
+    // the painted mark may not render the board route
     const rooms = () => s.page.evaluate(() => window.__perf.roomRenders);
-    const rm = await rooms();
     await s.page.mouse.move(pts.s.x, pts.s.y);
     await s.page.mouse.down();
     await s.page.mouse.move(pts.e.x, pts.e.y, { steps: 8 });
     const a = await snapshot(s);
     const upTs = await nextEventTs(s, "mouseup");
-    await arm(s, ["selMenu"]);
     const r = await profiled(env, s, "highlight", async () => {
-      await s.page.mouse.up();
-      await waitMarks(s, ["selMenu"], 30_000);
-      await s.page.waitForTimeout(250);
-      const menuRoomRenders = (await rooms()) - rm;
       await s.page.evaluate(() => window.__perf.watchMarks(true));
-      const clickTs = await nextEventTs(s, "click");
       const resp = s.page.waitForResponse((x) => x.url().endsWith(`/api/boards/${t.board}/marks`) && x.request().method() === "POST");
       const ra = await rooms();
-      // a highlight is one press of Mark: it paints on the click, before it is saved
-      await s.page.locator(".selmenu button", { hasText: "Mark" }).click();
+      // in Highlight mode letting go is the whole act: it paints on the release, before it is saved
+      await s.page.mouse.up();
       const body = await (await resp).json();
       made = body.id;
       await s.page.waitForFunction((id) => window.__perf.mk.some((m) => m.id === id), made);
       await s.page.waitForTimeout(400);
-      return { click: await clickTs(), roomRenders: (await rooms()) - ra, menuRoomRenders };
+      return { roomRenders: (await rooms()) - ra };
     });
     const up = await upTs();
     const b = await snapshot(s);
@@ -367,11 +361,9 @@ export async function highlight(env, t, pageN) {
     const post = d.resources.filter((x) => /\/marks$/.test(x.name)).pop();
     const commitsIn = async (lo, hi) => s.page.evaluate(([l, h]) => window.__perf.commits.filter((c) => c.t >= l && c.t <= h).length, [lo, hi]);
     return { scenario: "highlight", variant: `p${pageN}`,
-      t: { ms: r1(painted - r.click), menu: r1(d.marks.selMenu - up), menuPaint: r1(d.marks["selMenu:paint"] - up),
-        postStart: r1(post && post.s - r.click), postEnd: r1(post && post.end - r.click), painted: r1(painted - r.click), afterPost: r1(post && painted - post.end) },
-      extra: { selectionStartedOnTextLayer: pts.hitOk, marksOnPage: pts.marksOnPage, mkboxInsertsDuringPaint: mk.length, roomRenders: r.roomRenders, menuRoomRenders: r.menuRoomRenders,
-        commitsUpToMenu: await commitsIn(up, d.marks.selMenu + 50), commitsClickToPaint: await commitsIn(r.click, painted + 5),
-        events: d.events },
+      t: { ms: r1(painted - up), postStart: r1(post && post.s - up), postEnd: r1(post && post.end - up), painted: r1(painted - up), afterPost: r1(post && painted - post.end) },
+      extra: { selectionStartedOnTextLayer: pts.hitOk, marksOnPage: pts.marksOnPage, mkboxInsertsDuringPaint: mk.length, roomRenders: r.roomRenders,
+        commitsUpToPaint: await commitsIn(up, painted + 5), events: d.events },
       w: windowOf(d), pageErrors: s.errors.splice(0), console: takeConsole(s) };
   } finally {
     if (made) await fetch(`${env.base}/api/boards/${t.board}/marks/${made}`, { method: "DELETE" }).catch(() => {});
@@ -415,7 +407,9 @@ export async function prose(env, t) {
   } finally { await s.close(); }
 }
 
-// drags across a run of the PDF's text layer in view, so the selection menu offers its verbs
+// the reader bar's mode, set before the reader loads, so letting go of picked words does what it does
+const pickModeOf = (s, mode) => s.context.addInitScript((m) => { try { localStorage.setItem("strata.pickMode", m); } catch (e) { /* no storage */ } }, mode);
+// drags across a run of the PDF's text layer in view; in Ask mode the release opens the question under the words
 async function pickWords(s) {
   const run = await s.page.evaluate(() => {
     const R = document.querySelector(".page").getBoundingClientRect();
@@ -429,17 +423,13 @@ async function pickWords(s) {
   });
   if (!run) throw new Error("no run of words in view to pick");
   await s.page.mouse.move(run.x0, run.y); await s.page.mouse.down();
-  await s.page.mouse.move(run.x1, run.y, { steps: 8 }); await s.page.mouse.up();
-  await s.page.locator(".selmenu").waitFor({ timeout: 5000 });
-}
-// the picked words marked, and their chips up
-async function markPicked(s) {
-  await s.page.locator(".selmenu").getByRole("button", { name: "Mark", exact: true }).click();
-  await s.page.locator(".markchips").waitFor({ timeout: 5000 });
+  await s.page.mouse.move(run.x1, run.y, { steps: 8 });
+  return run;
 }
 
 export async function chat(env, t, text = "how does the variance of this estimator behave") {
   const s = await session(env, ["view", "firstCanvas"]);
+  await pickModeOf(s, "ask");
   try {
     await s.page.goto(pdfUrl(env.base, t), { waitUntil: "domcontentloaded" });
     await waitMarks(s, ["firstCanvas"], 180_000);
@@ -447,14 +437,13 @@ export async function chat(env, t, text = "how does the variance of this estimat
     await netIdle(s);
     await quiet(s);
     await s.page.waitForTimeout(SETTLE_MS);
-    // a source is asked under its words: Ask, among the chips of the picked words' mark, opens the fold's line
+    // a source is asked under its words: in Ask mode, letting go of picked words opens the fold's line
     await pickWords(s);
-    await markPicked(s);
     const input = s.page.locator(".fold .fi.asked .fi-q");
     const a0 = await snapshot(s);
-    const clickTs = await nextEventTs(s, "click");
+    const clickTs = await nextEventTs(s, "mouseup");
     await arm(s, ["askLine"]);
-    await s.page.locator(".markchips").getByRole("button", { name: "Ask", exact: true }).click();
+    await s.page.mouse.up();
     await waitMarks(s, ["askLine"], 30_000).catch(() => {});
     await s.page.waitForTimeout(400);
     const b0 = await snapshot(s);
@@ -492,6 +481,7 @@ export async function chat(env, t, text = "how does the variance of this estimat
 
 export async function idle(env, where, t) {
   const s = await session(env, where === "home" ? ["homeDoors", "homeLibrary"] : ["view", "firstCanvas", "firstTlayer"]);
+  if (where === "pdf-chat") await pickModeOf(s, "ask");
   try {
     await s.page.goto(where === "home" ? env.base + "/" : pdfUrl(env.base, t), { waitUntil: "domcontentloaded" });
     await waitMarks(s, where === "home" ? ["homeDoors", "homeLibrary"] : ["firstCanvas", "firstTlayer"], 180_000);
@@ -501,9 +491,8 @@ export async function idle(env, where, t) {
     await s.page.waitForTimeout(SETTLE_MS);
     if (where === "pdf-chat") {
       await pickWords(s);
-      await markPicked(s);
       await arm(s, ["askLine"]);
-      await s.page.locator(".markchips").getByRole("button", { name: "Ask", exact: true }).click();
+      await s.page.mouse.up();
       await waitMarks(s, ["askLine"], 30_000);
       await s.page.waitForTimeout(3000);
     }

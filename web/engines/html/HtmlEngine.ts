@@ -4,7 +4,7 @@ import type { LayerIntents, LayerItem } from "../fold/layers.ts";
 export interface HtmlHooks {
   /** a selection of words, or a labelled box picked whole (`box` names it) */
   onSelect(sel: { start: number; end: number; quote: string; box?: string | null; own?: string | null } | null, at: Box | null): void;
-  /** `at` is the line of the mark that was tapped, for the chips to sit under */
+  /** `at` is the line of the mark that was tapped */
   onMark(id: string, at: Box | null): void;
   onPress(): void;
   /** the words to ask at, picked or in view; null when the page shows none */

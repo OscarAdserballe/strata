@@ -142,8 +142,13 @@ try {
   // the probe string is the sheet's own first line, so a reworded sheet cannot leave this check stale
   check("? opens the sheet, from the registered layouts", /the grade is what moves you on/.test(sheet) && !/\{pz\}/.test(sheet));
   await page.keyboard.press("Escape");
+  // the sheet covers the bar until it has gone, and the next step clicks the bar
+  await page.waitForSelector(".keys-sheet", { state: "detached", timeout: 5000 }).catch(() => {});
 
-  // a question is asked under words of the page, in the fold that opens under them
+  // a question is asked under words of the page, in the fold that opens under them: in Ask mode, letting go of picked words opens it
+  const pickMode = (name) => page.locator(".rbar-modes").getByRole("radio", { name, exact: true }).click({ timeout: 5000 })
+    .then(() => page.locator(".rbar-modes").getByRole("radio", { name, exact: true, checked: true }).waitFor({ timeout: 3000 })).then(() => true, () => false);
+  const asked = await pickMode("Ask");
   // words on the page: the book may rest on a blank stretch, so a run of them is brought into view first
   await page.evaluate(() => [...document.querySelectorAll(".tlayer [data-i]")]
     .find((e) => e.textContent.length >= 16 && e.getBoundingClientRect().width > 80)?.scrollIntoView({ block: "center" }));
@@ -158,14 +163,16 @@ try {
     const r = el.getBoundingClientRect();
     return { x0: r.left + 2, x1: r.left + r.width * 0.8, y: r.top + r.height / 2 };
   });
-  if (run) {
+  let picked = "";
+  if (asked && run) {
     await page.mouse.move(run.x0, run.y); await page.mouse.down();
-    await page.mouse.move(run.x1, run.y, { steps: 8 }); await page.mouse.up();
+    await page.mouse.move(run.x1, run.y, { steps: 8 });
+    picked = await page.evaluate(() => getSelection().toString().trim().slice(0, 40));
+    await page.mouse.up();
   }
-  const asked = run && await page.locator(".selmenu").getByRole("button", { name: "Mark", exact: true }).click({ timeout: 3000 })
-    .then(() => page.locator(".markchips").getByRole("button", { name: "Ask", exact: true }).click({ timeout: 3000 })).then(() => true, () => false);
   const line = page.locator(".fold .fi.asked .fi-q");
-  check("Ask on picked words opens a fold under them", !!asked && await line.waitFor({ timeout: 5000 }).then(() => true, () => false));
+  const opened = !!asked && !!run && await line.waitFor({ timeout: 5000 }).then(() => true, () => false);
+  check("Ask on picked words opens a fold under them", opened, `mode ${asked} · words in view ${!!run} · picked "${picked}"`);
   const answers = () => page.locator(".fold .fi.asked .fi-turn.claude:not(.writing)");
   const turnsNow = () => page.$$eval(".fold .fi.asked .fi-turn", (ts) => ts.map((t) => t.querySelector(".fi-say").innerText));
   await line.fill("why does repetition discipline pricing?");
@@ -204,12 +211,11 @@ try {
     const r = el.getBoundingClientRect();
     return { x0: r.left + 2, x1: r.left + r.width * 0.8, y: r.top + r.height / 2 };
   });
-  if (words) {
+  const carded = words && await pickMode("Card");
+  if (carded) {
     await page.mouse.move(words.x0, words.y); await page.mouse.down();
     await page.mouse.move(words.x1, words.y, { steps: 8 }); await page.mouse.up();
   }
-  const carded = words && await page.locator(".selmenu").getByRole("button", { name: "Mark", exact: true }).click({ timeout: 3000 })
-    .then(() => page.locator(".markchips").getByRole("button", { name: "Card", exact: true }).click({ timeout: 3000 })).then(() => true, () => false);
   const draft = page.locator(".fold .fi.draft");
   const drafted = !!carded && await draft.waitFor({ timeout: 5000 }).then(() => true, () => false);
   check("Card on picked words opens a draft that offers Format, not Keep", drafted
@@ -225,6 +231,7 @@ try {
     check("Keep saves the formatted card and the draft leaves the fold",
       await page.locator(".fold .fi.draft").waitFor({ state: "detached", timeout: 10000 }).then(() => true, () => false));
   }
+  if (carded) await pickMode("Read");
 
   // the dock is the board's: asked from the board's page
   await page.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });

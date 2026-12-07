@@ -165,12 +165,12 @@ function surfaceSteps({ page, open, shot, phone, R }) {
   const button = (name) => page.getByRole("button", { name, exact: true });
   const both = (steps) => steps;
   const desk = (steps) => (phone ? [] : steps);
-  // drags across the start of a paragraph of the open text, so the selection menu shows
-  const pick = async () => {
+  // picks the bar's mode, then drags across the start of a paragraph of the open text, so the mode acts there
+  const pick = async (mode) => {
+    await page.locator(".rbar-modes").getByRole("radio", { name: mode, exact: true }).click();
     const box = await page.locator(".page-col p[data-b]").nth(3).boundingBox();
     await page.mouse.move(box.x + 4, box.y + 8); await page.mouse.down();
     await page.mouse.move(box.x + 260, box.y + 8, { steps: 6 }); await page.mouse.up();
-    await page.locator(".selmenu").waitFor();
   };
   return {
     library: both([
@@ -197,15 +197,14 @@ function surfaceSteps({ page, open, shot, phone, R }) {
       ["pdf slides", async () => { await open(R.slidesReader); await page.waitForSelector("canvas"); await shot("reader--slides"); }],
       ["text with marks", async () => { await open(R.essayReader); await shot("reader--text"); }],
       ["a note's fold open", async () => { await open(R.essayReader); await page.locator(".ftick:has(.fmk.note)").first().click(); await shot("reader--note-fold"); }],
-      ["selection menu", async () => { await open(R.essayReader); await pick(); await shot("reader--selection-menu"); }],
-      ["a mark's chips", async () => { await button("Mark").click(); await page.locator(".markchips").waitFor(); await shot("reader--mark-chips"); }],
-      ["a card written under words", async () => { await button("Card").click(); await page.locator(".fold .fi.draft").waitFor(); await shot("reader--card-draft"); }],
+      ["a card written under words", async () => { await open(R.essayReader); await pick("Card"); await page.locator(".fold .fi.draft").waitFor(); await shot("reader--card-draft"); }],
       ["a question under words", async () => {
-        await open(R.essayReader); await pick(); await button("Mark").click(); await button("Ask").click();
+        await open(R.essayReader); await pick("Ask");
         const line = page.locator(".fold .fi.asked .fi-q");
         await line.fill("Why is this suggestive and not proof?"); await line.press("Enter");
         await page.locator(".fold .fi.asked .fi-turn.claude:not(.writing)").waitFor({ timeout: 30000 });
         await shot("reader--ask");
+        await page.locator(".rbar-modes").getByRole("radio", { name: "Read", exact: true }).click();
       }],
       ["transcript", async () => { await open(R.transcriptReader); await shot("reader--transcript"); }],
       ["live page with notes", async () => { await open(R.liveReader); await shot("reader--live"); }],

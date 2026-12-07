@@ -106,7 +106,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node tools/build.mjs
-      - name: The selection menu holds on a production-shaped PDF
+      - name: Selecting text holds on a production-shaped PDF
         run: |
           node tools/perf-fixture.mjs /tmp/selmenu.db
           STRATA_DB=/tmp/selmenu.db STRATA_PORT=8808 STRATA_OPEN=1 STRATA_FAKE_MODEL=1 GEMINI_API_KEY= \
@@ -114,7 +114,7 @@ jobs:
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           for _ in $(seq 1 150); do curl -fsS http://127.0.0.1:8808/api/health >/dev/null 2>&1 && break; sleep 0.2; done
-          node tools/selmenu-check.mjs http://127.0.0.1:8808 || { tail -n 80 /tmp/selmenu.log; exit 1; }
+          node tools/pick-check.mjs http://127.0.0.1:8808 || { tail -n 80 /tmp/selmenu.log; exit 1; }
 
   # One runner, not shards: the timing budgets want the machine to themselves.
   perf:
