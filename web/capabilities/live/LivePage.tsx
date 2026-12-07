@@ -7,6 +7,7 @@ import { sourceAdapters } from "../../engines/source/adapter.ts";
 import { toast } from "../../shell/layers.ts";
 import { marksOn, useMarks } from "../annotate/useMarks.ts";
 import PickConfirm from "../annotate/PickConfirm.tsx";
+import { notesOnlyMode, PICK_LABELS, pickMode } from "../annotate/mode.ts";
 import { paintFolds, type FoldHost } from "../fold/folds.ts";
 import { switches } from "../fold/switches.ts";
 import HtmlSource from "./HtmlSource.tsx";
@@ -24,7 +25,7 @@ export interface LivePageProps {
 const NO_EL = { current: null };
 const NO_DOC = { current: { maps: [] as number[][], text: "" } };
 
-/** One live HTML source, read for its notes outside the room: the room's reader wiring with no deck, asks or chapters, so picked words open a note at once. */
+/** One live HTML source, read for its notes outside the room: the room's reader wiring with no deck, asks or chapters, so picked words do what the shared Read / Highlight / Note switch says. */
 export default function LivePage({ board, resource, scale = 1, onHeight }: LivePageProps) {
   const view = useBoardView(board);
   const src = view?.resources?.find((r) => r.id === resource) ?? null;
@@ -52,7 +53,7 @@ export default function LivePage({ board, resource, scale = 1, onHeight }: LiveP
     toast, toastWhy: (e, said) => toast(StrataWhy(e, said), 4200),
     reread: (b) => { StrataAPI.getBoard(b).then((st) => { applyBoardState(st, StrataAnswer(st) ?? {}); }).catch(() => {}); },
     clearLive: () => engine.clearSelection(),
-  }, { pairIdx: 0, loading: !src, notesOnly: true, mode: () => "note" });
+  }, { pairIdx: 0, loading: !src, notesOnly: true, mode: () => notesOnlyMode(pickMode.getSnapshot()) });
   marksRef.current = marks;
 
   const hostRef = useRef<FoldHost | null>(null);
@@ -81,7 +82,7 @@ export default function LivePage({ board, resource, scale = 1, onHeight }: LiveP
   return (
     <div className="livepage" ref={pageRef} onMouseDown={marks.onReaderDown} onClick={marks.onReaderClick}>
       {url && src ? <HtmlSource engine={engine} url={url} scale={scale} /> : <p className="livepage-wait">Loading the page…</p>}
-      {marks.confirm ? <PickConfirm at={marks.confirm} verb="Note" onPress={marks.pressConfirm} /> : null}
+      {marks.confirm ? <PickConfirm at={marks.confirm} verb={PICK_LABELS[notesOnlyMode(pickMode.getSnapshot())]} onPress={marks.pressConfirm} /> : null}
     </div>
   );
 }

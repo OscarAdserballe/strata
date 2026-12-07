@@ -59,7 +59,7 @@ async function proseShown(page, sentence) {
 }
 // the reader bar's mode: what letting go of picked words does (Highlight, Note, Ask or Card)
 async function inMode(page, mode) {
-  await page.locator(".rbar-modes").getByRole("radio", { name: mode, exact: true }).click({ timeout: 10_000 });
+  await page.locator(".rbar .pick-modes").getByRole("radio", { name: mode, exact: true }).click({ timeout: 10_000 });
 }
 // picks the words on the page and opens a question under them: the fold's line, ready to type in
 async function askAt(page, words) {
