@@ -440,3 +440,24 @@ export interface DistilIdea { id: string; title: string; why: string; marks: str
 export interface DistilMap { ideas: DistilIdea[]; loose: string[]; marks: DistilMark[]; drafted: boolean }
 /** what a distilled card's minted row carries in meta.distil */
 export interface DistilMeta { idea: string; title: string; from: string[]; retired: { id: string; course: string; deck: string }[]; drafted: "agent" | "edited" | "you" }
+
+/** Where a thread lives: a card's own thread, words asked at on a source, a source's or the board's chat, or a note on a mark. */
+export type AskedKind = "card" | "words" | "source" | "board" | "note";
+export interface AskedTurn { who: "you" | "claude"; text: string }
+export interface AskedThread {
+  id: string;
+  kind: AskedKind;
+  /** the source it was asked on, or the card's source; null for the board's chat */
+  resource: string | null;
+  /** the source's name, for grouping */
+  from: string;
+  /** the card a card thread is on, to jump back to it */
+  card: { id: string; course: string; front: string; back: string } | null;
+  /** the words asked at, or the words a note is on */
+  quote: string;
+  turns: AskedTurn[];
+  /** the last turn's time */
+  at: number;
+  kept: boolean;
+}
+export interface AskedResponse { board: string; threads: AskedThread[] }

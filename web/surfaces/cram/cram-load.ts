@@ -19,6 +19,8 @@ import { useProvideHere } from "../../shell/here.ts";
 import Composer from "../../capabilities/card/Composer.tsx";
 import { room } from "../../shell/room.ts";
 import { closeCram } from "../../shell/screens.ts";
+import { mdBlocks } from "../../engines/prose/blocks.tsx";
+import { refreshAsked, useAsked } from "../../data/entities/asked.ts";
 
 export type CramChunk = typeof import("./CramSurface.tsx");
 export type { CramCard } from "./CramSurface.tsx";
@@ -30,7 +32,7 @@ export function loadCram(): Promise<CramChunk> {
   loading ??= import("./CramSurface.tsx").then(
     (m) => {
       m.bind({ React, TOUCH, PHONE, registerKeys, cardPrompt, facesOf, StrataAPI, begin, arrived, CardForm, CardMeta, CardHistory, deckOf,
-        CardControls, gradeActions, CardFace, Ask, closeAsk, openAsk, cardThreadKey, useProvideHere, Composer, distil, StrataWhy });
+        CardControls, gradeActions, CardFace, Ask, closeAsk, openAsk, cardThreadKey, useProvideHere, Composer, distil, StrataWhy, mdBlocks, useAsked, refreshAsked });
       loaded = m;
       return m;
     },

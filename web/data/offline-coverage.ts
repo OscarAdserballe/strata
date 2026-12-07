@@ -36,6 +36,7 @@ export const READS: ReadRow[] = [
   { path: "/api/boards/:board/seen", offline: "saved", urls: board("/seen") },
   { path: "/api/boards/:board/collection", offline: "saved", urls: board("/collection") },
   { path: "/api/boards/:board/minted", offline: "saved", urls: board("/minted") },
+  { path: "/api/boards/:board/asked", offline: "saved", urls: board("/asked") },
   {
     path: "/api/boards/:board/messages", offline: "saved",
     urls: (r) => [`/api/boards/${r.board}/messages?`, ...each(r).map((s) => `/api/boards/${r.board}/messages?resource=${enc(s.id)}`)],
