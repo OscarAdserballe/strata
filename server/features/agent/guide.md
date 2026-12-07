@@ -143,6 +143,8 @@ A page is one self-contained, light HTML file, short enough to decide from, in p
 
 **What the reader likes to see.** The before-state first, drawn, then before and after side by side, with every option drawn, not only the pick. Pseudocode as the abstraction of a code change, rather than the diff. A mock of the screen when the change is visual, designed in Figma when that helps (link the frame, and draw the gist inline). Beyond that, use your judgment.
 
+**Every version stands alone.** The reader decides from the page in front of them, often days after the last one, so each version holds everything that decision needs: the before-state, every option still open, and what earlier notes ruled out or changed. Never lean on a previous version ("as before", "the other options"); each version is a new, narrower decision, not a diff against the last.
+
 Give each option and claim a stable `data-strata-id`, so the reader's notes land on it.
 
 ## primer
