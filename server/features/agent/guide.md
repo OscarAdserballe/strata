@@ -182,7 +182,9 @@ What the picture is depends on the kind of task. Most threads are one of five sh
 - **Errand or admin**: what is done, and the one step only the reader can take, in orange.
 - **A question to answer**: the answer as one big number, with the picture that backs it; each candidate answer gets its own.
 
-The rest (writing something, a plan or sequence, picking one of several tools, reviewing PRs, making material) need no shape of their own: draw the thing itself (the draft, each ordering on one calendar, the options on one scale, a row per PR, the material) and keep the four parts. When no shape fits, say so and design from the four parts. The [exemplars in Figma](https://www.figma.com/design/VUrVbWGdVPQubJjTCU96jw/Dispatch-page-shapes-exemplars) show one frame per kind, each from a real thread.
+The rest (writing something, a plan or sequence, picking one of several tools, reviewing PRs, making material) need no shape of their own: draw the thing itself (the draft, each ordering on one calendar, the options on one scale, a row per PR, the material) and keep the four parts. When no shape fits, say so and design from the four parts.
+
+When an option is a code change, its pseudocode goes under its picture: the code as it is now beside the before-state, and each option as the same lines with what it adds and removes marked, so the reader can weigh the change without reading the diff. The [exemplars in Figma](https://www.figma.com/design/VUrVbWGdVPQubJjTCU96jw/Dispatch-page-shapes-exemplars) show one frame per kind, each from a real thread with every option drawn, and three coding tasks with each option's pseudocode.
 
 ## built
 
