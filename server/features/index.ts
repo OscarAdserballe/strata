@@ -26,6 +26,7 @@ import { imageRoutes } from "./images/routes.ts";
 import { dashboardRoutes } from "./dashboard/routes.ts";
 import { primerRoutes } from "./primers/routes.ts";
 import { consolidateRoutes } from "./consolidate/routes.ts";
+import { askedRoutes } from "./asked/routes.ts";
 
 export const publicRoutes: Route[] = [...systemPublicRoutes, ...agentPublicRoutes];
 
@@ -43,6 +44,7 @@ export const apiRoutes: Route[] = [
   ...keepRoutes,
   ...deckRoutes,
   ...chatRoutes,
+  ...askedRoutes,
   ...markRoutes,
   ...primerRoutes,
   ...resourceRoutes,

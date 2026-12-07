@@ -30,6 +30,7 @@ import type { Minted } from "../../../shared/types/index.ts";
 import type { distil as DistilOps } from "../../data/entities/distil.ts";
 import type { StrataWhy as Why } from "../../data/api.ts";
 import Distil, { bindDistil } from "./Distil.tsx";
+import Asked, { bindAsked, type AskedHost, type AskedKeys } from "./Asked.tsx";
 
 // lazy chunk: import only types, or esbuild hoists shared code into the boot bundle; deps come via bind()
 export interface CramHost {
@@ -41,6 +42,7 @@ export interface CramHost {
   Ask: typeof AskT; closeAsk: typeof CloseAsk; openAsk: typeof OpenAsk; cardThreadKey: typeof CardThreadKey;
   useProvideHere: typeof UseProvideHere; Composer: typeof ComposerT;
   distil: typeof DistilOps; StrataWhy: typeof Why;
+  mdBlocks: AskedHost["mdBlocks"]; useAsked: AskedHost["useAsked"]; refreshAsked: AskedHost["refreshAsked"];
 }
 let React: typeof ReactNS, TOUCH = false, PHONE = false;
 let useState: typeof ReactNS.useState, useEffect: typeof ReactNS.useEffect, useMemo: typeof ReactNS.useMemo, useRef: typeof ReactNS.useRef;
@@ -56,11 +58,12 @@ export function bind(host: CramHost) {
   // the host's React, so hooks share one instance
   ({ useState, useEffect, useMemo, useRef } = React);
   bindDistil({ React, StrataAPI, distil: host.distil, begin, arrived, why: host.StrataWhy });
+  bindAsked({ React, mdBlocks: host.mdBlocks, useAsked: host.useAsked, refreshAsked: host.refreshAsked });
 }
 
 export type CramCard = FaceCard & { id: string; deck?: string | null; course?: string };
 interface Loaded { slug: string; cards: CramCard[]; kept: Set<string> | null }
-type Phase = "choose" | "round" | "end" | "distil";
+type Phase = "choose" | "round" | "end" | "distil" | "asked";
 interface Live {
   phase: Phase; card: CramCard | null; answered: boolean; picked: number | null; editing: boolean; round: number;
   missed: number; pile: CramCard[] | null; start: () => Promise<void>; again: (onlyMissed: boolean) => void;
@@ -82,6 +85,7 @@ export interface CramProps {
   onEditSave: (card: CramCard, patch: CardFaces) => Promise<CramCard>;
   onDeleteCard?: ((card: CramCard) => unknown) | null;
   onJump?: ((card: CramCard) => void) | null;
+  onOpenSource?: ((resource: string) => void) | null;
   onClose: () => void;
   composer: ComposerDraft | null;
   onNewCard?: ((card: CramCard, question: string, answer: string) => void) | null;
@@ -89,7 +93,7 @@ export interface CramProps {
   onComposerCancel: () => void;
 }
 
-function CramSurface({ boardId, title, pairs, resources, sections, decks, plan, mine, minted, deckCards, onEditSave, onDeleteCard, onJump, onClose,
+function CramSurface({ boardId, title, pairs, resources, sections, decks, plan, mine, minted, deckCards, onEditSave, onDeleteCard, onJump, onOpenSource, onClose,
   composer, onNewCard, onComposerSave, onComposerCancel }: CramProps) {
   const sources = useMemo(() => cramSources(pairs || [], resources || [], sections || [], decks || [], plan),
     [pairs, resources, sections, decks, plan]);
@@ -140,6 +144,7 @@ function CramSurface({ boardId, title, pairs, resources, sections, decks, plan, 
   const [editing, setEditing] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [distilMode, setDistilMode] = useState(false);
+  const askedKeys = useRef<AskedKeys["current"]>(null);
   const card = phase === "round" && queue.length ? queue[0] : null;
   const answered = revealed || picked !== null;
   const course = card ? String(card.course || String(card.deck || "").split("/")[0]) : "";
@@ -244,6 +249,11 @@ function CramSurface({ boardId, title, pairs, resources, sections, decks, plan, 
       const s = ref.current;
       if (s.composing) { if (k === "escape") { e.preventDefault(); onComposerCancel(); } return; }
       if (s.phase === "distil") { if (k === "escape") { e.preventDefault(); setPhase("choose"); } return; }
+      if (s.phase === "asked") {
+        if (k === "escape") { e.preventDefault(); setPhase("choose"); }
+        else if (askedKeys.current?.(k)) e.preventDefault();
+        return;
+      }
       if (k === "/" && !s.editing) { e.preventDefault(); openAsk(); return; }
       if (k === "escape" && s.editing) { e.preventDefault(); setEditing(null); return; }
       if (s.editing) return;
@@ -300,6 +310,7 @@ function CramSurface({ boardId, title, pairs, resources, sections, decks, plan, 
         <button className={!prefs.kept && !distilMode ? "on" : ""} onClick={() => { setDistilMode(false); setPrefs((p) => ({ ...p, kept: false })); }}>every card</button>
         <button className={distilMode ? "on" : ""} title="fold your kept cards, notes and asks into fewer cards"
           onClick={() => setDistilMode(true)}>distil</button>
+        <button title="every question you asked and every note you wrote on this board" onClick={() => { StrataAPI.log("cram_asked", { cram: true, at: boardId }); setPhase("asked"); }}>asked &amp; notes</button>
         <span className="grow" />
         <button className="cram-all" onClick={() => setPrefs((p) => ({ ...p, decks: null, mine: true }))}>all</button>
         <button className="cram-all" onClick={() => setPrefs((p) => ({ ...p, decks: [], mine: false }))}>none</button>
@@ -367,7 +378,7 @@ function CramSurface({ boardId, title, pairs, resources, sections, decks, plan, 
       <div className="rwrap">
         <div className="rhead">
           <span className="ltitle">Cram</span>
-          <span className="lsub">{title || "this board"}{phase === "distil" ? " · distil" : phase !== "choose" ? ` · round ${round}` : ""}</span>
+          <span className="lsub">{title || "this board"}{phase === "distil" ? " · distil" : phase === "asked" ? " · asked & notes" : phase !== "choose" ? ` · round ${round}` : ""}</span>
           <span className="grow" />
           {phase !== "choose" ? <button className="seg" onClick={() => setPhase("choose")} title="choose again (esc)">choose</button> : null}
           <button className="seg" onClick={onClose} title="back to the board">✕</button>
@@ -378,6 +389,9 @@ function CramSurface({ boardId, title, pairs, resources, sections, decks, plan, 
               closing={!!composer.mintId} review onSave={onComposerSave} onCancel={onComposerCancel} />
           </div>
         ) : phase === "choose" ? chooser
+        : phase === "asked" ? <Asked boardId={boardId} keys={askedKeys}
+            onJumpCard={(c) => onJump?.({ id: c.id, deck: c.course, course: c.course } as CramCard)}
+            onOpenSource={(rid) => onOpenSource?.(rid)} />
         : phase === "distil" ? <Distil boardId={boardId} decks={Array.from(ticked)} minted={minted || []} onBack={() => setPhase("choose")} />
         : phase === "end" ? (
           <div className="rdone">

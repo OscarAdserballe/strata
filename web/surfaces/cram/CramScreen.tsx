@@ -23,6 +23,7 @@ export default function CramScreen() {
       deckCards={room.deckCards} onEditSave={saveCardEdit} onDeleteCard={room.deleteCard}
       composer={composer} onComposerSave={saveComposed} onComposerCancel={() => setComposer(null)}
       onNewCard={(c: CramCard, q: string, a: string) => compose(c, q, a, { board: id, pair: c.mine ? c.pairId : null, label: title, asked: "asked during a cram" })}
-      onJump={(c: CramCard) => { closeCram(); room.goToCardSource(c); }} onClose={closeCram} />,
+      onJump={(c: CramCard) => { closeCram(); room.goToCardSource(c); }}
+      onOpenSource={(rid: string) => { closeCram(); void room.openBoard(id, rid); }} onClose={closeCram} />,
     host);
 }
