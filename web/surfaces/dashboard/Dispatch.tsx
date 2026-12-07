@@ -120,7 +120,7 @@ function Detail({ id, v }: { id: string; v: DispatchVersion | null }) {
 }
 
 // Strata's own notes layer: its count and its switch.
-function NotesSwitch() {
+export function NotesSwitch() {
   const sw = useSyncExternalStore(switches.subscribe, switches.getSnapshot);
   return <button className={"notes-switch" + (sw.on.notes ? "" : " off")} aria-pressed={sw.on.notes} title={`${sw.on.notes ? "hide" : "show"} notes`}
     onClick={() => switches.flip("notes")}>{sw.count.notes ? <><i /><b>{sw.count.notes}</b> {sw.count.notes === 1 ? "note" : "notes"}</> : "No notes yet"}</button>;

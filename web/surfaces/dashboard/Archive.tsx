@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
-import { useArchive, useDispatch, type ArchivedTask } from "../../data/entities/dashboard.ts";
+import { StrataWhy } from "../../data/api.ts";
+import { dash, useArchive, useDispatch, type ArchivedTask } from "../../data/entities/dashboard.ts";
+import { toast } from "../../shell/layers.ts";
 import LivePage from "../../capabilities/live/LivePage.tsx";
+import PickModes from "../../capabilities/annotate/PickModes.tsx";
+import { NOTES_ONLY_MODES, notesOnlyMode } from "../../capabilities/annotate/mode.ts";
 import History, { RunLink } from "./History.tsx";
+import { NotesSwitch } from "./Dispatch.tsx";
 
 const DAY = 86_400_000, OPEN_WEEKS = 4;
 const dm = (at: number): string => new Date(at).toLocaleDateString([], { day: "numeric", month: "short" });
@@ -55,8 +60,14 @@ function WeekRow({ w, onOpen }: { w: Week; onOpen(t: ArchivedTask): void }) {
   </section>;
 }
 
-/** A finished thread: its history beside the last page, so every page traces back to the run that wrote it. */
+/** A finished thread: its history beside the last page, so every page traces back to the run that wrote it. Reopen sends it back to Claude with the notes written on that page, as Reopen in Finish does. */
 function Opened({ t, board, onClose }: { t: ArchivedTask; board: string | null; onClose(): void }) {
+  const [reopening, setReopening] = useState(false);
+  const reopen = () => {
+    onClose();
+    toast("Reopened. Claude reads your notes and picks what comes next.");
+    dash.press(t.id).catch((e) => toast(StrataWhy(e, "Reopen didn't reach Claude"), 4200));
+  };
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", key);
@@ -65,7 +76,15 @@ function Opened({ t, board, onClose }: { t: ArchivedTask; board: string | null; 
   return <div className="arc-open" role="dialog" aria-label={t.title} onClick={onClose}>
     <div className="arc-sheet" onClick={(e) => e.stopPropagation()}>
       <header><b>{t.title}</b><span>{t.lastPage ? `Last page · v${t.pages} · ` : ""}{t.stage === "dropped" ? "dropped" : "done"} {weekday(when(t))}</span>
-        <button className="btn quiet" onClick={onClose}>Close</button></header>
+        <div className="arc-acts">
+        {t.lastPage ? <div className="ws-tools"><NotesSwitch /><PickModes modes={NOTES_ONLY_MODES} here={notesOnlyMode} /></div> : null}
+        {reopening ? <>
+          <span className="arc-hint">{t.lastPage ? "Write what's wrong as a note on the page, then Send." : "Send it back to Claude."}</span>
+          <button className="btn dark" onClick={reopen}>Send</button>
+          <button className="btn quiet" onClick={() => setReopening(false)}>Cancel</button>
+        </> : <button className="btn quiet" onClick={() => setReopening(true)}>Reopen</button>}
+        <button className="btn quiet" onClick={onClose}>Close</button>
+        </div></header>
       <div className="arc-body">
         <aside className="arc-hist"><h3>History</h3><History id={t.id} /></aside>
         {t.lastPage && board ? <div className="ws-sheet"><LivePage key={t.lastPage} board={board} resource={t.lastPage} /></div> : <div className="ws-sheet arc-nopage"><p>No page was posted.</p></div>}

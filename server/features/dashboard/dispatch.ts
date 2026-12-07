@@ -14,10 +14,12 @@ import type { Link } from "./dashboard.ts";
 const fail = (msg: string): never => { throw new DashError(msg); };
 export const HANDLE = "dispatch";
 export const PRESS_LABEL: Record<string, string> = { send: "Send", go: "Go", back: "Send back" };
-/** What a press reads as, to the agent and in the wake: Send on a Finish page reopens it. */
-export const pressLabel = (kind: string, stage: string): string => (kind === "send" && stage === "finish" ? "Reopen" : PRESS_LABEL[kind] ?? kind);
+/** What a press reads as, to the agent and in the wake: Send on a Finish page, or on an archived thread, reopens it. */
+export const pressLabel = (kind: string, stage: string): string => (kind === "send" && REOPENS.includes(stage) ? "Reopen" : PRESS_LABEL[kind] ?? kind);
 const SENDABLE = ["todo", "thinking"];
 const ON_YOU = ["decide", "review", "finish"];
+const ARCHIVED = ["done", "dropped"];
+const REOPENS = ["finish", ...ARCHIVED];
 export const LANDS = ["decide", "review", "finish"] as const;
 export type Lands = (typeof LANDS)[number];
 
@@ -42,12 +44,12 @@ export function sendThread(id: string, sessionUrl: string | null): PressRow {
   return press(t, "send", stage, null, sessionUrl);
 }
 
-/** Send on the page in Decide, Review or Finish: stored as the thread's newest note, and it goes to Claude, who reads the notes and picks what comes next. */
+/** Send on the page in Decide, Review or Finish, or Reopen in the archive: stored as the thread's newest note, and it goes to Claude, who reads the notes and picks what comes next. */
 export function pressThread(id: string, kind: unknown, sessionUrl: string | null): PressRow {
   const t = thread(id), stage = checkPress(id, kind);
   const v = q.lastN.get(id)!.n;
-  if (!v) fail("This thread has no page yet.");
-  return press(t, kind as string, stage, v, sessionUrl);
+  if (!v && !ARCHIVED.includes(stage)) fail("This thread has no page yet.");
+  return press(t, kind as string, stage, v || null, sessionUrl);
 }
 
 function press(t: TaskRow, kind: string, stage: string, version: number | null, sessionUrl: string | null): PressRow {
@@ -64,8 +66,8 @@ export function checkSend(id: string): void { const s = stageOf(thread(id)); if 
 export function checkPress(id: string, kind: unknown): string {
   if (kind !== "send" && kind !== "go" && kind !== "back") fail("kind is send.");
   const s = stageOf(thread(id));
-  if (!ON_YOU.includes(s)) fail(`Send is for a thread in Decide, Review or Finish; this one is in ${s}.`);
-  if (kind !== "send" && s === "finish") fail("A thread in Finish is reopened with send.");
+  if (!ON_YOU.includes(s) && !(ARCHIVED.includes(s) && q.lastPress.get(id))) fail(`Send is for a thread in Decide, Review or Finish, or one archived from Dispatch; this one is in ${s}.`);
+  if (kind !== "send" && REOPENS.includes(s)) fail(`A thread in ${s === "finish" ? "Finish" : "the archive"} is reopened with send.`);
   return s;
 }
 

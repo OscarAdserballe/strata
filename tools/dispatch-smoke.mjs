@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium, devices } from "playwright";
 
-// node tools/dispatch-smoke.mjs [base]: Dispatch draws a page posted while Decide is open, on a phone too, keeps picked words a selection in Read and opens a note on them in Note, keeps it on the sheet when another thread arrives, and drops threads from Decide and Thinking, and To-do opens from the header.
+// node tools/dispatch-smoke.mjs [base]: Dispatch draws a page posted while Decide is open, on a phone too, keeps picked words a selection in Read and opens a note on them in Note, keeps it on the sheet when another thread arrives, and drops threads from Decide and Thinking, To-do opens from the header, and Reopen in the archive sends a thread back.
 const base = (process.argv[2] || "http://127.0.0.1:8804").replace(/\/+$/, "");
 let n = 0;
 const key = () => `smoke-${Date.now().toString(36)}-${++n}`;
@@ -114,5 +114,23 @@ try {
   assert.match(page.url(), /view=triage&sub=todo/);
   assert.ok(await stageOf(kept));
   console.log("✓ To-do in the header opens the list");
+  // Reopen in the archive: the notes tools sit on the sheet, and Send hands the thread back to Claude
+  const old = await thread(`Smoke ${run}: a thread archived from Finish`, "todo");
+  await api(`/api/dashboard/tasks/${old}/send`, "POST", {});
+  await tool("dashboard_post", { key: key(), id: old, page: "<!doctype html><html><body><h1>Shipped last week</h1></body></html>", lands: "finish" });
+  await api(`/api/dashboard/tasks/${old}`, "PATCH", { stage: "done", cleared: true });
+  await page.goto(`${base}/dispatch?view=archive`, { waitUntil: "networkidle" });
+  await page.locator(".arc-card").filter({ hasText: `Smoke ${run}: a thread archived from Finish` }).click();
+  const sheet = page.locator(".arc-sheet");
+  await sheet.locator(".pick-modes").waitFor({ timeout: 5000 });
+  await (await (await page.waitForSelector(".arc-sheet iframe.html-frame", { timeout: 15000 })).contentFrame()).waitForSelector("text=Shipped last week", { timeout: 15000 });
+  await sheet.getByRole("button", { name: "Reopen", exact: true }).click();
+  await sheet.getByText("Write what's wrong as a note on the page, then Send.").waitFor({ timeout: 3000 });
+  if (process.env.ARCHIVE_SHOT) await page.screenshot({ path: process.env.ARCHIVE_SHOT });
+  await sheet.getByRole("button", { name: "Send", exact: true }).click();
+  for (let i = 0; i < 20 && (await stageOf(old)) !== "implementing"; i++) await page.waitForTimeout(250);
+  assert.equal(await stageOf(old), "implementing", "a reopened archive thread goes back to Claude");
+  assert.equal(await page.locator(".arc-card").filter({ hasText: `Smoke ${run}: a thread archived from Finish` }).count(), 0, "and leaves the archive at once");
+  console.log("✓ Reopen in the archive");
   assert.deepEqual(errors, []);
 } finally { await browser.close(); }

@@ -114,7 +114,7 @@ export const dashOps = {
     return { label: "run the routine", lanes: [ROUTINE_KEY], method: "POST", path: "/api/dashboard/routine/run", body: {},
       confirm: (res) => { s.apply(ROUTINE_KEY, Date.now(), res, "wire", {}); } };
   },
-  /** Send: the card leaves Decide, Review or Finish at once and waits with Claude, who picks where the next page lands. */
+  /** Send, or Reopen in the archive: the card leaves Decide, Review, Finish or the archive at once and waits with Claude, who picks where the next page lands. */
   press(id: string, kind: "send" | "go" | "back" = "send", now: () => number = Date.now, s: Store = roomStore): Op<DashAnswer & { press: unknown }> {
     return {
       label: kind === "go" ? "send Go" : kind === "back" ? "send it back" : "send that to Claude",
@@ -124,7 +124,10 @@ export const dashOps = {
       body: { kind },
       optimistic: [{ key: DISPATCH_KEY, apply: (v: DispatchPane | undefined) => v && { ...v, threads: v.threads.map((t) => t.id !== id ? t : {
         ...t, stage: "implementing", lands: kind === "go" ? (t.stage === "review" ? "finish" : "review") : t.stage === "review" ? "review" : "decide",
-        press: { kind, stage: t.stage, version: t.versions.length ? t.versions[t.versions.length - 1].n : null, at: now(), sessionUrl: t.press?.sessionUrl ?? null } }) } }],
+        press: { kind, stage: t.stage, version: t.versions.length ? t.versions[t.versions.length - 1].n : null, at: now(), sessionUrl: t.press?.sessionUrl ?? null } }) } },
+        // Reopen in the archive: the card leaves it at once
+        { key: ARCHIVE_KEY, apply: (v: { tasks: ArchivedTask[] } | undefined) => v && { ...v, tasks: v.tasks.filter((t) => t.id !== id) } }],
+      invalidates: [ARCHIVE_KEY],
       // a replayed answer to a resent press is older than a later press's, and its revision says so
       confirm: (res, meta) => takeState(res, meta, s),
     };

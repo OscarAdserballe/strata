@@ -281,7 +281,9 @@ a.src:hover{color:var(--d-ink);text-decoration:none}
 .arc-sheet{display:flex;flex-direction:column;width:100%;max-width:1200px;min-height:0}
 .arc-sheet header{display:flex;align-items:baseline;gap:12px;padding:10px 14px;margin-bottom:8px;background:#fff;border-radius:10px;font-size:12.5px;color:var(--d-mute)}
 .arc-sheet header b{font-size:14px;color:var(--d-ink);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.arc-sheet header button{margin-left:auto}
+.arc-sheet header{flex-wrap:wrap}
+.arc-acts{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.arc-hint{color:var(--d-ink)}
 .arc-sheet .ws-sheet{margin-bottom:0}
 @media (max-width:900px){
   .arc{padding:18px 16px 32px}
