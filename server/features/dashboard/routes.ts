@@ -3,7 +3,6 @@ import { route, type Route } from "../../platform/router/router.ts";
 import { archive, createTask, padOf, patchTask, snapshot, taskView, writePad } from "./dashboard.ts";
 import { dashboardRepo as q } from "./repo.ts";
 import { fireRoutine, recordRun, routineView, setRoutine, wake } from "./routine.ts";
-import { runs } from "./runs.ts";
 import { checkPress, checkSend, pane, pressLabel, pressThread, sendThread } from "./dispatch.ts";
 
 const ID = "([A-Za-z0-9_]{3,60})";
@@ -18,7 +17,6 @@ export const dashboardRoutes: Route[] = [
   route("GET", "/api/dashboard/archive", ({ res }) => { sendJson(res, 200, archive()); }),
 
   // Loaded only when Archive opens: each run, the presses it held and how long each waited for its page.
-  route("GET", "/api/dashboard/runs", ({ res, url }) => { sendJson(res, 200, runs(url.searchParams.get("since"))); }),
 
   route("POST", "/api/dashboard/tasks", async ({ body, commit }) => {
     const b = await body();

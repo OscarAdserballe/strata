@@ -188,7 +188,10 @@ export function handledSince(at: number): Handled[] {
   return [...items, ...threads].sort((x, y) => x.at - y.at);
 }
 
-/** The archive: threads you cleared off the board, newest first. */
-export function archive(): { tasks: TaskView[] } {
-  return { tasks: withUpdates(q.cleared.all()) };
+export type ArchivedView = TaskView & { pages: number; lastPage: string | null };
+/** The archive: threads you cleared off the board, newest first, each with how many pages it got and the last one's resource. */
+export function archive(): { tasks: ArchivedView[] } {
+  const last = new Map<string, { n: number; resource: string }>();
+  for (const v of q.versions.all()) last.set(v.task_id, { n: v.n, resource: v.resource_id });
+  return { tasks: withUpdates(q.cleared.all()).map((t) => ({ ...t, pages: last.get(t.id)?.n ?? 0, lastPage: last.get(t.id)?.resource ?? null })) };
 }
