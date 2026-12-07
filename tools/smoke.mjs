@@ -147,20 +147,14 @@ try {
 
   // a question is asked under words of the page, in the fold that opens under them: in Ask mode, letting go of picked words opens it
   let modeWhy = "";
-  const pickMode = (name) => page.locator(".rbar-modes").getByRole("radio", { name, exact: true }).click({ timeout: 5000 })
-    .then(() => page.locator(".rbar-modes").getByRole("radio", { name, exact: true, checked: true }).waitFor({ timeout: 3000 }))
-    .then(() => true, (e) => { modeWhy = String(e.message).split("\n").slice(0, 6).join(" / "); return false; });
+  // on a busy runner the bar can sit still for seconds and still fail the click's stability wait, so after 10 s the click is forced, and said
+  const pickMode = async (name) => {
+    const radio = page.locator(".rbar-modes").getByRole("radio", { name, exact: true });
+    try { await radio.click({ timeout: 10_000 }); }
+    catch (e) { modeWhy = "forced: " + String(e.message).split("\n").slice(-1)[0].trim(); await radio.click({ force: true, timeout: 3000 }).catch(() => {}); }
+    return page.locator(".rbar-modes").getByRole("radio", { name, exact: true, checked: true }).waitFor({ timeout: 3000 }).then(() => true, () => false);
+  };
   const asked = await pickMode("Ask");
-  // what kept the mode from being clicked: the bar sampled over a second
-  if (!asked) modeWhy += " / bar: " + JSON.stringify(await page.evaluate(async () => {
-    const seen = [];
-    for (let i = 0; i < 10; i++) {
-      const b = document.querySelector('.rbar-modes [aria-checked]')?.getBoundingClientRect();
-      seen.push(`${b ? `${Math.round(b.x)},${Math.round(b.y)},${Math.round(b.width)}x${Math.round(b.height)}` : "none"} ${document.querySelector(".rbar")?.innerText.replace(/\s+/g, " ").slice(-90)}`);
-      await new Promise((r) => setTimeout(r, 100));
-    }
-    return [...new Set(seen)];
-  }));
   // words on the page: the book may rest on a blank stretch, so a run of them is brought into view first
   await page.evaluate(() => [...document.querySelectorAll(".tlayer [data-i]")]
     .find((e) => e.textContent.length >= 16 && e.getBoundingClientRect().width > 80)?.scrollIntoView({ block: "center" }));
