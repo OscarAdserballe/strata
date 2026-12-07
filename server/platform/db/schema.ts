@@ -386,7 +386,8 @@ CREATE TABLE IF NOT EXISTS dashboard_tasks (
 CREATE INDEX IF NOT EXISTS idx_dashboard_tasks_parent ON dashboard_tasks(parent_id);
 CREATE TABLE IF NOT EXISTS dashboard_updates (
   id TEXT PRIMARY KEY, task_id TEXT NOT NULL, at INTEGER NOT NULL,
-  text TEXT NOT NULL, from_json TEXT, links TEXT NOT NULL DEFAULT '[]'
+  text TEXT NOT NULL, from_json TEXT, links TEXT NOT NULL DEFAULT '[]',
+  run TEXT                                -- the run that said it, on a line from Claude; null from the reader and in older rows
 );
 CREATE INDEX IF NOT EXISTS idx_dashboard_updates_task ON dashboard_updates(task_id, at);
 -- An inbox item waits until you keep or drop it; outcome says which, result_id what keeping made.
@@ -414,6 +415,7 @@ CREATE TABLE IF NOT EXISTS dashboard_versions (
   landed TEXT NOT NULL,                   -- decide | review | finish (done in older rows): where posting it put the thread
   at INTEGER NOT NULL,
   ask TEXT, heard TEXT,                   -- Claude's summary of the ask so far, and how Claude read it; null in older rows
+  run TEXT,                               -- the run (MCP session) that posted it; null in older rows
   PRIMARY KEY (task_id, n)
 );
 -- Sending a thread, and Send on its page (Go and Send back in older rows). The newest press on a thread decides where its next page lands.
@@ -429,6 +431,16 @@ CREATE INDEX IF NOT EXISTS idx_dashboard_presses_task ON dashboard_presses(task_
 CREATE TABLE IF NOT EXISTS dashboard_claims (
   task_id TEXT PRIMARY KEY, run TEXT NOT NULL,
   until INTEGER NOT NULL, at INTEGER NOT NULL   -- the lease's end, and when this run first took it
+);
+-- Each time a run takes a thread, kept after the claim goes, so a thread's history names every run that worked it.
+CREATE TABLE IF NOT EXISTS dashboard_takes (
+  id TEXT PRIMARY KEY, task_id TEXT NOT NULL, run TEXT NOT NULL, at INTEGER NOT NULL,
+  why TEXT NOT NULL                       -- pressed: the first run after a press | took-over: from another run, with no press between | again
+);
+CREATE INDEX IF NOT EXISTS idx_dashboard_takes_task ON dashboard_takes(task_id, at);
+-- A run, and the Claude session it says it is, once it says so.
+CREATE TABLE IF NOT EXISTS dashboard_runs (
+  run TEXT PRIMARY KEY, session_url TEXT, first_at INTEGER NOT NULL, last_at INTEGER NOT NULL
 );
 -- The scratch pad: one free-text document, written whole, so it carries a rev for If-Match.
 CREATE TABLE IF NOT EXISTS dashboard_pad (

@@ -261,3 +261,52 @@ test("a run claims the thread it opens: another run is refused until the first p
   } finally { db.close(); }
 });
 
+
+test("every page and line from Claude names its run, and the thread's history says which run took it and why", async () => {
+  async function run(session?: string) {
+    const init = await server.fetch("/mcp", { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: ++n, method: "initialize", params: { protocolVersion: "2025-06-18" } }) });
+    const sid = init.headers.get("mcp-session-id") ?? "";
+    const call = async (name: string, args: Record<string, unknown> = {}) => {
+      const r = await server.fetch("/mcp", { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "Mcp-Session-Id": sid },
+        body: JSON.stringify({ jsonrpc: "2.0", id: ++n, method: "tools/call", params: { name, arguments: { ...(session ? { session } : {}), ...args } } }) });
+      const res = (await r.json()).result;
+      return { text: res.content[0].text as string, isError: !!res.isError };
+    };
+    return { id: sid, call };
+  }
+  const one = await run("https://claude.ai/code/session_one"), two = await run();
+  const id = await newThread("Who wrote this page?");
+  await send(`/api/dashboard/tasks/${id}/send`, "POST", {});
+  assert.ok((await one.call("dashboard_read", { task: id, as: "json", session: "javascript:alert(1)" })).isError, "a session is an https link");
+  assert.equal((await one.call("dashboard_read", { task: id, as: "json" })).isError, false);
+  assert.deepEqual((await thread(id)).run?.sessionUrl, "https://claude.ai/code/session_one", "Implementing names the run that has it, not the woken one");
+  const v1 = await one.call("dashboard_apply", { key: `hist-${Date.now()}`, ops: [{ op: "post", id, page: page("v1", "Three options."), ask: "Who?", heard: "This run." }] });
+  assert.equal(v1.isError, false, v1.text);
+  assert.equal((await thread(id)).versions[0].run.sessionUrl, "https://claude.ai/code/session_one", "the page keeps its run after the claim goes");
+
+  await send(`/api/dashboard/tasks/${id}/press`, "POST", { kind: "send" });
+  assert.equal((await two.call("dashboard_open", { id })).isError, false);
+  const db = new DatabaseSync(server.db, { timeout: 5000 });
+  try { db.prepare("UPDATE dashboard_claims SET until = ? WHERE task_id = ?").run(Date.now() - 1, id); } finally { db.close(); }
+  assert.equal((await one.call("dashboard_open", { id })).isError, false, "the first run takes it back once the lease lapses");
+  const v2 = await one.call("dashboard_apply", { key: `hist-${Date.now()}-2`, ops: [{ op: "post", id, page: page("v2", "Built."), lands: "review", ask: "Who?", heard: "Built." }] });
+  assert.equal(v2.isError, false, v2.text);
+  await one.call("dashboard_apply", { key: `hist-${Date.now()}-3`, ops: [{ op: "move", id, to: "done", because: "merged" }] });
+
+  const h = (await server.api(`/api/dashboard/tasks/${id}/history`)).body as { events: { kind: string; who: string; text: string; run: { sessionUrl: string | null } | null }[] };
+  const line = (e: (typeof h.events)[number]) => `${e.who === "you" ? "you" : e.run?.sessionUrl ? "one" : "two"}: ${e.text}`;
+  assert.deepEqual(h.events.map(line), [
+    "you: Sent to Dispatch",
+    "one: took it after your press",
+    "one: posted v1 → Decide",
+    "you: Send on v1",
+    "two: took it after your press",
+    "one: took it over from the run before, which had let it go",
+    "one: posted v2 → Review",
+    "one: Moved review → done by Claude: merged",
+  ]);
+  const arc = (await server.api("/api/dashboard/archive")).body as { tasks: { id: string; lastRun: { sessionUrl: string | null } | null }[] };
+  assert.equal(arc.tasks.find((t) => t.id === id)?.lastRun?.sessionUrl, "https://claude.ai/code/session_one", "the Archive card names the last run");
+  assert.equal((await server.api("/api/dashboard/tasks/t_nothing_here/history")).status, 400);
+});

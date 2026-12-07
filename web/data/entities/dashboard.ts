@@ -3,11 +3,15 @@ import { store as roomStore, useQuery, type Fetcher, type Store } from "../store
 import { fetched } from "../api.ts";
 
 export interface DispatchLink { kind: string; ref: string; title?: string; url?: string }
-export interface DispatchVersion { n: number; resourceId: string; at: number; landed: string; notes: number; ask?: string | null; heard?: string | null }
+/** A routine run: when it first showed up, and its Claude session once it said which. */
+export interface RunView { at: number; tag: string; sessionUrl: string | null }
+export interface DispatchVersion { n: number; resourceId: string; at: number; landed: string; notes: number; ask?: string | null; heard?: string | null; run?: RunView | null }
 export interface DispatchPress { kind: string; stage: string; version: number | null; at: number; sessionUrl: string | null }
 export interface DispatchThread {
   id: string; title: string; stage: string; links: DispatchLink[]; updatedAt: number;
   versions: DispatchVersion[]; press: DispatchPress | null; lands: string | null;
+  /** The run holding it, while it is in Implementing. */
+  run?: RunView | null;
 }
 export interface DispatchPane { rev: number; board: string | null; threads: DispatchThread[] }
 
@@ -34,7 +38,7 @@ export const ARCHIVE_KEY = "dashboard-archive";
 export const ROUTINE_KEY = "dashboard-routine";
 const boardRead: Fetcher<DashBoard> = () => fetched<DashBoard>("/api/dashboard", (v) => v.rev);
 /** An archived thread, with how many pages Claude posted and the last one's resource. */
-export interface ArchivedTask extends DashTask { pages: number; lastPage: string | null }
+export interface ArchivedTask extends DashTask { pages: number; lastPage: string | null; lastRun?: RunView | null }
 const archiveRead: Fetcher<{ tasks: ArchivedTask[] }> = () => fetched<{ tasks: ArchivedTask[] }>("/api/dashboard/archive");
 const routineRead: Fetcher<RoutineView> = () => fetched<RoutineView>("/api/dashboard/routine");
 export const useDashBoard = (): DashBoard | undefined => useQuery<DashBoard>(DASH_KEY, boardRead, { tags: [DASH_KEY] });
@@ -42,6 +46,11 @@ export const useArchive = (on: boolean): ArchivedTask[] | null => {
   const v = useQuery<{ tasks: ArchivedTask[] }>(on ? ARCHIVE_KEY : "dashboard-archive-off", on ? archiveRead : async () => ({ value: { tasks: [] }, rev: 0, epoch: "", origin: "wire", stamp: 0 }), { tags: [ARCHIVE_KEY] });
   return on ? v?.tasks ?? null : null;
 };
+/** One thread's history: presses, the runs that took it, pages and lines from Claude, oldest first. Loaded only when it is opened. */
+export interface HistoryEvent { at: number; kind: "press" | "take" | "page" | "said" | "note"; who: "you" | "claude"; run: RunView | null; text: string; version?: number }
+export interface ThreadHistory { id: string; title: string; events: HistoryEvent[] }
+export const useHistory = (id: string): ThreadHistory | undefined =>
+  useQuery<ThreadHistory>(`dashboard-history:${id}`, () => fetched<ThreadHistory>(`/api/dashboard/tasks/${encodeURIComponent(id)}/history`), { tags: [DISPATCH_KEY, ARCHIVE_KEY] });
 export const useRoutine = (): RoutineView | undefined => useQuery<RoutineView>(ROUTINE_KEY, routineRead, { tags: [ROUTINE_KEY] });
 
 /** A write's answer carries the board and the pane as they now are, each under the dashboard's own revision. */

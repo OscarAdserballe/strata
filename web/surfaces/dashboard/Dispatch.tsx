@@ -7,6 +7,7 @@ import { switches } from "../../capabilities/fold/switches.ts";
 import type { View } from "./nav.ts";
 import { age, hm } from "./parts.tsx";
 import NewThread from "./NewThread.tsx";
+import History, { RunLink } from "./History.tsx";
 
 const latest = (t: DispatchThread): DispatchVersion | null => t.versions[t.versions.length - 1] ?? null;
 const label = (v: DispatchVersion): string => `v${v.n}${v.landed === "review" ? " · built" : v.landed === "finish" || v.landed === "done" ? " · finish" : ""}`;
@@ -73,7 +74,7 @@ export default function Dispatch({ view }: { view: Exclude<View, "triage" | "thi
   return (
     <div className="ws dispatch railed">
       <aside className="ws-list" aria-label="Threads">
-        {stage === "implementing" ? <Implementing threads={here} on={t?.id ?? null} onPick={(x) => pick(x)} detail={v ? <Detail v={v} /> : null} />
+        {stage === "implementing" ? <Implementing threads={here} on={t?.id ?? null} onPick={(x) => pick(x)} detail={t ? <Detail id={t.id} v={v} /> : null} />
           : here.map((x) => x.id === t?.id
             ? <section key={x.id} className="ws-card open" aria-label={x.title}>
                 <span className="t">{x.title}</span>
@@ -83,7 +84,7 @@ export default function Dispatch({ view }: { view: Exclude<View, "triage" | "thi
                     <button aria-current={v?.n === ver.n ? "true" : undefined} title={caption(x, ver)} onClick={() => pick(x, ver.n)}><b>{label(ver)}</b><span>{notes(ver.notes)}</span></button>
                   </li>)}
                 </ol>
-                {v ? <Detail v={v} /> : <span className="m">No page yet</span>}
+                {v ? <Detail id={x.id} v={v} /> : <span className="m">No page yet</span>}
                 <div className="acts">{acts}</div>
               </section>
             : <button key={x.id} className="ws-card" onClick={() => pick(x)}>
@@ -104,13 +105,15 @@ export default function Dispatch({ view }: { view: Exclude<View, "triage" | "thi
 }
 
 // What the open thread's card says about the version on the sheet: the ask, how Claude read it, and the notes switch.
-function Detail({ v }: { v: DispatchVersion }) {
+function Detail({ id, v }: { id: string; v: DispatchVersion | null }) {
   return <>
-    {v.ask && v.heard ? <div className="ws-ask" aria-label="The ask">
+    {v?.ask && v.heard ? <div className="ws-ask" aria-label="The ask">
       <div><span className="lab">Your ask</span><p>{v.ask}</p></div>
       <div className="heard"><span className="lab">Claude heard · v{v.n}</span><p>{v.heard}</p></div>
     </div> : null}
-    <NotesSwitch />
+    {v ? <span className="m wrote">v{v.n} by <RunLink run={v.run} /></span> : null}
+    {v ? <NotesSwitch /> : null}
+    <details className="hist-fold"><summary>History</summary><History id={id} /></details>
   </>;
 }
 
@@ -121,14 +124,14 @@ function NotesSwitch() {
     onClick={() => switches.flip("notes")}>{sw.count.notes ? <><i /><b>{sw.count.notes}</b> {sw.count.notes === 1 ? "note" : "notes"}</> : "No notes yet"}</button>;
 }
 
-// Where the page lands is Claude's call, so the card says only what was pressed and when.
+// Where the page lands is Claude's call, so the card says what was pressed and when, and which run has it.
 function Implementing({ threads, on, onPick, detail }: { threads: DispatchThread[]; on: string | null; onPick(t: DispatchThread): void; detail: ReactNode }) {
   const pressed = (t: DispatchThread): string => !t.press ? "" : !t.press.version ? "Sent" : t.press.stage === "finish" ? "Reopened" : `Sent v${t.press.version}`;
   return <>{threads.map((t) => (
     <div key={t.id} className={"ws-card impl" + (t.id === on ? " on" : "")}>
       <button className="t" onClick={() => onPick(t)}>{t.title}</button>
       <span className="m">{t.press ? `${pressed(t)} · ${age(t.press.at)}` : ""}{t.versions.length ? "" : " · first page coming"}</span>
-      {t.press?.sessionUrl ? <a className="session" href={t.press.sessionUrl} target="_blank" rel="noopener">Open the session ↗</a> : null}
+      {t.run ? <span className="session">Taken by <RunLink run={t.run} /></span> : <span className="session">Waiting for a run to take it</span>}
       {t.id === on ? detail : null}
     </div>
   ))}</>;
