@@ -9,15 +9,21 @@ import { useServer } from "../support/server.ts";
 import { newBoard } from "./seed.ts";
 
 const fixture = (name: string): string => readFileSync(new URL(`../fixtures/firecrawl/${name}.json`, import.meta.url), "utf8");
-const asked: { auth?: string; body: { url: string; actions?: unknown[] } }[] = [];
+const asked: { auth?: string; body: { url: string; actions?: unknown[]; formats?: unknown[]; onlyMainContent?: boolean } }[] = [];
 const firecrawl = createServer((req, res) => {
   let raw = "";
   req.on("data", (c) => { raw += c; });
   req.on("end", () => {
     const body = JSON.parse(raw);
     asked.push({ auth: req.headers.authorization, body });
-    if (req.url !== "/v1/scrape") { res.writeHead(404).end(); return; }
+    if (req.url !== "/v2/scrape") { res.writeHead(404).end(); return; }
     if (/broken/.test(body.url)) { res.writeHead(500).end("{}"); return; }
+    if (/example\.com\/essay/.test(body.url)) {
+      res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ success: true, data: {
+        markdown: "Plain words that open the essay and run on for a while about one thing.\n\nAnd a second paragraph after it.",
+        metadata: { title: ["On reading slowly | Field Notes", "Field Notes"], ogSiteName: "Field Notes", statusCode: 200 } } }));
+      return;
+    }
     res.writeHead(200, { "Content-Type": "application/json" })
       .end(fixture(/no-captions/.test(body.url) ? "youtube-no-transcript" : "youtube-transcript"));
   });
@@ -131,4 +137,15 @@ test("the agent's capture of a link the board already holds answers with that so
   const third = await call("https://m.youtube.com/watch?v=jNQXAC9IVRw");
   assert.match(third.text, /^Already on this board as src_/);
   assert.equal(asked.length - scrapes, pair, "a link already on the board isn't fetched again");
+});
+
+test("an article goes to Firecrawl v2 and takes the page's title when metadata gives a list", async () => {
+  const board = await newBoard(server, { title: "Essays" });
+  const r = await capture(board, "https://example.com/essay", "article-capture-key-1");
+  const body = await r.json();
+  assert.equal(r.status, 201, JSON.stringify(body));
+  assert.equal(body.title, "On reading slowly");
+  const sent = asked.at(-1)!;
+  assert.deepEqual(sent.body.formats, [{ type: "markdown" }]);
+  assert.equal(sent.body.onlyMainContent, true);
 });

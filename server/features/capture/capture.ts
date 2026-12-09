@@ -155,18 +155,28 @@ async function fetchArticleTavily(url: string, f: Fetcher): Promise<ArticleInfo>
   return { title: firstHeading(text) ?? hostname(url), author: hostname(url), text };
 }
 
+// v2 metadata values are a string or an array of strings; the first is the page's own.
+function metaStrings(m: Record<string, unknown> | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(m ?? {})) {
+    const s = Array.isArray(v) ? v.find((x) => typeof x === "string" && x.trim()) : v;
+    if (typeof s === "string") out[k] = s;
+  }
+  return out;
+}
+
 async function fetchArticleFirecrawl(url: string, f: Fetcher): Promise<ArticleInfo> {
   if (!FIRECRAWL_KEY) throw new Error("FIRECRAWL_API_KEY not configured");
-  const r = await f(`${FIRECRAWL_URL}/v1/scrape`, {
+  const r = await f(`${FIRECRAWL_URL}/v2/scrape`, {
     method: "POST", timeout: 60_000,
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${FIRECRAWL_KEY}` },
-    body: JSON.stringify({ url, formats: ["markdown"], onlyMainContent: true }),
+    body: JSON.stringify({ url, formats: [{ type: "markdown" }], onlyMainContent: true }),
   });
   if (!r.ok) throw new Error(`Firecrawl HTTP ${r.status}`);
-  const data = ((await r.json()) as { data?: { markdown?: string; metadata?: Record<string, string> } }).data ?? {};
+  const data = ((await r.json()) as { data?: { markdown?: string; metadata?: Record<string, unknown> } }).data ?? {};
   const md = (data.markdown ?? "").trim();
   if (!md) throw new Error("Firecrawl returned no content");
-  const meta = data.metadata ?? {};
+  const meta = metaStrings(data.metadata);
   const site = meta.ogSiteName || hostname(url);
   const raw = meta.title || meta.ogTitle || firstHeading(md) || hostname(url);
   return { title: stripSiteSuffix(raw, site), author: meta.author || meta.ogSiteName || hostname(url), text: md };
@@ -306,16 +316,16 @@ export const videoToMarkdown = (v: VideoInfo, url: string): string =>
 // Without an action Firecrawl returns only YouTube's chrome; any action makes it render the transcript.
 export async function fetchYouTubeTranscript(url: string, f: Fetcher = fetchWithTimeout): Promise<VideoInfo> {
   if (!FIRECRAWL_KEY) throw new Error("FIRECRAWL_API_KEY not configured");
-  const r = await f(`${FIRECRAWL_URL}/v1/scrape`, {
+  const r = await f(`${FIRECRAWL_URL}/v2/scrape`, {
     method: "POST", timeout: 150_000,
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${FIRECRAWL_KEY}` },
-    body: JSON.stringify({ url, formats: ["markdown"], actions: [{ type: "wait", milliseconds: 1000 }], timeout: 120_000 }),
+    body: JSON.stringify({ url, formats: [{ type: "markdown" }], actions: [{ type: "wait", milliseconds: 1000 }], timeout: 120_000 }),
   });
   if (!r.ok) throw new Error(`Firecrawl HTTP ${r.status}`);
   const data = ((await r.json()) as { data?: { markdown?: string; metadata?: Record<string, unknown> } }).data ?? {};
   const video = parseYouTubeScrape(data.markdown ?? "");
-  const og = data.metadata?.ogTitle;
-  if (!video.title && typeof og === "string") video.title = og;
+  const og = metaStrings(data.metadata).ogTitle;
+  if (!video.title && og) video.title = og;
   if (!video.lines.length) throw new NoTranscript(video);
   video.title ||= url;
   return video;
