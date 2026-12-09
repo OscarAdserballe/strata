@@ -38,7 +38,7 @@ revokes them.
 | `capture` | A web page, arXiv abstract or YouTube transcript, through the app's own capture; a link the board already holds, however it is written, answers with that source |
 | `apply` | A batch of typed operations, all or nothing; each op's fields are in its input schema |
 | `create_board` | A new board, with a handle and a purpose |
-| `dashboard_read` | The dashboard as Markdown: every thread by stage with notes and links, then the notepad. With `as: "json"`, Dispatch's view: every open thread `[{ id, title, stage, claimed? }]`, or with `task` one thread `{ id, title, text, stage, page, notes }`; opening a thread in implementing claims it for this run (its `Mcp-Session-Id`) for an hour, and is refused while another run holds it |
+| `dashboard_read` | The dashboard as Markdown: every thread by stage with notes and links, then the notepad. With `as: "json"`, Dispatch's view: every open thread `[{ id, title, stage, claimed? }]`, or with `task` one thread `{ id, title, text, stage, page, notes }`. Read with `task` either way, the images pasted into the thread (`![](img:<id>)`) follow the text as MCP image content, each after its `img:` ref, at most 8. Opening a thread in implementing claims it for this run (its `Mcp-Session-Id`) for an hour, and is refused while another run holds it |
 | `dashboard_apply` | A batch of dashboard ops, all or nothing (`server/features/dashboard/ops.ts`): `add`, `edit`, `move`, `send`, `post`, `pad` |
 | `dashboard_board`, `dashboard_open`, `dashboard_post` | Older names for `dashboard_apply` and `dashboard_read`, kept for one release |
 
