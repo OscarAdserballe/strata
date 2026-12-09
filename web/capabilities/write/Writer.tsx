@@ -12,6 +12,7 @@ export interface WriterProps {
   onFocus?(): void;
   onBlur?(): void;
   onKeyDown?(e: KeyboardEvent): void;
+  onBusy?(uploading: boolean): void;
   placeholder?: string;
   className?: string;
   id?: string;
@@ -38,7 +39,7 @@ export default function Writer(props: WriterProps) {
     loadWriter().then((m) => {
       if (gone || !host.current) return;
       writing.current = m.mount(host.current, {
-        value: p.current.value, label, placeholder, className, id, images, say: setStatus,
+        value: p.current.value, label, placeholder, className, id, images, say: setStatus, busy: (on) => p.current.onBusy?.(on),
         onChange: (md) => p.current.onChange(md), onFocus: () => p.current.onFocus?.(), onBlur: () => p.current.onBlur?.(), onKeyDown: (e) => p.current.onKeyDown?.(e),
       });
       setState("ready");

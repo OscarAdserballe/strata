@@ -11,7 +11,7 @@ import { sendJson } from "../../platform/http/http.ts";
 import type { Ctx } from "../../platform/router/router.ts";
 import { AgentError } from "./kinds.ts";
 import { callerOf, type Caller } from "./tokens.ts";
-import { TOOL_BY_NAME, TOOLS, type Env } from "./tools.ts";
+import { TOOL_BY_NAME, TOOLS, type Answer, type Env } from "./tools.ts";
 import { releaseRun } from "../dashboard/dispatch.ts";
 
 const PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -21,7 +21,8 @@ const MAX_MESSAGE = 1024 * 1024;
 type Id = string | number | null;
 const result = (id: Id, value: unknown) => ({ jsonrpc: "2.0", id, result: value });
 const error = (id: Id, code: number, message: string) => ({ jsonrpc: "2.0", id, error: { code, message } });
-const said = (text: string, isError = false) => ({ content: [{ type: "text", text }], ...(isError ? { isError: true } : {}) });
+const said = (a: Answer, isError = false) => typeof a === "string" ? { content: [{ type: "text", text: a }], ...(isError ? { isError: true } : {}) }
+  : { content: [{ type: "text", text: a.text }, ...a.images.flatMap((i) => [{ type: "text", text: `img:${i.id}` }, { type: "image", data: i.data, mimeType: i.mimeType }])] };
 
 const RUN = /^[\x21-\x7e]{8,128}$/;
 /** The run a call belongs to: its Mcp-Session-Id, or null from a client that sends none. */
@@ -89,7 +90,7 @@ async function callTool(ctx: Ctx, id: Id, caller: Caller, params: Record<string,
   const name = String(params.name ?? "");
   const tool = TOOL_BY_NAME.get(name);
   if (!tool) { sendJson(res, 200, error(id, -32602, `no tool ${name}`)); return; }
-  const answer = (text: string, isError = false) => sendJson(res, 200, result(id, said(text, isError)));
+  const answer = (text: Answer, isError = false) => sendJson(res, 200, result(id, said(text, isError)));
   if (!caller.scopes.has(tool.scope)) { answer(`This token can only read. Make one with write access in Strata (Desk → Connect an agent) to use ${name}.`, true); return; }
   const args = (params.arguments && typeof params.arguments === "object" ? params.arguments : {}) as Record<string, unknown>;
   const env: Env = { req, caller, run: runOf(req) };

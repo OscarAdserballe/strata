@@ -15,6 +15,8 @@ export interface Mount {
   onBlur(): void;
   onKeyDown(e: KeyboardEvent): void;
   say(status: string): void;
+  // true from a paste until its images are in, so a form can wait rather than close on them
+  busy?(on: boolean): void;
   // the room's image path, handed in rather than imported
   images: { of(data: DataTransfer | null): File[]; inHtml(data: DataTransfer | null): { files: File[]; linked: number }; drags(data: DataTransfer | null): boolean; upload(f: File): Promise<{ id: string }>; src(id: string): string };
 }
@@ -55,7 +57,7 @@ const ListHabit = Extension.create({
 const fromMarkdown = (md: string) => { const doc = converter().parse(md); return doc.content?.length ? doc : { type: "doc", content: [{ type: "paragraph" }] }; };
 
 export function mount(el: HTMLElement, o: Mount): Writing {
-  let last = o.value, timer = 0, hush = 0;
+  let last = o.value, timer = 0, hush = 0, uploading = 0;
   const settle = () => {
     clearTimeout(timer);
     timer = 0;
@@ -85,6 +87,7 @@ export function mount(el: HTMLElement, o: Mount): Writing {
   function insert(files: File[], at: number): void {
     clearTimeout(hush);
     o.say(files.length === 1 ? "Uploading image…" : `Uploading ${files.length} images…`);
+    o.busy?.(++uploading > 0);
     let pos = at;
     const follow = ({ transaction }: { transaction: { mapping: { map(p: number): number } } }) => { pos = transaction.mapping.map(pos); };
     ed.on("transaction", follow);
@@ -108,7 +111,7 @@ export function mount(el: HTMLElement, o: Mount): Writing {
         o.say("");
       } catch (err) {
         o.say(`Couldn’t attach that image: ${(err as Error | null)?.message || "try again"}`);
-      } finally { ed.off("transaction", follow); }
+      } finally { ed.off("transaction", follow); o.busy?.(--uploading > 0); }
     })();
   }
 

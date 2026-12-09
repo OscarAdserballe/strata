@@ -57,3 +57,15 @@ export function turnImagesRefusal(text: string): string | null {
   if (missingImages(ids).length) return "an image in that message was never uploaded — paste it again";
   return null;
 }
+
+export const AGENT_IMAGES_MAX = 8;
+export interface AgentImage { id: string; mimeType: string; data: string }
+/** The images a text names, for an agent's answer: each by its img: ref, the first AGENT_IMAGES_MAX, and the ids the room no longer has. */
+export function forAgent(text: string): { images: AgentImage[]; missing: string[]; left: number } {
+  const ids = imageIds(text), images: AgentImage[] = [], missing: string[] = [];
+  for (const id of ids.slice(0, AGENT_IMAGES_MAX)) {
+    const row = imagesRepo.imageBytes.get(id);
+    if (row) images.push({ id, mimeType: row.mime, data: Buffer.from(row.bytes).toString("base64") }); else missing.push(id);
+  }
+  return { images, missing, left: Math.max(0, ids.length - AGENT_IMAGES_MAX) };
+}

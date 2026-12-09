@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { StrataWhy } from "../../data/api.ts";
 import { dash } from "../../data/entities/dashboard.ts";
 import { toast } from "../../shell/layers.ts";
-import { Grow, newThreadId, useArea } from "./parts.tsx";
+import Writer from "../../capabilities/write/Writer.tsx";
+import { newThreadId, useArea } from "./parts.tsx";
 
 type Draft = { title: string; body: string };
 const EMPTY: Draft = { title: "", body: "" };
@@ -16,6 +17,7 @@ export default function NewThread() {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(held);
   const [area, setArea] = useArea();
+  const [uploading, setUploading] = useState(false);
   const titleRef = useRef<HTMLInputElement>(null);
   const put = (d: Draft) => { held = d; setDraft(d); };
 
@@ -32,12 +34,14 @@ export default function NewThread() {
   }, [open]);
 
   function make(send: boolean): void {
-    const title = draft.title.trim();
+    // held, not draft: the Writer hands over its last words on the blur this click caused
+    const was = held, title = was.title.trim();
     if (!title) { titleRef.current?.focus(); return; }
-    const was = draft, id = newThreadId();
+    if (uploading) { toast("Wait for the image to finish uploading"); return; }
+    const id = newThreadId();
     put(EMPTY);
     setOpen(false);
-    dash.create({ id, title, body: draft.body.trim(), area }).catch((e) => said(e, "not added"));
+    dash.create({ id, title, body: was.body.trim(), area }).catch((e) => said(e, "not added"));
     if (send) { toast("Sent to Dispatch"); dash.send(id).catch((e) => said(e, "not sent")); return; }
     toast("Kept in to-do", 5000, { label: "Undo", run: () => { put(was); setOpen(true); dash.end(id).catch((e) => said(e, "not undone")); } });
   }
@@ -49,15 +53,16 @@ export default function NewThread() {
     <form className="ws-new-form" aria-label="New thread" onSubmit={(e) => { e.preventDefault(); make(false); }}
       onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setOpen(false); } }}>
       <input ref={titleRef} value={draft.title} placeholder="Title" aria-label="Title" autoComplete="off"
-        onChange={(e) => put({ ...draft, title: e.target.value })}
-        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); (e.currentTarget.form?.querySelector("textarea") as HTMLElement | null)?.focus(); } }} />
-      <Grow value={draft.body} placeholder="Context…" aria-label="Context" onChange={(e) => put({ ...draft, body: e.target.value })} />
+        onChange={(e) => put({ ...held, title: e.target.value })}
+        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); (e.currentTarget.form?.querySelector(".nt-body") as HTMLElement | null)?.focus(); } }} />
+      <Writer className="nt-body" label="Context" value={draft.body} placeholder="Context… paste or drop screenshots here"
+        onChange={(body) => put({ ...held, body })} onBusy={setUploading} />
       <span className="tr-area small" role="tablist" aria-label="Work or personal">
         {["work", "personal"].map((a) => <button key={a} type="button" role="tab" aria-selected={area === a} onClick={() => setArea(a)}>{a === "work" ? "Work" : "Personal"}</button>)}
       </span>
       <div className="acts">
-        <button className="btn dark" type="submit">Keep in to-do</button>
-        <button className="btn" type="button" onClick={() => make(true)}>Send to Dispatch</button>
+        <button className="btn dark" type="submit" disabled={uploading}>Keep in to-do</button>
+        <button className="btn" type="button" disabled={uploading} onClick={() => make(true)}>Send to Dispatch</button>
       </div>
     </form>
   </div>;
