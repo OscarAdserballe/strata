@@ -1942,7 +1942,8 @@ const dispatchNewThread = {
       else await page.locator(".ws-new-row").click();
       const form = page.locator(".ws-new-form");
       await form.getByLabel("Title").fill(title);
-      await form.getByLabel("Context").fill(`Context ${i} under loss.`);
+      // the Writer's stand-in carries the label until the editor chunk mounts
+      await form.locator('[contenteditable="true"][aria-label="Context"]').fill(`Context ${i} under loss.`);
       await form.getByRole("button", { name: i === 0 ? "Send to Dispatch" : "Keep in to-do", exact: true }).click();
     }
     const rowsOf = () => titles.map((title) => t.sql("SELECT id, stage, body FROM dashboard_tasks WHERE title = ?", title));

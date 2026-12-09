@@ -21,14 +21,17 @@ import { DashError, STAGES as DASH_STAGES } from "../dashboard/dashboard.ts";
 import { renderDashboard } from "../dashboard/render.ts";
 import { board as dispatchBoard, checkSession, claim, open as openThread, preparePost, seen } from "../dashboard/dispatch.ts";
 import { checkDashOps, DASH_OP_SCHEMAS, prepareDashOps } from "../dashboard/ops.ts";
+import { forAgent, type AgentImage } from "../images/images.ts";
 
 /** run: the MCP session the call came in on, one per routine run; null from a client that sends none. */
 export interface Env { req: IncomingMessage; caller: Caller; run: string | null }
 type Args = Record<string, unknown>;
+/** What a read hands back: text, or text with the images it names, which reach the agent as image content. */
+export type Answer = string | { text: string; images: AgentImage[] };
 /** A read answers at once (inside a commit, with no receipt, when it claims); a write does its awaiting first and hands back the part that runs in the commit. */
 export type Tool = {
   name: string; title: string; description: string; inputSchema: object; scope: Scope;
-} & ({ read(args: Args, env: Env): string; claims?(args: Args): boolean } | { write(args: Args, env: Env): Promise<() => string> });
+} & ({ read(args: Args, env: Env): Answer; claims?(args: Args): boolean } | { write(args: Args, env: Env): Promise<() => string> });
 
 const fail = (msg: string): never => { throw new AgentError(msg); };
 const schema = (properties: Record<string, object>, required: string[] = []) => ({ type: "object", properties, required, additionalProperties: false });
@@ -48,12 +51,25 @@ const ACCEPTED = /\.(pdf|md|markdown|txt|html?)$/i;
 const dashAsync = async <T,>(fn: () => Promise<T>): Promise<T> => { try { return await fn(); } catch (e) { if (e instanceof DashError) throw new AgentError(e.message); throw e; } };
 const dash = <T,>(fn: () => T): T => { try { return fn(); } catch (e) { if (e instanceof DashError) throw new AgentError(e.message); throw e; } };
 
+/** A thread's answer with the images pasted into it, each after a line naming its img: ref. */
+export function withImages(answer: string, written: string): Answer {
+  const { images, missing, left } = forAgent(written);
+  if (!images.length && !missing.length) return answer;
+  const said = [
+    images.length === 1 ? "The image pasted into this thread follows, after its img: ref." : images.length ? `The ${images.length} images pasted into this thread follow, each after its img: ref.` : "",
+    left ? `${left} more ${left === 1 ? "image isn't" : "images aren't"} attached; ask the reader about ${left === 1 ? "it" : "them"} if it matters.` : "",
+    missing.length ? `No longer stored: ${missing.map((id) => `img:${id}`).join(", ")}.` : "",
+  ].filter(Boolean).join(" ");
+  return { text: `${answer}\n\n${said}`, images };
+}
+
 /** Opens a thread for Dispatch, claiming it for this run while it is in implementing. Runs inside a commit. */
-function openOne(id: string, run: string | null, session: unknown): string {
+function openOne(id: string, run: string | null, session: unknown): Answer {
   dash(() => seen(run, checkSession(session)));
   const took = dash(() => claim(id, run));
   if (took) logEvent(db, APP, "dispatch_claim", { thread: id, took }, run);
-  return JSON.stringify(dash(() => openThread(id)), null, 1);
+  const t = dash(() => openThread(id));
+  return withImages(JSON.stringify(t, null, 1), [t.text, ...t.notes.map((n) => n.text)].join("\n"));
 }
 
 /** A capture of a link the board already holds answers with that source instead of making a second. */
@@ -240,7 +256,7 @@ export const TOOLS: Tool[] = [
   // The dashboard is its own app that borrows this MCP server, so it gets its own two tools, read and apply, instead of board ops.
   {
     name: "dashboard_read", title: "Read the dashboard", scope: "read",
-    description: "The dashboard. As Markdown (the default): each thread with its notes and links, grouped by stage (To-do, Thinking, Decide, Implementing, Review, Finish), then the notepad, each line marked with the thread made from it; task for one thread in full, stages to narrow, done_since to include finished and archived ones. With as: \"json\": every open thread as [{ id, title, stage, claimed? }], those in implementing first; or with task, that thread as { id, title, text, stage, page, notes: [{ id, on, text }] }, where page is the newest version's HTML and a note on nothing is a press. Opening a thread in implementing as JSON claims it for this run for an hour, renewed by each open or post; while another run holds it, the open is refused, so leave it to that run.",
+    description: "The dashboard. As Markdown (the default): each thread with its notes and links, grouped by stage (To-do, Thinking, Decide, Implementing, Review, Finish), then the notepad, each line marked with the thread made from it; task for one thread in full, with the images pasted into it (written ![](img:<id>)) as image content after the text, stages to narrow, done_since to include finished and archived ones. With as: \"json\": every open thread as [{ id, title, stage, claimed? }], those in implementing first; or with task, that thread as { id, title, text, stage, page, notes: [{ id, on, text }] }, where page is the newest version's HTML and a note on nothing is a press. Opening a thread in implementing as JSON claims it for this run for an hour, renewed by each open or post; while another run holds it, the open is refused, so leave it to that run.",
     inputSchema: schema({
       task: { type: "string", description: "A thread's id (or, as Markdown, its exact title): that thread in full." },
       as: { type: "string", enum: ["md", "json"], description: "md (default) to read; json for Dispatch: the board, or with task the thread with its page and notes." },
@@ -250,7 +266,8 @@ export const TOOLS: Tool[] = [
       cursor: CURSOR, max_tokens: MAX, session: SESSION_ARG,
     }),
     claims: (x) => x.as === "json" && typeof x.task === "string",
-    read: (x, env) => x.as === "json" ? (typeof x.task === "string" ? openOne(x.task, env.run, x.session) : JSON.stringify(dispatchBoard(env.run), null, 1)) : renderDashboard(x, budgetOf(x.max_tokens)),
+    read: (x, env) => x.as === "json" ? (typeof x.task === "string" ? openOne(x.task, env.run, x.session) : JSON.stringify(dispatchBoard(env.run), null, 1))
+      : x.task !== undefined ? ((md) => withImages(md, md))(renderDashboard(x, budgetOf(x.max_tokens))) : renderDashboard(x, budgetOf(x.max_tokens)),
   },
   {
     name: "dashboard_apply", title: "Change the dashboard", scope: "write",

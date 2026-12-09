@@ -332,3 +332,27 @@ test("every page and line from Claude names its run, and the thread's history sa
   assert.equal(arc.tasks.find((t) => t.id === id)?.lastRun?.sessionUrl, "https://claude.ai/code/session_one", "the Archive card names the last run");
   assert.equal((await server.api("/api/dashboard/tasks/t_nothing_here/history")).status, 400);
 });
+
+test("a screenshot pasted into a thread reaches the run as an image after its img: ref, in every way it reads the thread", async () => {
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+  const up = await server.api("/api/images", { method: "POST", body: JSON.stringify({ data: png }) });
+  assert.equal(up.status, 200, JSON.stringify(up.body));
+  const img = (up.body as { image: { id: string } }).image.id;
+  const id = `t_${Math.random().toString(36).slice(2, 12)}`;
+  const made = await send("/api/dashboard/tasks", "POST", { id, title: "The broken header", body: `It looks like this:\n\n![](img:${img})\n\nand this one is gone: ![](img:0123456789abcdef)` });
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+
+  const raw = async (name: string, args: Record<string, unknown>) => {
+    const r = await server.fetch("/mcp", { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: ++n, method: "tools/call", params: { name, arguments: args } }) });
+    return (await r.json()).result as { content: { type: string; text?: string; data?: string; mimeType?: string }[]; isError?: boolean };
+  };
+  for (const [name, args] of [["dashboard_open", { id }], ["dashboard_read", { task: id, as: "json" }], ["dashboard_read", { task: id }]] as const) {
+    const r = await raw(name, args);
+    assert.equal(r.isError, undefined, JSON.stringify(r));
+    assert.deepEqual(r.content.slice(1).map((c) => c.type === "image" ? `${c.mimeType} ${c.data === png}` : c.text), [`img:${img}`, "image/png true"], `${name} ${JSON.stringify(args)}`);
+    assert.match(r.content[0].text!, /The image pasted into this thread follows, after its img: ref\. No longer stored: img:0123456789abcdef\./);
+  }
+  const board = await raw("dashboard_read", {});
+  assert.equal(board.content.length, 1, "the whole board stays text");
+});
