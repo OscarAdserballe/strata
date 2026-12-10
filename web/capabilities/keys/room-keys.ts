@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { registerKeys, typing } from "./registry.ts";
+import { PICK_MODES, pickMode } from "../annotate/mode.ts";
 
 // the handler reads through handles, not values: it is bound once and must read the present
 
@@ -100,6 +101,9 @@ export function makeKeyHandler(ctx: RoomKeysCtx): (e: KeyboardEvent) => void {
     if (k === "f" && b.src && !b.onHome && !r.cardsOnly && !r.treeOpen) { e.preventDefault(); a.openFind(); return; }
     if (k === "o") { e.preventDefault(); a.toggleCardsOnly(); return; }
     if (k === "x") { e.preventDefault(); a.openCram(); return; }
+    // e.code: on a Mac ⌥1 types "¡", and bare 1–4 already answer and grade the card in hand
+    const modeKey = /^Digit([1-5])$/.exec(e.code || "");
+    if (modeKey && e.altKey && !e.metaKey && !e.ctrlKey) { e.preventDefault(); pickMode.set(PICK_MODES[+modeKey[1] - 1]); return; }
     if (k === "i" && b.src && !e.metaKey && !e.ctrlKey) { e.preventDefault(); a.togglePrimerPlan(); return; }
     if (e.key === "-" || e.key === "_") { e.preventDefault(); a.stepUi(-1); return; }
     if (e.key === "=" || e.key === "+") { e.preventDefault(); a.stepUi(1); return; }

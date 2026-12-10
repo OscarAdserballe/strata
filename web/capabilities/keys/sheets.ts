@@ -23,6 +23,7 @@ export const ROOM: readonly KeyGroup[] = [
     ["i", "the primer's plan — what the routine drew it from (on a source with a primer, or the primer)"],
   ]],
   ["marking", [
+    ["⌥1–⌥5", "the bar's mode: Read · Highlight · Note · Ask · Card"],
     ["select", "drag over a passage — the bar's mode decides: Read leaves it selected, Highlight · Note · Ask · Card act at once"],
     ["click", "a highlight — in Ask or Card mode, ask or make a card there; otherwise open its note, with remove; a note — open it; a card's words — open the card"],
     ["esc", "close the note (it saves)"],
