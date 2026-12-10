@@ -177,4 +177,29 @@ try {
   assert.ok(Math.abs(after.sheets[0].top - two.sheets[0].top) < 1, "…and the left one stays on its own: " + JSON.stringify({ two, after }));
   assert.deepEqual(errors, []);
   console.log("✓ on a page of panes, each Ask's sheet stays in its own pane and the page under them never scrolls");
+
+  // an app that fills the window and redraws itself: a conversation's sheet hanging low made the page read as scrolling,
+  // so every redraw swapped the sheet for a new empty one elsewhere, and the follow-up being typed was lost
+  const APP = PANES.replace("body{", "body{overflow:hidden;").replace("<body>", `<body><script>setInterval(() => { document.getElementById("left").dataset.t = Date.now(); document.getElementById("left").firstElementChild.textContent = "left " + Date.now(); }, 200)</script>`);
+  const ap = await api(`/api/boards/${board.id}/resources`, "POST", { filename: "app.html", base64: Buffer.from(APP).toString("base64"), pair: true });
+  await page.goto(`${base}/?board=${board.id}&pair=${ap.state.pairs.find((p) => p.resourceId === ap.id).id}`, { waitUntil: "networkidle" });
+  const af = await (await page.waitForSelector("iframe.html-frame")).contentFrame();
+  await af.locator("#right p").nth(14).waitFor({ timeout: 15000 });
+  await af.locator("#right p:nth-of-type(15)").selectText();
+  await af.locator("#right p:nth-of-type(15)").dispatchEvent("mouseup");
+  const line = af.locator("strata-fold textarea.fi-q").last();
+  await line.fill("what do these words say?"); await line.press("Enter");
+  await af.waitForFunction(() => [...document.querySelectorAll("strata-fold")].some((h) => h.shadowRoot?.querySelectorAll(".fi-turn").length >= 2), null, { timeout: 8000 });
+  await af.waitForTimeout(600);
+  await af.evaluate(() => { window.__sheet = [...document.querySelectorAll("strata-fold")].find((h) => h.shadowRoot?.querySelector(".fi.asked")); });
+  await line.click();
+  await page.keyboard.type("and the follow-up?", { delay: 80 });
+  await af.waitForTimeout(800);
+  const typed = await af.evaluate(() => {
+    const now = [...document.querySelectorAll("strata-fold")].find((h) => h.shadowRoot?.querySelector(".fi.asked"));
+    return { same: now === window.__sheet, value: now?.shadowRoot.querySelector(".fi-q")?.value ?? null, focused: now?.shadowRoot.activeElement?.tagName ?? null };
+  });
+  assert.deepEqual(typed, { same: true, value: "and the follow-up?", focused: "TEXTAREA" }, "the sheet being typed in stays put, with its words and the caret");
+  assert.deepEqual(errors, []);
+  console.log("✓ on an app that fills the window and redraws itself, a follow-up being typed stays in its sheet");
 } finally { await browser.close(); await api(`/api/boards/${board.id}`, "DELETE"); }

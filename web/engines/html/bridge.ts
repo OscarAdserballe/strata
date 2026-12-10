@@ -206,7 +206,8 @@ interface PageSpot extends Spot { kind: "row" | "line" | "block" | "tab" | "app"
 const keyOf = new WeakMap<Element, string>();
 let keys = 0;
 const keyFor = (el: Element) => { let k = keyOf.get(el); if (!k) keyOf.set(el, k = "p" + (++keys)); return k; };
-const fillsWindow = () => document.documentElement.scrollHeight <= innerHeight + 2 && getComputedStyle(document.body).overflow === "hidden";
+// the body's own box, not the document's scroll height: our sheets hang off the root and would flip the answer back and forth
+const fillsWindow = () => getComputedStyle(document.body).overflow === "hidden" && document.body.getBoundingClientRect().bottom <= innerHeight + 2;
 
 // the boxes between some words and the window that scroll or clip: words outside one of them are out of sight
 function boxesOf(el: Element | null): Element[] {
