@@ -1,4 +1,7 @@
-.pick-modes{display:inline-flex;gap:1px;padding:1px;border:1px solid var(--line);border-radius:7px;}
-.pick-mode{font:inherit;background:none;border:0;cursor:pointer;padding:2px 6px;border-radius:5px;color:var(--ink-faint);}
-.pick-mode:hover{color:var(--ink);}
-.pick-mode.on{background:var(--paper-3);color:var(--ink);}
+/* one track, the chosen mode filled in ink; .pick-modes .pick-mode outranks .rbar button, which zeroed the padding and fill */
+.pick-modes{display:inline-flex;gap:1px;padding:2px;border-radius:7px;background:var(--paper-3);}
+.pick-modes .pick-mode{font:500 1em/1 var(--sans);letter-spacing:0;background:none;border:0;cursor:pointer;padding:.35em .75em;border-radius:5px;color:var(--ink-faint);}
+.pick-modes .pick-mode:hover{color:var(--ink);}
+.pick-modes .pick-mode.on{background:var(--ink);color:var(--paper);}
+.rbar .pick-modes{position:relative;margin-right:10px;}
+.rbar .pick-modes::after{content:"";position:absolute;right:-10px;top:3px;bottom:3px;width:1px;background:var(--line);}

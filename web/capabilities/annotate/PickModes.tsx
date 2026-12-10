@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { PICK_LABELS, pickMode, type PickMode } from "./mode.ts";
+import { PICK_LABELS, PICK_MODES, pickMode, type PickMode } from "./mode.ts";
 import "./pick-modes.css";
 
 const what = (m: PickMode): string => m === "read" ? "selecting text only selects it, to copy"
@@ -11,7 +11,7 @@ export default function PickModes({ modes, here = (m) => m }: { modes: readonly 
   return (
     <span className="pick-modes" role="radiogroup" aria-label="selecting text">
       {modes.map((m) =>
-        <button key={m} role="radio" aria-checked={mode === m} className={"pick-mode" + (mode === m ? " on" : "")} title={what(m)}
+        <button key={m} role="radio" aria-checked={mode === m} className={"pick-mode" + (mode === m ? " on" : "")} title={`${what(m)} · ⌥${PICK_MODES.indexOf(m) + 1}`}
           onMouseDown={(e) => e.preventDefault()} onClick={() => pickMode.set(m)}>{PICK_LABELS[m]}</button>)}
     </span>
   );
