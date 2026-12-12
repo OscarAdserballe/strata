@@ -116,6 +116,25 @@ jobs:
           for _ in $(seq 1 150); do curl -fsS http://127.0.0.1:8808/api/health >/dev/null 2>&1 && break; sleep 0.2; done
           node tools/pick-check.mjs http://127.0.0.1:8808 || { tail -n 80 /tmp/selmenu.log; exit 1; }
 
+  # Every card, ask and note opens by its words; the misses already known are listed in tools/placement-misses.json.
+  placement:
+    name: placement check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24.19.0
+          cache: npm
+      - run: npm ci
+      - run: node tools/build.mjs
+      - name: Cards, asks and notes open by their words
+        run: node tools/placement-check.mjs
+
   # One runner, not shards: the timing budgets want the machine to themselves.
   perf:
     name: perf budgets
@@ -142,7 +161,7 @@ jobs:
   test:
     name: test
     if: always()
-    needs: [check, smoke, race, selmenu, perf]
+    needs: [check, smoke, race, selmenu, placement, perf]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
