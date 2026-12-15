@@ -129,11 +129,12 @@ function boxPicked(): Element | null {
   return !el || pressed.target.closest(CONTROL) ? null : el;
 }
 
-function reportSelection() {
-  if (pressed?.target?.closest(OURS)) return;
+// only the click itself picks a box: a later selection change (a note's own typing, a cleared pick) would pick it again
+function reportSelection(click: boolean) {
+  if (pressed?.target?.closest(OURS) || document.activeElement?.closest(OURS)) return;
   const sel = getSelection();
   if (!sel || !sel.rangeCount || sel.isCollapsed || !sel.toString().trim()) {
-    const el = boxPicked();
+    const el = click ? boxPicked() : null;
     if (!el) { send({ t: "unsel" }); return; }
     const head = el.querySelector("h1,h2,h3,h4,h5,h6,b,strong");
     const label = ((head?.textContent || el.textContent || "").replace(/\s+/g, " ").trim()).slice(0, 120) || (el.getAttribute("data-strata-id") || "");
@@ -520,10 +521,10 @@ addEventListener("pointerdown", (e) => {
   pressed = null;
   if (!(e.target instanceof Element && e.target.closest(OURS))) send({ t: "press" });
 }, true);
-addEventListener("mouseup", (e) => { pressed = { x: e.clientX, y: e.clientY, target: e.target instanceof Element ? e.target : null }; setTimeout(reportSelection, 0); });
+addEventListener("mouseup", (e) => { pressed = { x: e.clientX, y: e.clientY, target: e.target instanceof Element ? e.target : null }; setTimeout(() => reportSelection(true), 0); });
 let selT: ReturnType<typeof setTimeout> | undefined;
 // touch has no mouseup: follow the handles, and speak once they settle
-document.addEventListener("selectionchange", () => { clearTimeout(selT); selT = setTimeout(reportSelection, 320); });
+document.addEventListener("selectionchange", () => { clearTimeout(selT); selT = setTimeout(() => reportSelection(false), 320); });
 // a link loaded inside the frame meets the other site's frame-ancestors refusal, so it opens a tab instead
 addEventListener("click", (e) => {
   const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>("a[href]") : null;
