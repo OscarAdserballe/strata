@@ -306,6 +306,11 @@ const MIGRATIONS: [name: string, run: () => void][] = [
     addColumn("dashboard_versions", "run", "TEXT");
     addColumn("dashboard_updates", "run", "TEXT");
   }],
+  // Dispatch groups threads by the topic Claude or the reader gives each; tags are a JSON list of up to three.
+  ["dispatch-topics", () => {
+    addColumn("dashboard_tasks", "topic", "TEXT");
+    addColumn("dashboard_tasks", "tags", "TEXT");
+  }],
 ];
 
 // The inbox is gone: each item still waiting becomes a thread sent to Dispatch, as a new item now is, so a run writes its first page.
