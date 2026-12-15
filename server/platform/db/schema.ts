@@ -457,4 +457,8 @@ CREATE TABLE IF NOT EXISTS dashboard_runs (
 CREATE TABLE IF NOT EXISTS dashboard_pad (
   id INTEGER PRIMARY KEY CHECK (id = 1), text TEXT NOT NULL, rev INTEGER NOT NULL, updated_at INTEGER NOT NULL
 );
+-- The order of Dispatch's groups, as the reader dragged them: a JSON list of topic names, written whole, with a rev for If-Match.
+CREATE TABLE IF NOT EXISTS dashboard_order (
+  id INTEGER PRIMARY KEY CHECK (id = 1), topics TEXT NOT NULL, rev INTEGER NOT NULL, updated_at INTEGER NOT NULL
+);
 `;

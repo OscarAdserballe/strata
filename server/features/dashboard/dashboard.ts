@@ -179,6 +179,26 @@ export function writePad(text: unknown): { text: string; rev: number } {
   return padOf();
 }
 
+/** Dispatch's groups in the reader's order, by topic name; a topic not in it sorts above the ordered ones. */
+export function orderOf(): { topics: string[]; rev: number } {
+  const o = q.order.get();
+  return { topics: parseJson<string[]>(o?.topics ?? null, []), rev: o?.rev ?? 0 };
+}
+export const MAX_ORDER = 200;
+export function checkOrder(v: unknown, field = "topics"): string[] {
+  if (!Array.isArray(v) || v.length > MAX_ORDER) return fail(`${field} is a list of at most ${MAX_ORDER} topic names.`);
+  const out: string[] = [];
+  v.forEach((x, i) => {
+    const t = checkTopic(x, `${field}[${i}]`) ?? fail(`${field}[${i}] is a topic name.`);
+    if (!out.some((o) => o.toLowerCase() === t.toLowerCase())) out.push(t);
+  });
+  return out;
+}
+export function writeOrder(topics: unknown): { topics: string[]; rev: number } {
+  q.putOrder.run(JSON.stringify(checkOrder(topics)), now());
+  return orderOf();
+}
+
 export function taskView(t: TaskRow, ups: UpdateRow[], dispatched = false): TaskView {
   return { id: t.id, title: t.title, body: t.body, stage: stageOf(t),
     links: parseJson<Link[]>(t.links, []), createdFrom: parseJson<From | null>(t.created_from, null),

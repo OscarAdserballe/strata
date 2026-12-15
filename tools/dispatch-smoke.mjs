@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium, devices } from "playwright";
 
-// node tools/dispatch-smoke.mjs [base]: Dispatch is one board of cards that open full-page; it draws a page posted while the board is open, on a phone too, keeps picked words a selection in Read and opens a note on them in Note, keeps a page open when another thread arrives, drops threads from a page, with x and d on the board, and from Thinking, greys a sent card where it sits, To-do opens from the header, and Reopen in the archive sends a thread back.
+// node tools/dispatch-smoke.mjs [base]: Dispatch is one board of cards that open full-page; it draws a page posted while the board is open, on a phone too, keeps picked words a selection in Read and opens a note on them in Note, keeps a page open when another thread arrives, drops threads from a page, with x and d on the board, and from Thinking, greys a sent card where it sits, To-do opens from the header, starred threads sit on top and groups reorder, and Reopen in the archive sends a thread back.
 const base = (process.argv[2] || "http://127.0.0.1:8804").replace(/\/+$/, "");
 let n = 0;
 const key = () => `smoke-${Date.now().toString(36)}-${++n}`;
@@ -150,6 +150,25 @@ try {
   assert.match(page.url(), /view=triage&sub=todo/);
   assert.ok(await stageOf(kept));
   console.log("✓ To-do in the header opens the list");
+  // a starred thread sits in its own group on top; a group moves with Alt+arrow and keeps its place after a reload
+  const [sa, sb, sc] = [await thread(`Smoke ${run}: starred`), await thread(`Smoke ${run}: plain`), await thread(`Smoke ${run}: other`)];
+  for (const [id, topic] of [[sa, `Alpha ${run}`], [sb, `Beta ${run}`], [sc, `Gamma ${run}`]]) { await api(`/api/dashboard/tasks/${id}`, "PATCH", { topic }); await api(`/api/dashboard/tasks/${id}/send`, "POST", {}); }
+  await api(`/api/dashboard/tasks/${sa}`, "PATCH", { starred: true });
+  await page.goto(`${base}/dispatch`, { waitUntil: "networkidle" });
+  const tops = async () => (await page.locator(".db-group h2").allTextContents()).filter((x) => x === "★ Starred" || x.endsWith(run));
+  assert.equal((await page.locator(".db-group h2").allTextContents())[0], "★ Starred");
+  assert.equal(await page.locator(".db-group").first().locator(".db-card").filter({ hasText: `Smoke ${run}: starred` }).count(), 1, "the starred card is in Starred");
+  assert.ok(!(await tops()).includes(`Alpha ${run}`), "its topic has nothing else, so no group");
+  const [, first, second] = await tops();
+  const rev = (await api("/api/dashboard/dispatch")).order.rev;
+  await page.getByRole("button", { name: `Move ${first}` }).focus();
+  await page.keyboard.press("Alt+ArrowDown");
+  for (let i = 0; i < 20 && (await api("/api/dashboard/dispatch")).order.rev === rev; i++) await page.waitForTimeout(250);
+  assert.deepEqual(await tops(), ["★ Starred", second, first]);
+  await page.reload({ waitUntil: "networkidle" });
+  assert.deepEqual(await tops(), ["★ Starred", second, first], "the order holds after a reload");
+  await api(`/api/dashboard/tasks/${sa}`, "PATCH", { starred: false });
+  console.log("✓ Starred on top, groups reorder");
   // Reopen in the archive: the notes tools sit on the sheet, and Send hands the thread back to Claude
   const old = await thread(`Smoke ${run}: a thread archived from Finish`, "todo");
   await api(`/api/dashboard/tasks/${old}/send`, "POST", {});

@@ -13,6 +13,7 @@ export interface PressRow { id: string; task_id: string; kind: string; stage: st
 export interface NoteRow { id: string; resource_id: string; quote: string; note: string; box: string | null; created_at: number }
 export interface ReplyRow { id: string; mark_id: string; author: string; text: string; created_at: number }
 export interface PadRow { text: string; rev: number; updated_at: number }
+export interface OrderRow { topics: string; rev: number; updated_at: number }
 export interface ClaimRow { task_id: string; run: string; until: number; at: number }
 export interface TakeRow { id: string; task_id: string; run: string; at: number; why: string }
 export interface RunRow { run: string; session_url: string | null; first_at: number; last_at: number }
@@ -46,7 +47,7 @@ export const dashboardRepo = {
   insPress: stmt("INSERT INTO dashboard_presses (id, task_id, kind, stage, version, at, session_url) VALUES (?,?,?,?,?,?,?)"),
   // The dashboard's revision: every write stamps a thread's updated_at or an inbox item's at or handled_at.
   dashRev: stmt<{ rev: number }>(`SELECT COALESCE(MAX(r), 0) AS rev FROM (SELECT MAX(updated_at) AS r FROM dashboard_tasks
-    UNION ALL SELECT MAX(COALESCE(handled_at, at)) FROM dashboard_inbox)`),
+    UNION ALL SELECT MAX(COALESCE(handled_at, at)) FROM dashboard_inbox UNION ALL SELECT MAX(updated_at) FROM dashboard_order)`),
   // A run's lease on a thread: taken or renewed by the run holding it, or by any run once it lapsed.
   claims: stmt<ClaimRow>("SELECT * FROM dashboard_claims"),
   claimOf: stmt<ClaimRow>("SELECT * FROM dashboard_claims WHERE task_id = ?"),
@@ -76,6 +77,10 @@ export const dashboardRepo = {
   pad: stmt<PadRow>("SELECT text, rev, updated_at FROM dashboard_pad WHERE id = 1"),
   putPad: stmt(`INSERT INTO dashboard_pad (id, text, rev, updated_at) VALUES (1, ?, 1, ?)
     ON CONFLICT(id) DO UPDATE SET text = excluded.text, rev = dashboard_pad.rev + 1, updated_at = excluded.updated_at`),
+  // Dispatch's group order: one list written whole; rev rises by one each write, for If-Match.
+  order: stmt<OrderRow>("SELECT topics, rev, updated_at FROM dashboard_order WHERE id = 1"),
+  putOrder: stmt(`INSERT INTO dashboard_order (id, topics, rev, updated_at) VALUES (1, ?, 1, ?)
+    ON CONFLICT(id) DO UPDATE SET topics = excluded.topics, rev = dashboard_order.rev + 1, updated_at = excluded.updated_at`),
   routine: stmt<RoutineRow>("SELECT url, token, ran_at, session_url, error, updated_at FROM dashboard_routine WHERE id = 1"),
   putRoutine: stmt(`INSERT INTO dashboard_routine (id,url,token,updated_at) VALUES (1,?,?,?)
     ON CONFLICT(id) DO UPDATE SET url=excluded.url, token=excluded.token, ran_at=NULL, session_url=NULL, error=NULL, updated_at=excluded.updated_at`),

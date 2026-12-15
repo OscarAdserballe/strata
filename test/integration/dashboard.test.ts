@@ -197,6 +197,27 @@ test("the notepad is one document: a write on an older rev is a 409 carrying the
   assert.equal((await server.api("/api/dashboard/pad")).body.rev, r0 + 2);
 });
 
+test("Dispatch's group order is one list written whole: the pane carries it, a stale rev is a 409, and an agent sets it with an op", async () => {
+  const put = (topics: unknown, rev: number, key: string) => server.api("/api/dashboard/order", {
+    method: "PUT", body: JSON.stringify({ topics }), headers: { "Content-Type": "application/json", "Idempotency-Key": key, "If-Match": `"${rev}"` },
+  });
+  const pane0 = (await server.api("/api/dashboard/dispatch")).body as { rev: number; order: { topics: string[]; rev: number } };
+  assert.deepEqual(pane0.order, { topics: [], rev: 0 });
+  const first = await put(["Strata", " Devin ", "strata"], 0, "order-write-0001");
+  assert.equal(first.status, 200);
+  assert.deepEqual(first.body.pane.order, { topics: ["Strata", "Devin"], rev: 1 }, "trimmed, and a name said twice is kept once");
+  assert.ok(first.body.pane.rev >= pane0.rev, "the pane's revision moves with it");
+  const stale = await put(["Devin"], 0, "order-write-0002");
+  assert.equal(stale.status, 409);
+  assert.deepEqual(stale.body.conflict.value, { topics: ["Strata", "Devin"], rev: 1 });
+  assert.equal((await put("Strata", 1, "order-write-0003")).status, 400, "topics is a list");
+  assert.equal((await put(["x".repeat(41)], 1, "order-write-0004")).status, 400, "each a topic name");
+  const r = await apply([{ op: "order", topics: ["Devin", "Strata", "Life"] }]);
+  assert.equal(r.isError, false, r.text);
+  assert.match(r.text, /groups now run: Devin, Strata, Life/);
+  assert.deepEqual(((await server.api("/api/dashboard/dispatch")).body as { order: unknown }).order, { topics: ["Devin", "Strata", "Life"], rev: 2 });
+});
+
 test("dashboard_read lists what you dropped or finished in the last 7 days, by source, so the routine doesn't add it again", async () => {
   const added = await apply([{ op: "add", title: "Reply to Mara on bed sizes", from: FROM, to: "todo", links: [{ kind: "slack", ref: "#north-beds", url: "https://example.slack.com/archives/C9/p9" }] }]);
   assert.equal(added.isError, false, added.text);

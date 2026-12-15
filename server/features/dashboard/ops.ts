@@ -2,7 +2,7 @@
 // Each op is checked before anything awaits, prepared (a page is built) outside the commit, then run inside it in order,
 // through the same functions the dashboard's routes call, so an op and its route can't drift apart.
 import { genId, now } from "../../platform/db/sql.ts";
-import { addThread, checkItem, checkLinks, checkTags, checkTopic, DashError, MAX_TAG, MAX_TAGS, MAX_TOPIC, padOf, patchTask, stageOf, writePad } from "./dashboard.ts";
+import { addThread, checkItem, checkLinks, checkOrder, checkTags, checkTopic, DashError, MAX_TAG, MAX_TAGS, MAX_ORDER, MAX_TOPIC, orderOf, padOf, patchTask, stageOf, writeOrder, writePad } from "./dashboard.ts";
 import { preparePost, sendThread } from "./dispatch.ts";
 import { dashboardRepo as q } from "./repo.ts";
 
@@ -131,6 +131,15 @@ export const DASH_OPS: Record<string, DashOp> = {
       "ask?": text(600, "The reader's ask as it stands now, in your words."), "heard?": text(600, "How you read it: what this version does about it.") },
     check: (o) => { idOf(o); },
     prepare: (o, run) => preparePost(idOf(o), { page: o.page, replies: o.replies, lands: o.lands, ask: o.ask, heard: o.heard }, run),
+  },
+  order: {
+    does: "Sets the order of Dispatch's groups, as the reader drags them: topic names, top first. Starred threads always sit in their own group above, and Unsorted below; a topic left out sorts above the listed ones, newest page first.",
+    fields: { topics: { type: "array", maxItems: MAX_ORDER, items: { type: "string", maxLength: MAX_TOPIC }, description: "Every topic in the order the reader wants, top first." } },
+    check: (o) => { checkOrder(o.topics); },
+    run: (o) => {
+      const was = orderOf().topics, set = writeOrder(o.topics).topics;
+      return was.join("|") === set.join("|") ? "the group order was already that" : `groups now run: ${set.join(", ")}`;
+    },
   },
   pad: {
     does: "Adds a line to the end of the reader's notepad. Never rewrites it.",

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { DispatchThread } from "../../data/entities/dashboard.ts";
-import { inGroup } from "./order.ts";
+import { grouped, inGroup, moved } from "./order.ts";
 
 const t = (id: string, versions: number, first: number, starredAt: number | null = null): DispatchThread => ({
   id, title: id, stage: "decide", starredAt, links: [], updatedAt: first, press: null, lands: null,
@@ -16,4 +16,25 @@ test("a group runs starred first, then most versions, then newest", () => {
 test("a thread whose first page is still coming sorts under those with a page", () => {
   const none = { ...t("none", 0, 0), updatedAt: 500 };
   assert.deepEqual([none, t("v1", 1, 400)].sort(inGroup).map((x) => x.id), ["v1", "none"]);
+});
+
+const on = (x: DispatchThread, topic: string | null, last = 0): DispatchThread => ({ ...x, topic, updatedAt: last, versions: x.versions.map((v) => ({ ...v, at: last })) });
+
+test("starred threads leave their topic for one group on top; unstarred they go home", () => {
+  const ts = [on(t("egis", 1, 0, 5), "Dovista", 10), on(t("resist", 1, 0), "Dovista", 10), on(t("alert", 1, 0), "Cloud", 90)];
+  const g = grouped(ts);
+  assert.deepEqual(g.map((x) => [x.name, x.threads.map((y) => y.id)]), [["★ Starred", ["egis"]], ["Cloud", ["alert"]], ["Dovista", ["resist"]]]);
+  assert.deepEqual(grouped(ts.map((x) => ({ ...x, starredAt: null }))).find((x) => x.name === "Dovista")?.threads.map((y) => y.id), ["egis", "resist"]);
+});
+
+test("groups follow the reader's order, whatever got a page last; a new topic sits just under Starred, Unsorted stays last", () => {
+  const ts = [on(t("a", 1, 0), "Life", 900), on(t("b", 1, 0), "Strata", 10), on(t("c", 1, 0), null, 999), on(t("d", 1, 0), "Brand new", 5), on(t("e", 1, 0), "Devin", 50)];
+  assert.deepEqual(grouped(ts, ["strata", "Devin", "Life"]).map((x) => x.name), ["Brand new", "Strata", "Devin", "Life", "Unsorted"]);
+});
+
+test("moving a group swaps it with its neighbour among the topics, and stops at either end", () => {
+  const g = grouped([on(t("s", 1, 0, 1), "X", 0), on(t("a", 1, 0), "A", 0), on(t("b", 1, 0), "B", 0), on(t("u", 1, 0), null, 0)], ["A", "B"]);
+  assert.deepEqual(moved(g, "b", -1), ["B", "A"]);
+  assert.equal(moved(g, "a", -1), null, "Starred stays above");
+  assert.equal(moved(g, "b", 1), null, "Unsorted stays below");
 });

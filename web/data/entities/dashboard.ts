@@ -16,7 +16,9 @@ export interface DispatchThread {
   /** The run holding it, while it is in Implementing. */
   run?: RunView | null;
 }
-export interface DispatchPane { rev: number; board: string | null; threads: DispatchThread[] }
+/** Dispatch's groups in the reader's order, by topic name, with a rev for If-Match. */
+export interface DispatchOrder { topics: string[]; rev: number }
+export interface DispatchPane { rev: number; board: string | null; threads: DispatchThread[]; order?: DispatchOrder }
 
 export const DISPATCH_KEY = "dispatch";
 export const dispatchRead: Fetcher<DispatchPane> = () => fetched<DispatchPane>("/api/dashboard/dispatch", (v) => v.rev);
@@ -118,6 +120,14 @@ export const dashOps = {
       optimistic: [{ key: DISPATCH_KEY, apply: (v: DispatchPane | undefined) => v && { ...v, threads: v.threads.map((t) => (t.id === id ? { ...t, starredAt: starred ? (t.starredAt ?? now()) : null } : t)) } }],
       confirm: (res, meta) => takeState(res, meta, s) };
   },
+  /** The groups in a new order, top first: the board moves at once. Written whole over the order's rev; a 409 means another tab reordered first, and the newer drag wins. */
+  order(topics: string[], s: Store = roomStore): Op<DashAnswer> {
+    return { label: "reorder the groups", lanes: ["dash:order"], coalesce: "dash:order", method: "PUT", path: "/api/dashboard/order", body: { topics },
+      base: () => s.get<DispatchPane>(DISPATCH_KEY)?.order?.rev ?? 0,
+      optimistic: [{ key: DISPATCH_KEY, apply: (v: DispatchPane | undefined) => v && { ...v, order: { topics, rev: v.order?.rev ?? 0 } } }],
+      onConflict: (c) => ({ ...dashOps.order(topics, s), base: () => c.rev }),
+      confirm: (res, meta) => takeState(res, meta, s) };
+  },
   send(id: string, s: Store = roomStore): Op<DashAnswer> {
     return { label: "send that to Dispatch", lanes: [lane(id)], method: "POST", path: `/api/dashboard/tasks/${id}/send`, body: {},
       optimistic: [{ key: DASH_KEY, apply: onTasks(id, (t) => ({ ...t, stage: "implementing", dispatched: true })) }],
@@ -165,6 +175,7 @@ export const dash = {
   send: (id: string) => mutate(dashOps.send(id)),
   star: (id: string, starred: boolean) => mutate(dashOps.star(id, starred)),
   topic: (id: string, topic: string) => mutate(dashOps.topic(id, topic)),
+  order: (topics: string[]) => mutate(dashOps.order(topics)),
   end: (id: string, stage: "dropped" | "done" = "dropped") => mutate(dashOps.end(id, stage)),
   aside: (id: string, stage: "todo" | "thinking") => mutate(dashOps.aside(id, stage)),
   routine: (body: Record<string, unknown>) => mutate(dashOps.routine(body)),
