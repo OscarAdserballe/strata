@@ -87,6 +87,8 @@ export const sharePublicRoutes: Route[] = [
         len: r.bytes_len,
         tag: etagOf(r.id, r.bytes_len, r.created_at, r.generation ?? 0),
         type: "application/pdf",
+        // a share can be revised or taken back, so the browser must ask again each time
+        cache: "no-store",
         disposition: contentDisposition(r.filename ?? "source.pdf"),
         read: (start, len) => sliceOf(r.id, start, len),
         open: (start, end) => rawOpen(r.id, r.bytes_len as number, start, end),

@@ -124,6 +124,7 @@ export function sendRanged(
   req: IncomingMessage, res: ServerResponse,
   o: {
     len: number; tag: string; type: string; disposition?: string;
+    cache?: string;
     read: (start: number, len: number) => Buffer | null;
     open?: (start: number, end: number) => Readable | null;
   },
@@ -139,7 +140,7 @@ export function sendRanged(
   const base: Record<string, string> = {
     "Content-Type": o.type,
     ETag: o.tag,
-    "Cache-Control": "private, max-age=31536000, immutable",
+    "Cache-Control": o.cache ?? "private, max-age=31536000, immutable",
     "Accept-Ranges": "bytes",
   };
   if (o.disposition) base["Content-Disposition"] = o.disposition;

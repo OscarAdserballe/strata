@@ -72,3 +72,16 @@ test("a share link opens one source and its primer, read-only, until it is taken
   await server.api(`/api/boards/${board}/resources/${rid}`, { method: "DELETE", headers: key() });
   assert.equal((await server.fetch(`/s/${again.body.token}`)).status, 404, "a deleted source takes its link with it");
 });
+
+test("a shared PDF is never cached, so a revision or a taken-back link reaches the coworker", async () => {
+  const board = await newBoard(server, { title: "Rates" });
+  const bytes = Buffer.from("%PDF-1.4\nshared for now");
+  const made = await server.api(`/api/boards/${board}/resources`, { method: "POST", headers: key(), body: JSON.stringify({ filename: "hedging.pdf", base64: bytes.toString("base64") }) });
+  const { body } = await server.api(`/api/boards/${board}/resources/${made.body.id}/share`, { method: "POST", headers: key() });
+  const pdf = await server.fetch(`/s/${body.token}/source`);
+  assert.equal(pdf.status, 200);
+  assert.deepEqual(Buffer.from(await pdf.arrayBuffer()), bytes);
+  assert.equal(pdf.headers.get("cache-control"), "no-store");
+  await server.api(`/api/boards/${board}/resources/${made.body.id}/share`, { method: "DELETE", headers: key() });
+  assert.equal((await server.fetch(`/s/${body.token}/source`)).status, 404);
+});
