@@ -1865,11 +1865,11 @@ const dashboardAdd = {
 
 const dispatchPress = {
   name: "dispatch-press",
-  what: "in Dispatch you press Send on one thread's page in Decide and Reopen then Send on another's in Finish, on a lossy wire with the first press's answer lost; each press is stored once, and Claude's next page lands once, where its post says",
+  what: "in Dispatch you press Send on one thread's page waiting for a decision and Reopen then Send on a finished one's, on a lossy wire with the first press's answer lost; each press is stored once, and Claude's next page lands once, where its post says",
   checks: {
     once: "each press is on the server exactly once",
     moved: "both threads were with Claude once pressed",
-    shown: "the pane no longer lists either thread where it was pressed",
+    shown: "each pressed card turns grey (with Claude) where it sits on the board",
     landed: "the next post lands each thread once, in the stage its lands names",
   },
   async run(t) {
@@ -1892,16 +1892,17 @@ const dispatchPress = {
     }
     const presses = (e) => e.write && /\/api\/dashboard\/tasks\/[^/]+\/press$/.test(e.path);
     const page = await t.open({ latency: true, lostAck: { match: presses, pick: new Set([1]), key: (e) => e.headers["idempotency-key"] ?? null } });
-    const pressOn = async (view, title, reopen) => {
-      await page.goto(`${t.base}/dispatch?view=${view}`);
-      await page.locator(".ws-list").getByText(title, { exact: true }).click();
-      const bar = page.locator(".ws-card.open", { hasText: title });
-      if (reopen) await bar.getByRole("button", { name: "Reopen", exact: true }).click();
-      await bar.getByRole("button", { name: "Send", exact: true }).click();
+    const pressOn = async (title, reopen) => {
+      await page.goto(`${t.base}/dispatch`);
+      await page.locator(".db-card").filter({ hasText: title }).locator(".db-open").click();
+      const bar = page.locator(".db-page .db-acts");
+      if (reopen) await bar.getByRole("button", { name: /^Reopen/ }).click();
+      await bar.getByRole("button", { name: /^Send/ }).click();
       await page.evaluate(() => window.__strataSettled?.());
-      return (await page.locator(".ws-list").textContent()) ?? "";
+      if (await page.locator(".db-page").count()) await page.keyboard.press("Escape");
+      return page.locator(".db-card").filter({ hasText: title }).evaluate((e) => e.classList.contains("implementing")).catch(() => false);
     };
-    const listed = [await pressOn("decide", titles[0], false), await pressOn("finish", titles[1], true)];
+    const listed = [await pressOn(titles[0], false), await pressOn(titles[1], true)];
     const pressed = (id) => t.sql("SELECT kind, stage FROM dashboard_presses WHERE task_id = ? AND version IS NOT NULL", id);
     const until = performance.now() + GRACE_MS * 2;
     let rows = [];
@@ -1915,7 +1916,7 @@ const dispatchPress = {
     const stages = ids.map((id) => t.sql("SELECT stage FROM dashboard_tasks WHERE id = ?", id)[0]?.stage);
     t.check("once", rows.every((r, i) => r.length === 1 && r[0].kind === "send" && r[0].stage === first[i]), rows.map((r, i) => `${titles[i]}: ${r.map((x) => `${x.kind}@${x.stage}`).join(",") || "none"}`).join("; "));
     t.check("moved", stages.every((s) => s === "implementing"), stages.join(", "));
-    t.check("shown", listed.every((l, i) => !l.includes(titles[i])), listed.map((l) => JSON.stringify(l.slice(0, 120))).join(" · "));
+    t.check("shown", listed.every(Boolean), listed.map((l, i) => `${titles[i]}: ${l ? "grey" : "not grey"}`).join(" · "));
     for (const [i, id] of ids.entries()) await post(id, `<!doctype html><html><body><h1>${titles[i]} v2</h1></body></html>`, next[i]);
     const after = ids.map((id) => ({ stage: t.sql("SELECT stage FROM dashboard_tasks WHERE id = ?", id)[0]?.stage, landed: t.sql("SELECT landed FROM dashboard_versions WHERE task_id = ? ORDER BY n", id).map((r) => r.landed) }));
     t.check("landed", after.every((a, i) => a.stage === next[i] && a.landed.length === 2 && a.landed[1] === next[i]), after.map((a) => `${a.stage} [${a.landed.join(",")}]`).join("; "));
@@ -1924,7 +1925,7 @@ const dispatchPress = {
 
 const dispatchNewThread = {
   name: "dispatch-new-thread",
-  what: "from Decide's sidebar you write a thread and Send it to Dispatch, then write another and Keep it, on a lossy wire with the first create's answer lost; each thread is on the server once with its context, the sent one with Claude after one send, the kept one in to-do",
+  what: "from Dispatch's board you write a thread and Send it to Dispatch, then write another and Keep it, on a lossy wire with the first create's answer lost; each thread is on the server once with its context, the sent one with Claude after one send, the kept one in to-do",
   checks: {
     once: "each thread written in the sidebar is on the server once, with its context",
     sent: "the sent thread is with Claude, pressed once",
@@ -1935,7 +1936,7 @@ const dispatchNewThread = {
     const titles = [`Race new send ${tag}`, `Race new keep ${tag}`];
     const creates = (e) => e.write && e.method === "POST" && e.path === "/api/dashboard/tasks";
     const page = await t.open({ latency: true, lostAck: { match: creates, pick: new Set([1]), key: (e) => e.headers["idempotency-key"] ?? null } });
-    await page.goto(`${t.base}/dispatch?view=decide`);
+    await page.goto(`${t.base}/dispatch`);
     await page.locator(".ws-new-row").waitFor();
     for (const [i, title] of titles.entries()) {
       if (i === 0) await page.keyboard.press("n");

@@ -6,7 +6,7 @@ import LivePage from "../../capabilities/live/LivePage.tsx";
 import PickModes from "../../capabilities/annotate/PickModes.tsx";
 import { NOTES_ONLY_MODES, notesOnlyMode } from "../../capabilities/annotate/mode.ts";
 import History, { RunLink } from "./History.tsx";
-import { NotesSwitch } from "./Dispatch.tsx";
+import { NotesSwitch } from "./parts.tsx";
 
 const DAY = 86_400_000, OPEN_WEEKS = 4;
 const dm = (at: number): string => new Date(at).toLocaleDateString([], { day: "numeric", month: "short" });

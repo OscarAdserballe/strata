@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium, devices } from "playwright";
 
-// node tools/dispatch-smoke.mjs [base]: Dispatch draws a page posted while Decide is open, on a phone too, keeps picked words a selection in Read and opens a note on them in Note, keeps it on the sheet when another thread arrives, and drops threads from Decide and Thinking, To-do opens from the header, and Reopen in the archive sends a thread back.
+// node tools/dispatch-smoke.mjs [base]: Dispatch is one board of cards that open full-page; it draws a page posted while the board is open, on a phone too, keeps picked words a selection in Read and opens a note on them in Note, keeps a page open when another thread arrives, drops threads from a page, with x and d on the board, and from Thinking, greys a sent card where it sits, To-do opens from the header, and Reopen in the archive sends a thread back.
 const base = (process.argv[2] || "http://127.0.0.1:8804").replace(/\/+$/, "");
 let n = 0;
 const key = () => `smoke-${Date.now().toString(36)}-${++n}`;
@@ -25,23 +25,30 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 860 } }), errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
 
-  // a page posted after Decide read the board draws without a reload
-  const fresh = await thread(`Smoke ${run}: a page posted while Decide is open`);
+  const FRESH = `Smoke ${run}: a page posted while the board is open`;
+  const card = (p, title) => p.locator(".db-card").filter({ hasText: title });
+  // a page posted after the board was read draws without a reload
+  const fresh = await thread(FRESH);
   await api(`/api/dashboard/tasks/${fresh}/send`, "POST", {});
-  await page.goto(`${base}/dispatch?view=decide`, { waitUntil: "networkidle" });
+  await page.goto(`${base}/dashboard`, { waitUntil: "networkidle" });
+  assert.match(page.url(), /\/dispatch\?view=board/, "a bare /dashboard opens Dispatch");
+  await card(page, FRESH).waitFor({ timeout: 10000 });
+  assert.ok(await card(page, FRESH).evaluate((e) => e.classList.contains("implementing")), "a thread with Claude is a grey card");
   await tool("dashboard_post", { key: key(), id: fresh, page: "<!doctype html><html><body><h1>Posted while you looked</h1></body></html>",
     ask: "See what I sent once a thread is in Dispatch.", heard: "Two fields above every page: the ask, and how Claude read it." });
-  await page.locator(".ws-list").getByText(`Smoke ${run}: a page posted while Decide is open`).click({ timeout: 40000 });
+  await card(page, FRESH).and(page.locator(".decide")).waitFor({ timeout: 40000 });
+  await card(page, FRESH).locator(".db-open").click();
+  await page.locator(".db-page").waitFor({ timeout: 5000 });
   const frame = await (await page.waitForSelector(".ws-sheet iframe.html-frame", { timeout: 15000 })).contentFrame();
   await frame.waitForSelector("text=Posted while you looked", { timeout: 15000 });
-  console.log("✓ a page posted while Decide is open draws without a reload");
+  console.log("✓ a page posted while the board is open turns its grey card plain and opens full-page");
   assert.equal(await page.locator(".ws-ask p").first().textContent(), "See what I sent once a thread is in Dispatch.");
   assert.equal(await page.locator(".ws-ask .heard p").textContent(), "Two fields above every page: the ask, and how Claude read it.");
   if (process.env.DISPATCH_SHOT) await page.screenshot({ path: process.env.DISPATCH_SHOT });
   console.log("✓ the ask and how Claude read it sit above the page");
 
   // the reader's Read / Highlight / Note switch is on the card too, one setting: in Read picked words stay a selection, to copy
-  const modes = page.locator(".ws-card .pick-modes");
+  const modes = page.locator(".db-page .pick-modes");
   assert.deepEqual(await modes.locator(".pick-mode").allTextContents(), ["Read", "Highlight", "Note"]);
   await modes.getByRole("radio", { name: "Read", exact: true }).click();
   await frame.locator("h1").selectText();
@@ -66,8 +73,8 @@ try {
   const phone = await browser.newContext(devices["iPhone 13"]);
   try {
     const pp = await phone.newPage();
-    await pp.goto(`${base}/dispatch?view=decide`, { waitUntil: "networkidle" });
-    await pp.locator(".ws-list").getByText(`Smoke ${run}: a page posted while Decide is open`).click({ timeout: 15000 });
+    await pp.goto(`${base}/dispatch`, { waitUntil: "networkidle" });
+    await card(pp, FRESH).locator(".db-open").click({ timeout: 15000 });
     const pf = await (await pp.waitForSelector(".ws-sheet iframe.html-frame", { timeout: 15000 })).contentFrame();
     await pf.waitForSelector("text=Posted while you looked", { timeout: 15000 });
     const h = await pp.locator(".ws-sheet").evaluate((e) => e.getBoundingClientRect().height);
@@ -75,26 +82,48 @@ try {
   } finally { await phone.close(); }
   console.log("✓ a phone draws the page in its frame");
 
-  // a thread arriving while a page is on the sheet doesn't take the sheet, even one never clicked
-  await page.reload({ waitUntil: "networkidle" });
-  const shown = await (await page.waitForSelector(".ws-sheet iframe.html-frame", { timeout: 15000 })).contentFrame();
-  await shown.waitForSelector("text=Posted while you looked", { timeout: 15000 });
+  // a thread arriving while a page is open doesn't take the sheet
+  const shown = frame;
   const later = await thread(`Smoke ${run}: a thread that arrives later`);
   await api(`/api/dashboard/tasks/${later}/send`, "POST", {});
   await tool("dashboard_post", { key: key(), id: later, page: "<!doctype html><html><body><h1>Arrived later</h1></body></html>" });
-  await page.locator(".ws-list").getByText(`Smoke ${run}: a thread that arrives later`).waitFor({ timeout: 40000 });
+  await page.locator(".db-strip").getByText(`Smoke ${run}: a thread that arrives later`).waitFor({ timeout: 40000 });
   await page.waitForTimeout(500);
   await shown.waitForSelector("text=Posted while you looked", { timeout: 2000 });
-  assert.equal(await page.locator(".ws-card.open .t").textContent(), `Smoke ${run}: a page posted while Decide is open`);
+  assert.equal(await page.locator(".db-title").textContent(), FRESH);
   console.log("✓ a new thread doesn't replace the page being read");
   await api(`/api/dashboard/tasks/${later}`, "PATCH", { stage: "dropped", cleared: true });
 
-  // Drop on the open thread's card takes the thread off the board
-  await page.locator(".ws-card.open").getByRole("button", { name: "Drop" }).click();
-  await page.waitForSelector(`text=Smoke ${run}: a page posted while Decide is open`, { state: "detached", timeout: 5000 });
+  // Drop on the open page takes the thread off the board
+  await page.locator(".db-acts").getByRole("button", { name: /^Drop/ }).click();
   for (let i = 0; i < 20 && (await stageOf(fresh)) !== null; i++) await page.waitForTimeout(250);
-  assert.equal(await stageOf(fresh), null, "a dropped Decide thread leaves the board");
-  console.log("✓ Drop on a Decide card");
+  assert.equal(await stageOf(fresh), null, "a dropped thread leaves the board");
+  if (await page.locator(".db-page").count()) await page.keyboard.press("Escape");
+  await card(page, FRESH).waitFor({ state: "detached", timeout: 5000 });
+  console.log("✓ Drop on an open page");
+
+  // on the board, x marks cards and d drops every marked one; s on a card greys it where it sits
+  const pair = [], SENT = `Smoke ${run}: sent from the board`;
+  for (const title of [`Smoke ${run}: marked one`, `Smoke ${run}: marked two`, SENT]) {
+    const id = await thread(title);
+    await api(`/api/dashboard/tasks/${id}/send`, "POST", {});
+    await tool("dashboard_post", { key: key(), id, page: `<!doctype html><html><body><h1>${title}</h1></body></html>` });
+    pair.push(id);
+  }
+  await page.goto(`${base}/dispatch`, { waitUntil: "networkidle" });
+  for (const i of [0, 1]) { await card(page, `Smoke ${run}: marked ${i ? "two" : "one"}`).locator(".db-open").focus(); await page.keyboard.press("x"); }
+  await page.locator(".db-sel").getByText("2 marked").waitFor({ timeout: 3000 });
+  await page.keyboard.press("d");
+  for (let i = 0; i < 20 && ((await stageOf(pair[0])) !== null || (await stageOf(pair[1])) !== null); i++) await page.waitForTimeout(250);
+  assert.deepEqual([await stageOf(pair[0]), await stageOf(pair[1])], [null, null], "x then d drops both marked threads");
+  const before = await page.locator(".db-card").evaluateAll((els) => els.map((e) => e.dataset.card));
+  await card(page, SENT).locator(".db-open").focus();
+  await page.keyboard.press("s");
+  await card(page, SENT).and(page.locator(".implementing")).waitFor({ timeout: 5000 });
+  const after = await page.locator(".db-card").evaluateAll((els) => els.map((e) => e.dataset.card));
+  assert.deepEqual(after, before, "a sent card stays where it was");
+  if (process.env.DISPATCH_BOARD_SHOT) await page.screenshot({ path: process.env.DISPATCH_BOARD_SHOT });
+  console.log("✓ x and d drop marked cards; s greys a card where it sits");
 
   // Drop in a Thinking doc
   const think = await thread(`Smoke ${run}: a thought not worth keeping`, "thinking");
@@ -107,7 +136,7 @@ try {
 
   // To-do sits in the header and opens the list from any view
   const kept = await thread(`Smoke ${run}: a thread kept in to-do`, "todo");
-  await page.goto(`${base}/dispatch?view=decide`, { waitUntil: "networkidle" });
+  await page.goto(`${base}/dispatch`, { waitUntil: "networkidle" });
   await page.locator(".dh-todo").click();
   await page.waitForSelector(`text=Smoke ${run}: a thread kept in to-do`, { timeout: 5000 });
   assert.equal(await page.locator(".dh-todo").getAttribute("aria-pressed"), "true");

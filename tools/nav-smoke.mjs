@@ -43,8 +43,8 @@ try {
   await dashLink.click();
   await page.waitForSelector(".dh", { timeout: 10000 });
   const readerLink = page.locator(".dh a.dh-reader");
-  check("…which opens the dashboard, and its header links back before Focus/Dispatch",
-    new URL(page.url()).pathname === "/dashboard" && await readerLink.getAttribute("href") === "/"
+  check("…which opens the dashboard on Dispatch, and its header links back before Focus/Dispatch",
+    new URL(page.url()).pathname === "/dispatch" && await readerLink.getAttribute("href") === "/"
       && await page.locator(".dh-side").first().evaluate((el) => el.firstElementChild?.classList.contains("dh-reader")), page.url());
   await readerLink.click();
   check("…and ← Reader lands on Today", await shown(".launcher") && new URL(page.url()).pathname === "/" && await page.locator('.tn-tab[aria-current="page"]').textContent() === "Today", page.url());
