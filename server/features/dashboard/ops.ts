@@ -96,7 +96,7 @@ export const DASH_OPS: Record<string, DashOp> = {
     },
   },
   star: {
-    does: "Stars a thread (it sorts first in its Dispatch group) or unstars it, as the reader's star does. Star what the reader says matters most.",
+    does: "Stars a thread (it moves to the Starred group at the top of Dispatch) or unstars it (it goes back to its topic), as the reader's star does. Star what the reader says matters most.",
     fields: { id: ID, starred: { type: "boolean", description: "true stars it, false unstars it." }, "because?": BECAUSE },
     check: (o) => { idOf(o); because(o); if (typeof o.starred !== "boolean") fail("star: starred is true or false."); },
     run: (o, run) => {
