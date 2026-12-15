@@ -65,11 +65,11 @@ function Header() {
   return (
     <header className="dh">
       <div className="dh-side">
-        <a className="dh-reader" href={StrataPath("/")}>← Reader</a>
-        <div className="dh-modes" role="tablist" aria-label="Mode">
-          {(["focus", "dispatch"] as Mode[]).map((m) => <button key={m} role="tab" aria-selected={nav.mode === m} onClick={() => go({ mode: m })}>
+        <nav className="dh-modes" aria-label="Mode">
+          <a href={StrataPath("/")}>Strata</a>
+          {(["focus", "dispatch"] as Mode[]).map((m) => <button key={m} aria-current={nav.mode === m ? "page" : undefined} onClick={() => go({ mode: m })}>
             {m === "focus" ? "Focus" : "Dispatch"}</button>)}
-        </div>
+        </nav>
         <button className={"dh-inbox dh-todo" + (on ? " on" : "")} aria-pressed={on}
           onClick={() => go({ view: "triage", sub: "todo" })}>
           To-do <i>{todo || ""}</i>

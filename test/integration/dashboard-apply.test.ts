@@ -169,5 +169,10 @@ test("a star holds through Send and shows in the pane and to the agent; the read
   await send(`/api/dashboard/tasks/${b}`, "PATCH", { stage: "todo", cleared: false });
   const back = JSON.parse((await call("dashboard_read", { as: "json" })).text).find((t: any) => t.id === b);
   assert.equal(back.starred, undefined, "a star doesn't come back from the archive");
+  await send(`/api/dashboard/tasks/${b}`, "PATCH", { stage: "dropped", cleared: true });
+  assert.equal((await send(`/api/dashboard/tasks/${b}`, "PATCH", { starred: true })).status, 200, "a star sent before the archive arrived is not an error");
+  await send(`/api/dashboard/tasks/${b}`, "PATCH", { stage: "todo", cleared: false });
+  const late = JSON.parse((await call("dashboard_read", { as: "json" })).text).find((t: any) => t.id === b);
+  assert.equal(late.starred, undefined, "a late star doesn't land on an archived thread");
   assert.match((await apply([{ op: "star", id: b, starred: "x" }])).text, /starred is true or false/);
 });
