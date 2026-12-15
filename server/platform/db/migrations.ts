@@ -311,6 +311,8 @@ const MIGRATIONS: [name: string, run: () => void][] = [
     addColumn("dashboard_tasks", "topic", "TEXT");
     addColumn("dashboard_tasks", "tags", "TEXT");
   }],
+  // A starred thread sorts first in its Dispatch group; null = not starred.
+  ["dispatch-star", () => addColumn("dashboard_tasks", "starred_at", "INTEGER")],
 ];
 
 // The inbox is gone: each item still waiting becomes a thread sent to Dispatch, as a new item now is, so a run writes its first page.

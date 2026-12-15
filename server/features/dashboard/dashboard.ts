@@ -143,6 +143,10 @@ export function patchTask(id: string, b: Record<string, unknown>): TaskRow {
   const links = b.links === undefined ? cur.links : JSON.stringify(checkLinks(b.links));
   q.setTask.run(str(b.title, "title", MAX.title) ?? cur.title, b.body === undefined || b.body === null ? cur.body : asTyped(b.body, "body", MAX.body),
     stateOf(stage), cur.waiting_on, cur.parent_id, links, cur.prompt, morning, cleared, t, stage, morning, id);
+  // an archived thread leaves Dispatch, so its star goes with it, and a late star doesn't land on it
+  const asked = b.starred === undefined ? undefined : flag(b.starred, "starred");
+  const starred = cleared !== null ? (cur.starred_at ? false : undefined) : asked;
+  if (starred !== undefined) q.setStar.run(starred ? (cur.starred_at ?? t) : null, t, id);
   if (b.area !== undefined) {
     if (!(AREAS as readonly string[]).includes(String(b.area))) fail("area is work or personal.");
     q.setArea.run(String(b.area), t, id);

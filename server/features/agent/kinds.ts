@@ -30,7 +30,9 @@ export const KINDS: { kind: string; tables: string[] }[] = [
   { kind: "question", tables: ["minted"] },
   { kind: "chat", tables: ["messages", "card_messages", "asks"] },
 ];
-export const HIDDEN: Record<string, string> = {};
+export const HIDDEN: Record<string, string> = {
+  shares: "a share link's token opens a source to anyone holding it, so agents neither read nor mint one",
+};
 
 // ---------- boards ----------
 

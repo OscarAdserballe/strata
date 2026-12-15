@@ -12,6 +12,7 @@ import { askRepo } from "./ask/repo.ts";
 import { progressRepo } from "./progress/repo.ts";
 import { feedbackRepo } from "./feedback/repo.ts";
 import { primersRepo } from "./primers/repo.ts";
+import { sharesRepo } from "./shares/repo.ts";
 
 export const q = {
   ...boardsRepo,
@@ -28,4 +29,5 @@ export const q = {
   ...progressRepo,
   ...feedbackRepo,
   ...primersRepo,
+  ...sharesRepo,
 };

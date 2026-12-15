@@ -918,6 +918,64 @@ const captureLostAnswer = {
   },
 };
 
+// a share's answer is lost, so the reader presses again; then the link is taken back while that answer is held
+const shareLostAnswer = {
+  name: "share-lost-answer",
+  what: "share a source from the reader's menu while the first answer is lost (pressing again if it says so), take the link back with its answer held, then share again; one live link at a time, and the taken-back one stops opening",
+  checks: {
+    one: "the first share leaves exactly one link on the server, however many requests it took",
+    revoked: "the taken-back link no longer opens",
+    live: "after sharing again, the source has exactly one live link and it opens",
+    shown: "the menu says the source is shared",
+  },
+  async run(t) {
+    const b = await board(t, "Race share");
+    const s = await prose(t, b.id, "race-share.md", essay("Sharing a link", "A link handed out twice is still one link."));
+    const path = `/api/boards/${b.id}/resources/${s.rid}/share`;
+    const isMake = (e) => e.method === "POST" && e.path.split("?")[0] === path;
+    const isBack = (e) => e.method === "DELETE" && e.path.split("?")[0] === path;
+    const page = await t.open({ latency: true, lostAck: { match: isMake, pick: new Set([1]), key: (e) => e.headers["idempotency-key"] ?? null } });
+    await page.goto(readerUrl(t, b.id, s));
+    await proseShown(page, "A link handed out twice is still one link.");
+    const menu = page.locator(".rbar .rbar-dots");
+    const item = (name) => page.locator(".rbar button").filter({ has: page.locator("b", { hasText: name }) });
+    const shared = item("Copy share link");
+    await menu.click();
+    let presses = 0;
+    for (; presses < 3 && !(await shared.count()); presses++) {
+      await item("Share a link").click();
+      await Promise.race([shared.waitFor({ timeout: GRACE_MS + 20_000 }), page.waitForFunction(() => /couldn't/.test(document.querySelector(".rbar")?.textContent ?? ""), null, { timeout: GRACE_MS + 20_000 })]).catch(() => {});
+    }
+    await page.evaluate(() => window.__strataSettled?.());
+    await t.net.idle(500);
+    const sent = t.net.entries.filter(isMake);
+    if (!sent.some((e) => e.outcome === "lost-ack")) throw new Error("no share answer was lost: the race this scenario is about did not happen");
+    t.say(`${presses} press(es), ${sent.length} request(s): ${sent.map((e) => e.outcome).join(", ")}`);
+    const first = t.sql("SELECT token, revoked_at FROM shares WHERE resource_id = ?", s.rid);
+    t.check("one", first.length === 1 && first[0].revoked_at === null, `${first.length} link(s) after ${presses} press(es) and ${sent.length} request(s)`);
+
+    const back = t.net.hold(isBack);
+    await item("Take the link back").click();
+    await back.arrived(1);
+    back.release();
+    await item("Share a link").waitFor({ timeout: GRACE_MS + 20_000 });
+    await page.evaluate(() => window.__strataSettled?.());
+    await t.net.idle(500);
+    const old = first[0]?.token;
+    const oldOpens = old ? (await fetch(`${t.base}/s/${old}/meta`)).status : 0;
+    t.check("revoked", old && oldOpens === 404, `the first link answers ${oldOpens}`);
+
+    await item("Share a link").click();
+    await shared.waitFor({ timeout: GRACE_MS + 20_000 });
+    await page.evaluate(() => window.__strataSettled?.());
+    await t.net.idle(500);
+    const live = t.sql("SELECT token FROM shares WHERE resource_id = ? AND revoked_at IS NULL", s.rid);
+    const opens = live.length === 1 ? (await fetch(`${t.base}/s/${live[0].token}/meta`)).status : 0;
+    t.check("live", live.length === 1 && live[0].token !== old && opens === 200, `${live.length} live link(s); the new one answers ${opens}`);
+    t.check("shown", await shared.count() === 1, `the menu ${await shared.count() ? "says" : "does not say"} the source is shared`);
+  },
+};
+
 const COUNTER_PAGE =`<!doctype html><html><body><h1>Counter</h1><button id="add">add one</button> <output id="n">…</output>
 <script>
 let n = 0;
@@ -2446,4 +2504,4 @@ const offlineCards = {
 };
 
 export const scenarios = [highlightDuringRefresh, planDoubleMove, drillGrades, reviewGrades, pageDeleteSource, pageDeleteLastSource, sourceDeleteUndo, chatSwitch, sourceRename503, keepsToggle,
-  planThreeMoves, unitDateTwice, markNoteDelete, captureLostAnswer, captureCancelAgain, captureCancelLost, captureCancelLanded, captureTitleDrift, chatStreamCut, cardEditLost, authoredTwice, planPurposeLate409, imageUploadLate, agentResend, agentRevise, pageStateSaves, liveNotes, liveNoteRemove, noteReplies, selectionCard, resplitRaces, dashboardTriage, dashboardWrites, dashboardAdd, dashboardTyping, dispatchPress, dispatchNewThread, padTwoTabs, offlineThenSync, offlineCardEdit, distilKeepLost, offlineCards];
+  planThreeMoves, unitDateTwice, markNoteDelete, captureLostAnswer, shareLostAnswer, captureCancelAgain, captureCancelLost, captureCancelLanded, captureTitleDrift, chatStreamCut, cardEditLost, authoredTwice, planPurposeLate409, imageUploadLate, agentResend, agentRevise, pageStateSaves, liveNotes, liveNoteRemove, noteReplies, selectionCard, resplitRaces, dashboardTriage, dashboardWrites, dashboardAdd, dashboardTyping, dispatchPress, dispatchNewThread, padTwoTabs, offlineThenSync, offlineCardEdit, distilKeepLost, offlineCards];

@@ -7,7 +7,7 @@ import type {
   BoardState, Message, DeckSummary, Touched, CardsSeen, Here, DistilMap,
   CaptureResponse, CaptureFinishResponse, TreeResponse, ReviewState, CardHistory, SessionMapResponse, ReviewTreeResponse, DeckKeepsResponse,
   BoardCollectionResponse, MintedEverywhere, LibraryCollectionResponse, BoardStatus,
-  ThreadPage, DeckRead, DeckIgnored,
+  ThreadPage, DeckRead, DeckIgnored, SharedMeta,
 } from "../../shared/types/index.ts";
 
 export interface ApiError extends Error { status?: number }
@@ -325,6 +325,12 @@ export function stampSession(): void {
 /** A source's bytes as text; not counted in settled, since a source loading is not a save landing. */
 export const StrataSourceText = (board: string, rid: string, gen?: number): Promise<string> =>
   fetch(StrataPath(`/api/boards/${board}/resources/${rid}/raw${gen ? `?v=${gen}` : ""}`)).then((r) => r.text());
+
+/** A share link's page: what it shares, and a prose source's text, both under the link's own base. */
+export const StrataShared = {
+  meta: (): Promise<SharedMeta> => fetch(StrataPath("meta")).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))),
+  text: (): Promise<string> => fetch(StrataPath("source")).then((r) => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`)))),
+};
 
 /** The gateway's own /api/session, outside this room's mount point (so not under StrataPath). */
 export interface DeployStatus { level: "green" | "orange" | "red"; line: string }

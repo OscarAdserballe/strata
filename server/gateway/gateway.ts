@@ -40,6 +40,8 @@ function json(res: ServerResponse, status: number, body: unknown, headers: Recor
   res.end(JSON.stringify(body));
 }
 
+const SHARE_PATH = /^s\/[A-Za-z0-9_-]{16,64}(\/(primer|source|meta|pdf\.worker\.min\.js|dist\/(chunks\/|pdfjs\/)?[A-Za-z0-9_][A-Za-z0-9_.-]*))?$/;
+
 function securityHeaders(res: ServerResponse, nonce: string): void {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
@@ -178,6 +180,9 @@ export function createGateway(config: GatewayConfig): { server: Server; listen()
     const agent = byPath.find((a) => (req.method === "POST" && url.pathname === `${a.basePath}mcp` && /^Bearer\s/.test(String(req.headers.authorization ?? "")))
       || (req.method === "PUT" && url.pathname.startsWith(`${a.basePath}api/agent/v1/upload/`)));
     if (agent) { proxy(req, res, agent); return; }
+    // a share link carries its own key, its token, which the room checks; the reader's cookie never rides along
+    const shared = req.method === "GET" ? byPath.find((a) => url.pathname.startsWith(a.basePath) && SHARE_PATH.test(url.pathname.slice(a.basePath.length))) : undefined;
+    if (shared) { delete req.headers.cookie; proxy(req, res, shared); return; }
     const held = session(req);
     const account = held?.account ?? null;
     const renewed = held && !held.agent && held.expires - Date.now() < ttl * 1000 - renewAfterMs ? cookie(req, mint(held.account), ttl, config.origin) : null;

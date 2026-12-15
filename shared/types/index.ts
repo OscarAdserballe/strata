@@ -25,7 +25,12 @@ export interface ResourceMeta {
   primer?: { id: string | null; askedAt: number | null; plan?: PrimerPlan };
   /** set on a primer: the source it is the primer of */
   primerOf?: string;
+  /** the live share link's token: anyone holding /s/<token> reads this source and its primer */
+  share?: string;
 }
+
+/** what a share link's reader opens with, from /s/<token>/meta */
+export interface SharedMeta { title: string; filename: string; kind: string; primer: boolean; originUrl: string | null }
 
 /** what a primer was drawn from: the routine writes it first, then the page */
 export interface PrimerPlan {

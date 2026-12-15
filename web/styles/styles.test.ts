@@ -16,14 +16,20 @@ const imports = modules.flatMap((file) =>
   [...readFileSync(file, "utf8").matchAll(/^\s*import\s+["'](\.{1,2}\/[^"']+\.css)["'];/gm)]
     .map((m) => ({ from: file, sheet: normalize(join(dirname(file), m[1])) })));
 
-// The dashboard is a bundle of its own: it may take a sheet the room's bundle takes too, once, and its own sheets are its alone.
+// The dashboard and a share link's reader are bundles of their own: each may take a sheet the room's bundle takes too, once,
+// and the sheets under each one's own surface are its alone.
 const DASH = normalize("web/dashboard.tsx");
+const SHARE = normalize("web/share.tsx");
+const SHARE_OWN = normalize("web/surfaces/share");
 const DASH_OWN = normalize("web/surfaces/dashboard");
 test("every stylesheet under web/ is imported, and only once in each bundle", () => {
   for (const sheet of sheets) {
-    const room = imports.filter((i) => i.sheet === sheet && normalize(i.from) !== DASH).map((i) => i.from);
+    const room = imports.filter((i) => i.sheet === sheet && normalize(i.from) !== DASH && normalize(i.from) !== SHARE).map((i) => i.from);
     const dash = imports.filter((i) => i.sheet === sheet && normalize(i.from) === DASH).length;
+    const share = imports.filter((i) => i.sheet === sheet && normalize(i.from) === SHARE).length;
     assert.ok(dash <= 1, `${sheet} is imported ${dash} times by the dashboard`);
+    assert.ok(share <= 1, `${sheet} is imported ${share} times by the share page`);
+    if (sheet.startsWith(SHARE_OWN)) { assert.equal(share, 1, `${sheet} is the share page's and imported by it once`); assert.equal(room.length + dash, 0, `${sheet} is the share page's alone`); continue; }
     if (sheet.startsWith(DASH_OWN)) { assert.equal(dash, 1, `${sheet} is the dashboard's and imported by it once`); assert.equal(room.length, 0, `${sheet} is the dashboard's alone`); continue; }
     assert.equal(room.length, 1, `${sheet} is imported ${room.length} times${room.length ? ` (${room.join(", ")})` : ""}`);
   }

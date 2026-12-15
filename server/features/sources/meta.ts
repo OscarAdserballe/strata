@@ -8,6 +8,7 @@ export function resourceMeta(boardId: string): ResourceMeta[] {
   const viewed = new Map((q.readViewsOf.all(boardId) as { resource: string | null; at: number | null }[])
     .filter((v) => v.resource).map((v) => [v.resource as string, v.at ?? 0]));
   const primers = q.primersOf.all(boardId);
+  const shares = new Map(q.liveSharesOf.all(boardId).map((x) => [x.resource_id, x.token]));
   const primerOf = new Map(primers.map((x) => [x.resource_id, x]));
   const isPrimerOf = new Map(primers.filter((x) => x.primer_id).map((x) => [x.primer_id as string, x.resource_id]));
   return q.resourceSummariesOf.all(boardId).map((r) => {
@@ -22,6 +23,7 @@ export function resourceMeta(boardId: string): ResourceMeta[] {
       createdAt: r.created_at, lastReadAt, doneAt: r.done_at ?? null, ...(r.generation ? { generation: r.generation } : {}),
       ...(pr && (pr.primer_id || pr.asked_at) ? { primer: { id: pr.primer_id, askedAt: pr.asked_at, ...(pr.plan ? { plan: JSON.parse(pr.plan) as PrimerPlan } : {}) } } : {}),
       ...(of ? { primerOf: of } : {}),
+      ...(shares.has(r.id) ? { share: shares.get(r.id) } : {}),
     };
   });
 }
