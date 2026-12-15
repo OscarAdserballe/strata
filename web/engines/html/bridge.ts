@@ -565,3 +565,7 @@ new ResizeObserver(() => {
 }).observe(document.documentElement);
 
 send({ t: "ready", words: walk().text.split(/\s+/).filter(Boolean).length });
+// shown only once drawn, so a page never stands blank or in fallback fonts in front of the reader; a slow image doesn't hold it
+const loaded = document.readyState === "complete" ? null : new Promise((r) => addEventListener("load", r, { once: true }));
+void Promise.race([Promise.all([loaded, document.fonts?.ready]), new Promise((r) => setTimeout(r, 1500))])
+  .then(() => requestAnimationFrame(() => requestAnimationFrame(() => send({ t: "painted" }))));

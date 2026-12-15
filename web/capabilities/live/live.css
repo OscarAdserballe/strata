@@ -6,3 +6,6 @@
 .livepage-wait{margin:auto;font:400 13px/1.4 var(--sans);color:var(--ink-soft);}
 .livepage .htmlsrc{background:none;}
 .html-frame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff;}
+/* a page drawing itself sits unseen over the one it replaces, which stays until it is ready */
+.html-frame.arriving{opacity:0;pointer-events:none;}
+.html-frame.leaving{pointer-events:none;}

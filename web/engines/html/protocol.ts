@@ -19,6 +19,8 @@ export type ToPage =
 
 export type FromPage =
   | { t: "ready"; words: number }
+  /** the page has drawn itself (loaded, fonts in, two frames on), so it may be shown */
+  | { t: "painted" }
   | { t: "sel"; start: number; end: number; quote: string; box: Box; at?: string | null; own?: string | null }
   | { t: "unsel" }
   /** answer to "here", or "/" pressed in the page; an empty quote when the page shows no words */
