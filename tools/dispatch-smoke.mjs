@@ -45,9 +45,16 @@ try {
   assert.equal(await page.locator(".ws-ask p").first().textContent(), "See what I sent once a thread is in Dispatch.");
   assert.equal(await page.locator(".ws-ask .heard p").textContent(), "Two fields above every page: the ask, and how Claude read it.");
   if (process.env.DISPATCH_SHOT) await page.screenshot({ path: process.env.DISPATCH_SHOT });
-  console.log("✓ the ask and how Claude read it sit above the page");
+  assert.ok(await page.locator(".db-panel.ws-ask").isHidden(), "the ask folds into one bar");
+  await page.keyboard.press("h");
+  await page.locator(".db-panel.ws-ask").waitFor({ timeout: 2000 });
+  await page.keyboard.press("Escape");
+  assert.ok(await page.locator(".db-panel.ws-ask").isHidden(), "Esc folds the ask before it closes the page");
+  assert.ok(await page.locator(".db-page").isVisible());
+  console.log("✓ the ask and how Claude read it fold behind Heard, h opens them");
 
   // the reader's Read / Highlight / Note switch is on the card too, one setting: in Read picked words stay a selection, to copy
+  await page.locator(".db-top").getByRole("button", { name: "More" }).click();
   const modes = page.locator(".db-page .pick-modes");
   assert.deepEqual(await modes.locator(".pick-mode").allTextContents(), ["Read", "Highlight", "Note"]);
   await modes.getByRole("radio", { name: "Read", exact: true }).click();

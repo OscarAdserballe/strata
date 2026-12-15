@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { StrataWhy } from "../../data/api.ts";
 import { dash, useDashBoard, useDispatch, type DispatchThread, type DispatchVersion } from "../../data/entities/dashboard.ts";
 import { toast } from "../../shell/layers.ts";
@@ -186,14 +186,25 @@ function Card({ t, on, onOpen, onMark }: { t: DispatchThread; on: boolean; onOpe
   </div>;
 }
 
-/** One thread full-size: its page takes the room, the keys act on it, and the strip below walks its group. */
+type Fold = "heard" | "v" | "more" | null;
+
+/** One thread full-size: one bar of title and keys on top, the page under it, a thin strip below walks its group. */
 function Opened({ t, group, onClose, onPick }: { t: DispatchThread; group: Group; onClose(): void; onPick(id: string | null): void }) {
   const pane = useDispatch();
   const [n, setN] = useState<number | null>(null);
   const [reopening, setReopening] = useState(false);
+  const [fold, setFold] = useState<Fold>(null);
+  const bar = useRef<HTMLElement | null>(null);
   const v = t.versions.find((x) => x.n === n) ?? latest(t);
   const i = group.threads.indexOf(t);
-  useEffect(() => { setN(null); setReopening(false); }, [t.id]);
+  useEffect(() => { setN(null); setReopening(false); setFold(null); }, [t.id]);
+  useEffect(() => {
+    if (!fold) return;
+    const out = (e: PointerEvent) => { if (!bar.current?.contains(e.target as Node)) setFold(null); };
+    addEventListener("pointerdown", out);
+    return () => removeEventListener("pointerdown", out);
+  }, [fold]);
+  const flip = (f: Fold) => setFold((x) => (x === f ? null : f));
 
   const step = (d: number) => { const x = group.threads[i + d]; if (x) onPick(x.id); };
   const after = () => {
@@ -212,7 +223,8 @@ function Opened({ t, group, onClose, onPick }: { t: DispatchThread; group: Group
     const key = (e: KeyboardEvent) => {
       if (!bare(e)) return;
       const k = e.key;
-      if (k === "Escape") { e.preventDefault(); if (reopening) setReopening(false); else onClose(); return; }
+      if (k === "Escape") { e.preventDefault(); if (fold) setFold(null); else if (reopening) setReopening(false); else onClose(); return; }
+      if (k === "h" && v?.ask && v.heard) { e.preventDefault(); flip("heard"); return; }
       if (k === "j" || k === "ArrowRight") { e.preventDefault(); step(1); return; }
       if (k === "k" || k === "ArrowLeft") { e.preventDefault(); step(-1); return; }
       if (k === "r" && t.stage === "finish") { e.preventDefault(); setReopening(true); return; }
@@ -236,33 +248,44 @@ function Opened({ t, group, onClose, onPick }: { t: DispatchThread; group: Group
         <button className="btn quiet" onClick={() => setReopening(true)}>Reopen <kbd>r</kbd></button>
       </>
     : <>{btn("send", "Send", "s", true)}{btn("todo", "Later", "l")}{btn("thinking", "Thinking", "t")}{btn("drop", "Drop", "d")}</>;
+  const trigger = (f: Exclude<Fold, null>, body: ReactNode, title: string) =>
+    <button className="db-fold-btn" aria-expanded={fold === f} title={title} onClick={() => flip(f)}>{body}<i aria-hidden>▾</i></button>;
 
   return <div className={"db-page " + t.stage}>
-    <header className="db-top">
-      <button className="db-back" onClick={onClose}><kbd>Esc</kbd> Dispatch</button>
-      <span className="db-where">{group.name} · {i + 1} of {group.threads.length}</span>
-      <b className="db-title">{t.title}</b>
+    <header className="db-top" ref={bar}>
+      <button className="db-back" onClick={onClose}><kbd>Esc</kbd><span>Dispatch</span></button>
+      <b className="db-title" title={t.title}>{t.title}</b>
+      {v?.ask && v.heard ? <div className="db-pop">
+        {trigger("heard", <>Heard</>, "Your ask and how Claude read it (h)")}
+        <div className="db-panel ws-ask" aria-label="The ask" hidden={fold !== "heard"}>
+          <div><span className="lab">Your ask</span><p>{v.ask}</p></div>
+          <div className="heard"><span className="lab">Claude heard · v{v.n}</span><p>{v.heard}</p></div>
+        </div>
+      </div> : null}
+      {v ? <div className="db-pop">
+        {trigger("v", <>v{v.n}</>, "Versions")}
+        <div className="db-panel db-vlist" hidden={fold !== "v"}>
+          {[...t.versions].reverse().map((x) => <button key={x.n} aria-current={v.n === x.n ? "true" : undefined} onClick={() => { setN(x.n); setFold(null); }}>
+            <b>v{x.n}</b><span>{caption(t, x)}</span></button>)}
+          <span className="m wrote">v{v.n} by <RunLink run={v.run} /></span>
+        </div>
+      </div> : null}
+      <div className="db-pop">
+        <button className="db-fold-btn db-more" aria-expanded={fold === "more"} aria-label="More" title="Notes, modes and history" onClick={() => flip("more")}>⋯</button>
+        <div className="db-panel db-morelist" hidden={fold !== "more"}>
+          {v ? <div className="ws-tools"><NotesSwitch /><PickModes modes={NOTES_ONLY_MODES} here={notesOnlyMode} /></div> : null}
+          <div className="db-hist"><History id={t.id} /></div>
+        </div>
+      </div>
       <span className="grow" />
       <div className="db-acts">{acts}</div>
     </header>
-    <div className="db-detail">
-      {v?.ask && v.heard ? <div className="ws-ask" aria-label="The ask">
-        <div><span className="lab">Your ask</span><p>{v.ask}</p></div>
-        <div className="heard"><span className="lab">Claude heard · v{v.n}</span><p>{v.heard}</p></div>
-      </div> : null}
-      <div className="db-tools">
-        {t.versions.length > 1 ? <span className="db-vers">{t.versions.map((x) => <button key={x.n} aria-current={v?.n === x.n ? "true" : undefined} title={caption(t, x)} onClick={() => setN(x.n)}>v{x.n}</button>)}</span> : null}
-        {v ? <span className="m wrote">v{v.n} by <RunLink run={v.run} /></span> : null}
-        {v ? <div className="ws-tools"><NotesSwitch /><PickModes modes={NOTES_ONLY_MODES} here={notesOnlyMode} /></div> : null}
-        <details className="hist-fold"><summary>History</summary><div className="db-hist"><History id={t.id} /></div></details>
-      </div>
-    </div>
     <div className="ws-sheet">
       {v && pane?.board ? <LivePage key={v.resourceId} board={pane.board} resource={v.resourceId} />
         : <div className="ws-blank"><p>{pane ? "Claude is preparing the first page." : "Loading…"}</p></div>}
     </div>
     <nav className="db-strip" aria-label={group.name}>
-      <span className="db-step"><kbd>k</kbd> prev <kbd>j</kbd> next</span>
+      <span className="db-step"><kbd>k</kbd><kbd>j</kbd> {group.name} · {i + 1} of {group.threads.length}</span>
       {group.threads.map((x) => <button key={x.id} className={withClaude(x) ? "claude" : undefined} aria-current={x.id === t.id ? "true" : undefined} title={x.title} onClick={() => onPick(x.id)}>{x.title}</button>)}
     </nav>
   </div>;
