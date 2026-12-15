@@ -199,3 +199,23 @@ test("an agent's token signs a browser into its own room for an hour, kept from 
   assert.equal((await fetch(`${root}/u/ben/api/boards`, { headers: { Cookie: read } })).status, 200);
   assert.equal((await fetch(`${root}/u/ben/api/marks`, { method: "POST", headers: { Cookie: read }, body: "{}" })).status, 403, "a read token's sign-in only looks");
 });
+
+test("a share link reaches only its room's share page, with no login and without the reader's cookie", async (t) => {
+  const room = createServer((req, res) => { res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify({ path: req.url, cookie: req.headers.cookie ?? null })); });
+  const port = await listen(room);
+  const gateway = createGateway({ sessionSecret: "x".repeat(64), minFreeBytes: 0, accounts: [
+    { username: "Ben", password: "first", upstream: `http://127.0.0.1:${port}`, basePath: "/u/ben" },
+  ], host: "127.0.0.1", port: 0 });
+  gateway.server.listen(0, "127.0.0.1"); await once(gateway.server, "listening");
+  const root = `http://127.0.0.1:${(gateway.server.address() as { port: number }).port}`;
+  t.after(() => { gateway.server.close(); room.close(); });
+  const token = "AbCdEfGhIjKlMnOpQrStUvWx";
+
+  for (const tail of ["", "/primer", "/source", "/meta", "/pdf.worker.min.js", "/dist/share.js", "/dist/chunks/pdf-AB12CD34.js", "/dist/pdfjs/jbig2.wasm"]) {
+    const r = await fetch(`${root}/u/ben/s/${token}${tail}`, { headers: { cookie: "strata_session=secret" } });
+    assert.deepEqual(await r.json(), { path: `/u/ben/s/${token}${tail}`, cookie: null });
+  }
+  for (const [method, path] of [["GET", `/u/ben/s/short`], ["GET", `/u/ben/s/${token}/raw`], ["GET", `/u/ben/s/${token}/dist/.secret`], ["GET", `/u/ben/s/${token}/dist/chunks/../../api`], ["GET", `/u/ben/s/${token}/../api/boards`], ["POST", `/u/ben/s/${token}`]]) {
+    assert.equal((await fetch(`${root}${path}`, { method, ...(method === "GET" ? {} : { body: "{}" }) })).status, 401, `${method} ${path} needs the login`);
+  }
+});

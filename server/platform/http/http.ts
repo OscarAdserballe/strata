@@ -16,7 +16,7 @@ const MIME: Record<string, string> = {
 // The build stamp hashes the client files' mtimes and sizes, so a deploy moves it without a restart.
 const CLIENT_FILES = [
   "public/index.html", "public/dashboard.html", "public/sw.js", "public/pdf.worker.min.js",
-  "dist/main.js", "dist/main.css", "dist/dashboard.js", "dist/dashboard.css",
+  "dist/main.js", "dist/main.css", "dist/dashboard.js", "dist/dashboard.css", "dist/share.js", "dist/share.css",
 ];
 const stampCache = { v: "", at: 0 };
 export async function buildStamp(): Promise<string> {
@@ -124,6 +124,7 @@ export function sendRanged(
   req: IncomingMessage, res: ServerResponse,
   o: {
     len: number; tag: string; type: string; disposition?: string;
+    cache?: string;
     read: (start: number, len: number) => Buffer | null;
     open?: (start: number, end: number) => Readable | null;
   },
@@ -139,7 +140,7 @@ export function sendRanged(
   const base: Record<string, string> = {
     "Content-Type": o.type,
     ETag: o.tag,
-    "Cache-Control": "private, max-age=31536000, immutable",
+    "Cache-Control": o.cache ?? "private, max-age=31536000, immutable",
     "Accept-Ranges": "bytes",
   };
   if (o.disposition) base["Content-Disposition"] = o.disposition;

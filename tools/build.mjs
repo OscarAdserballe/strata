@@ -34,8 +34,8 @@ const watch = process.argv.includes("--watch");
 
 /** @type {import("esbuild").BuildOptions} */
 const options = {
-  // the room, and the dashboard (Focus and Dispatch) it hosts; what both use lands in shared chunks
-  entryPoints: ["web/main.tsx", "web/dashboard.tsx"],
+  // the room, the dashboard (Focus and Dispatch) it hosts, and a share link's reader; what they share lands in shared chunks
+  entryPoints: ["web/main.tsx", "web/dashboard.tsx", "web/share.tsx"],
   bundle: true,
   outdir: "dist",
   format: "esm",

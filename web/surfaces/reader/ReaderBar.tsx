@@ -18,6 +18,8 @@ export interface ReaderBarProps {
   primer?: ReactNode;
   /** "Make a primer", in the ⋯ menu while none is asked for */
   primerAsk?: ReactNode;
+  /** Share a link to this source, in the ⋯ menu */
+  share?: ReactNode;
   onBoards(): void;
   onHome(): void;
   onAdd(kind: "file" | "link", study?: boolean): void;
@@ -78,6 +80,7 @@ export default function ReaderBar(p: ReaderBarProps) {
           <button onPointerDown={() => void loadCapture().catch(() => {})} onClick={() => add("link")}><b>Add from a link</b>youtube / article</button>
           <button onClick={() => { setMenu(false); p.onNewCard(); }}><b>New card</b>c</button>
           {p.primerAsk}
+          {p.share}
           {p.follow !== null ? <button aria-pressed={p.follow} onClick={p.onFollow}><b>Follow chapters</b>{p.follow ? "on" : "off"}</button> : null}
           {p.onDelete ? <button className={"rbar-del" + (armDel ? " arm" : "")}
             onClick={() => { if (armDel) { setMenu(false); p.onDelete!(); } else setArmDel(p.deleteAsk ? p.deleteAsk() : "delete this source?"); }}>

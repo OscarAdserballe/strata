@@ -1,0 +1,12 @@
+/* The share page: the reader's page under one bar, at the room's scale. */
+#share,.share{height:100%;}
+.share{display:flex;flex-direction:column;}
+.share-bar{display:flex;align-items:center;gap:12px;flex:0 0 auto;min-height:30px;padding:0 14px;border-bottom:1px solid var(--line-soft);font:500 8.5px/1 var(--mono);color:var(--ink-faint);white-space:nowrap;}
+.share-bar h1{flex:1 1 auto;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;font:600 11px/1.2 var(--serif);color:var(--ink);}
+.share-views{display:flex;gap:2px;}
+.share-views button{font:inherit;color:var(--ink-soft);background:none;border:1px solid transparent;border-radius:5px;padding:3px 7px;cursor:pointer;}
+.share-views button[aria-pressed="true"]{color:var(--accent-deep);background:var(--accent-soft);border-color:var(--accent-line);}
+.share > .page{flex:1;min-height:0;display:flex;flex-direction:column;}
+.share > .page > div:not(.htmlsrc){flex:0 0 auto;}
+.share > .page:has(> .htmlsrc){overflow:hidden;}
+.share-says{margin:auto;padding:40px 20px;text-align:center;font:italic 18px/1.4 var(--serif);color:var(--ink-soft);}
