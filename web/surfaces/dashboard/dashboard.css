@@ -389,7 +389,7 @@ a.run{color:var(--d-link)}
 .db-fold:hover{background:rgba(255,255,255,.7)}
 .db-fold i{font-style:normal;color:var(--d-faint);margin-left:4px}
 .db .arc{padding:10px 0 0}
-.db-sel{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:14px;padding:10px 16px;border-radius:10px;background:var(--d-dark);color:#fff;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.db-sel{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:var(--layer-menu);display:flex;align-items:center;gap:14px;padding:10px 16px;border-radius:10px;background:var(--d-dark);color:#fff;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
 .db-sel button{color:#ddd}
 .db-sel button:hover{color:#fff}
 .db-sel kbd{background:#3a3a3a;border-color:#4a4a4a;color:#eee}
