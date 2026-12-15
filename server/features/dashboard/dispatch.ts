@@ -127,12 +127,12 @@ export interface Note { id: string; on: string | null; text: string }
 export interface Thread { id: string; title: string; text: string; stage: string; page: string | null; notes: Note[] }
 
 /** claimed, on a thread in Implementing a run holds: "you", or how long another run has had it and holds it for. */
-export function board(run: string | null = null): { id: string; title: string; stage: string; claimed?: string }[] {
+export function board(run: string | null = null): { id: string; title: string; stage: string; starred?: true; claimed?: string }[] {
   const order = ["implementing", "decide", "review", "todo", "thinking"], at = now();
   const claims = new Map(q.claims.all().filter((c) => c.until > at).map((c) => [c.task_id, c]));
   return q.tasks.all().map((t) => {
     const stage = stageOf(t), c = stage === "implementing" ? claims.get(t.id) : undefined;
-    return { id: t.id, title: t.title, stage, ...(c ? { claimed: c.run === run ? "you" : `another run, for ${mins(at - c.at)}; ${mins(c.until - at)} left` } : {}) };
+    return { id: t.id, title: t.title, stage, ...(t.starred_at ? { starred: true as const } : {}), ...(c ? { claimed: c.run === run ? "you" : `another run, for ${mins(at - c.at)}; ${mins(c.until - at)} left` } : {}) };
   })
     .filter((t) => !ended(t.stage))
     .sort((x, y) => order.indexOf(x.stage) - order.indexOf(y.stage));
@@ -256,7 +256,7 @@ export interface VersionView { n: number; resourceId: string; at: number; landed
 export interface PressView { kind: string; stage: string; version: number | null; at: number; sessionUrl: string | null }
 /** A run: when it first showed up, and its Claude session once it said which. */
 export interface RunView { at: number; tag: string; sessionUrl: string | null }
-export interface DispatchThread { id: string; title: string; stage: string; area: string; links: Link[]; updatedAt: number; versions: VersionView[]; press: PressView | null; lands: string | null; run: RunView | null }
+export interface DispatchThread { id: string; title: string; stage: string; area: string; starredAt: number | null; links: Link[]; updatedAt: number; versions: VersionView[]; press: PressView | null; lands: string | null; run: RunView | null }
 
 /** What the left pane shows: threads in Decide, Implementing, Review (those Dispatch sent) and Finish. */
 export function pane(): { rev: number; board: string | null; threads: DispatchThread[] } {
@@ -274,7 +274,7 @@ export function pane(): { rev: number; board: string | null; threads: DispatchTh
   const threads = q.tasks.all().flatMap((t): DispatchThread[] => {
     const stage = stageOf(t), p = last.get(t.id);
     if (stage !== "decide" && stage !== "implementing" && stage !== "finish" && !(stage === "review" && p)) return [];
-    return [{ id: t.id, title: t.title, stage, area: t.area ?? "work", links: JSON.parse(t.links || "[]") as Link[], updatedAt: t.updated_at, versions: vs.get(t.id) ?? [],
+    return [{ id: t.id, title: t.title, stage, area: t.area ?? "work", starredAt: t.starred_at ?? null, links: JSON.parse(t.links || "[]") as Link[], updatedAt: t.updated_at, versions: vs.get(t.id) ?? [],
       press: p ? { kind: p.kind, stage: p.stage, version: p.version, at: p.at, sessionUrl: p.session_url } : null,
       lands: stage === "implementing" ? landsIn(p) : null, run: stage === "implementing" ? runView(runs, held.get(t.id)) : null }];
   });

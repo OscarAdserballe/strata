@@ -34,7 +34,7 @@ export const AGENT_WAY: Record<string, Way | Way[]> = {
   "PATCH /api/boards/:id/plan/places/:id": { apply: "place" },
 
   "POST /api/dashboard/tasks": { dash: "add" },
-  "PATCH /api/dashboard/tasks/:id": [{ dash: "edit" }, { dash: "move" }],
+  "PATCH /api/dashboard/tasks/:id": [{ dash: "edit" }, { dash: "move" }, { dash: "star" }],
   "PUT /api/dashboard/pad": { dash: "pad" },
   "POST /api/dashboard/tasks/:id/send": { dash: "send" },
 };
