@@ -8,7 +8,10 @@ export interface RunView { at: number; tag: string; sessionUrl: string | null }
 export interface DispatchVersion { n: number; resourceId: string; at: number; landed: string; notes: number; ask?: string | null; heard?: string | null; run?: RunView | null }
 export interface DispatchPress { kind: string; stage: string; version: number | null; at: number; sessionUrl: string | null }
 export interface DispatchThread {
-  id: string; title: string; stage: string; area?: string; starredAt?: number | null; links: DispatchLink[]; updatedAt: number;
+  id: string; title: string; stage: string; area?: string; links: DispatchLink[]; updatedAt: number;
+  /** The one group Dispatch shows it under, and up to three tags on its card. */
+  topic?: string | null; tags?: string[];
+  starredAt?: number | null;
   versions: DispatchVersion[]; press: DispatchPress | null; lands: string | null;
   /** The run holding it, while it is in Implementing. */
   run?: RunView | null;
@@ -25,7 +28,7 @@ export interface DashFrom { source: string; url?: string; quote?: string }
 export interface DashTask {
   id: string; title: string; body: string; stage: string;
   links: DashLink[]; createdFrom: DashFrom | null; createdAt: number; updatedAt: number; clearedAt: number | null;
-  area: string; dispatched: boolean;
+  area: string; topic?: string | null; tags?: string[]; dispatched: boolean;
   updates: { id: string; at: number; text: string; from: DashFrom | null; links: DashLink[] }[];
 }
 export interface DashBoard { rev: number; tasks: DashTask[]; archived: number; links: { label: string; url: string }[] }
@@ -101,6 +104,14 @@ export const dashOps = {
       optimistic: [{ key: DASH_KEY, apply: onTasks(id, (t) => ({ ...t, [field]: value })) }],
       confirm: (res, meta) => takeState(res, meta, s), flush: true };
   },
+  /** Moves a thread to another Dispatch group; empty is Unsorted. The card moves at once. */
+  topic(id: string, topic: string, s: Store = roomStore): Op<DashAnswer> {
+    const v = topic.replace(/\s+/g, " ").trim() || null;
+    return { label: "move that thread", lanes: [lane(id)], method: "PATCH", path: `/api/dashboard/tasks/${id}`, body: { topic: v },
+      optimistic: [{ key: DASH_KEY, apply: onTasks(id, (t) => ({ ...t, topic: v })) },
+        { key: DISPATCH_KEY, apply: (p: DispatchPane | undefined) => p && { ...p, threads: p.threads.map((t) => (t.id === id ? { ...t, topic: v } : t)) } }],
+      confirm: (res, meta) => takeState(res, meta, s) };
+  },
   /** Starred threads sort first in their Dispatch group. */
   star(id: string, starred: boolean, now: () => number = Date.now, s: Store = roomStore): Op<DashAnswer> {
     return { label: starred ? "star that thread" : "unstar that thread", lanes: [lane(id)], coalesce: `dash:${id}:star`, method: "PATCH", path: `/api/dashboard/tasks/${id}`, body: { starred },
@@ -153,6 +164,7 @@ export const dash = {
   text: (id: string, field: "title" | "body", value: string) => mutate(dashOps.text(id, field, value)),
   send: (id: string) => mutate(dashOps.send(id)),
   star: (id: string, starred: boolean) => mutate(dashOps.star(id, starred)),
+  topic: (id: string, topic: string) => mutate(dashOps.topic(id, topic)),
   end: (id: string, stage: "dropped" | "done" = "dropped") => mutate(dashOps.end(id, stage)),
   aside: (id: string, stage: "todo" | "thinking") => mutate(dashOps.aside(id, stage)),
   routine: (body: Record<string, unknown>) => mutate(dashOps.routine(body)),

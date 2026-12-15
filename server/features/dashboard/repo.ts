@@ -4,7 +4,7 @@ export interface TaskRow {
   id: string; title: string; body: string; state: string; waiting_on: string | null; parent_id: string | null;
   links: string; prompt: string | null; created_from: string | null; created_at: number; updated_at: number;
   pinned_at: number | null; cleared_at: number | null; area: string | null;
-  stage: string | null; morning_at: number | null; starred_at: number | null;
+  stage: string | null; morning_at: number | null; topic?: string | null; tags?: string | null; starred_at?: number | null;
 }
 export interface UpdateRow { id: string; task_id: string; at: number; text: string; from_json: string | null; links: string; run?: string | null }
 export interface InboxRow { id: string; kind: string; item: string; at: number; handled_at: number | null; outcome: string | null; result_id: string | null }
@@ -26,6 +26,8 @@ export const dashboardRepo = {
   insTask: stmt("INSERT INTO dashboard_tasks (id,title,body,state,waiting_on,parent_id,links,prompt,created_from,created_at,updated_at,area,stage) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)"),
   setStar: stmt("UPDATE dashboard_tasks SET starred_at = ?, updated_at = ? WHERE id = ?"),
   setArea: stmt("UPDATE dashboard_tasks SET area = ?, updated_at = ? WHERE id = ?"),
+  setTopic: stmt("UPDATE dashboard_tasks SET topic = ?, updated_at = ? WHERE id = ?"),
+  setTags: stmt("UPDATE dashboard_tasks SET tags = ?, updated_at = ? WHERE id = ?"),
   setTask: stmt("UPDATE dashboard_tasks SET title=?, body=?, state=?, waiting_on=?, parent_id=?, links=?, prompt=?, pinned_at=?, cleared_at=?, updated_at=?, stage=?, morning_at=? WHERE id = ?"),
   updates: stmt<UpdateRow>("SELECT * FROM dashboard_updates ORDER BY at, rowid"),
   updatesOf: stmt<UpdateRow>("SELECT * FROM dashboard_updates WHERE task_id = ? ORDER BY at, rowid"),

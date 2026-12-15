@@ -2,7 +2,7 @@
 // Each op is checked before anything awaits, prepared (a page is built) outside the commit, then run inside it in order,
 // through the same functions the dashboard's routes call, so an op and its route can't drift apart.
 import { genId, now } from "../../platform/db/sql.ts";
-import { addThread, checkItem, checkLinks, DashError, padOf, patchTask, stageOf, writePad } from "./dashboard.ts";
+import { addThread, checkItem, checkLinks, checkTags, checkTopic, DashError, MAX_TAG, MAX_TAGS, MAX_TOPIC, padOf, patchTask, stageOf, writePad } from "./dashboard.ts";
 import { preparePost, sendThread } from "./dispatch.ts";
 import { dashboardRepo as q } from "./repo.ts";
 
@@ -16,6 +16,8 @@ const LINK = { type: "object", additionalProperties: false, required: ["kind", "
 const FROM = { type: "object", additionalProperties: false, required: ["source"], properties: {
   source: { type: "string", description: "e.g. Notion · 1:1 with Mara · 23 Oct" }, url: { type: "string" }, quote: { type: "string", description: "The words it came from." } } };
 const AREA = { type: "string", enum: ["work", "personal"], description: "Which list it shows on." };
+const TOPIC = { type: ["string", "null"], maxLength: MAX_TOPIC, description: "The one group Dispatch shows it under, e.g. \"Christmas gifts\" or \"Devin\". Reuse a topic the board already has when one fits; null or empty moves it to Unsorted." };
+const TAGS = { type: "array", maxItems: MAX_TAGS, items: { type: "string", maxLength: MAX_TAG }, description: `Up to ${MAX_TAGS} short tags shown on its card, for what the topic doesn't say; the whole new list.` };
 
 /** Stages an agent may move a thread to; decide, implementing and finish are reached only through send, a press or a post. */
 export const AGENT_MOVES = ["todo", "thinking", "review", "done", "dropped"] as const;
@@ -46,7 +48,7 @@ export const DASH_OPS: Record<string, DashOp> = {
   add: {
     does: "Adds a task as a thread. By default it goes straight to Dispatch (implementing), where a run writes its first page; with to, into to-do or thinking instead.",
     fields: { title: text(300, "One line, the way the person would say it."), "context?": text(400, "A line or two on what this is and why it came up."),
-      from: FROM, "links?": { type: "array", maxItems: 20, items: LINK, description: "What it is about and already exists." }, "area?": AREA,
+      from: FROM, "links?": { type: "array", maxItems: 20, items: LINK, description: "What it is about and already exists." }, "area?": AREA, "topic?": TOPIC, "tags?": TAGS,
       "to?": { type: "string", enum: [...ADD_TO], description: "Where it lands. Default dispatch." } },
     check: (o) => { checkItem({ ...o, op: undefined, to: undefined }, o.op); addTo(o.to); },
     run: (o, run) => {
@@ -59,13 +61,15 @@ export const DASH_OPS: Record<string, DashOp> = {
     },
   },
   edit: {
-    does: "Changes a thread's title, notes (body), links or area. Each field is optional.",
+    does: "Changes a thread's title, notes (body), links, area, or the topic and tags Dispatch groups and labels it by. Each field is optional.",
     fields: { id: ID, "title?": text(300, "A new title."), "body?": text(20000, "New notes: the prompt the reader trims."),
-      "links?": { type: "array", maxItems: 20, items: LINK, description: "The whole new list of links." }, "area?": AREA, "because?": BECAUSE },
+      "links?": { type: "array", maxItems: 20, items: LINK, description: "The whole new list of links." }, "area?": AREA, "topic?": TOPIC, "tags?": TAGS, "because?": BECAUSE },
     check: (o) => {
       idOf(o); because(o);
       if (o.links !== undefined) checkLinks(o.links, "edit.links");
-      if (!["title", "body", "links", "area"].some((k) => o[k] !== undefined)) fail("edit: name at least one of title, body, links, area.");
+      if (o.topic !== undefined) checkTopic(o.topic, "edit.topic");
+      if (o.tags !== undefined) checkTags(o.tags, "edit.tags");
+      if (!["title", "body", "links", "area", "topic", "tags"].some((k) => o[k] !== undefined)) fail("edit: name at least one of title, body, links, area, topic, tags.");
     },
     run: (o, run) => {
       const id = idOf(o);
