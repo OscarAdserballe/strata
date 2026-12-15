@@ -40,7 +40,7 @@ function json(res: ServerResponse, status: number, body: unknown, headers: Recor
   res.end(JSON.stringify(body));
 }
 
-const SHARE_PATH = /^s\/[A-Za-z0-9_-]{16,64}(\/primer|\/source)?$/;
+const SHARE_PATH = /^s\/[A-Za-z0-9_-]{16,64}(\/(primer|source|meta|pdf\.worker\.min\.js|dist\/(chunks\/|pdfjs\/)?[A-Za-z0-9_][A-Za-z0-9_.-]*))?$/;
 
 function securityHeaders(res: ServerResponse, nonce: string): void {
   res.setHeader("X-Content-Type-Options", "nosniff");

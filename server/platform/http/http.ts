@@ -16,7 +16,7 @@ const MIME: Record<string, string> = {
 // The build stamp hashes the client files' mtimes and sizes, so a deploy moves it without a restart.
 const CLIENT_FILES = [
   "public/index.html", "public/dashboard.html", "public/sw.js", "public/pdf.worker.min.js",
-  "dist/main.js", "dist/main.css", "dist/dashboard.js", "dist/dashboard.css",
+  "dist/main.js", "dist/main.css", "dist/dashboard.js", "dist/dashboard.css", "dist/share.js", "dist/share.css",
 ];
 const stampCache = { v: "", at: 0 };
 export async function buildStamp(): Promise<string> {

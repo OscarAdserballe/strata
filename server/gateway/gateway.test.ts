@@ -211,11 +211,11 @@ test("a share link reaches only its room's share page, with no login and without
   t.after(() => { gateway.server.close(); room.close(); });
   const token = "AbCdEfGhIjKlMnOpQrStUvWx";
 
-  for (const tail of ["", "/primer", "/source"]) {
+  for (const tail of ["", "/primer", "/source", "/meta", "/pdf.worker.min.js", "/dist/share.js", "/dist/chunks/pdf-AB12CD34.js", "/dist/pdfjs/jbig2.wasm"]) {
     const r = await fetch(`${root}/u/ben/s/${token}${tail}`, { headers: { cookie: "strata_session=secret" } });
     assert.deepEqual(await r.json(), { path: `/u/ben/s/${token}${tail}`, cookie: null });
   }
-  for (const [method, path] of [["GET", `/u/ben/s/short`], ["GET", `/u/ben/s/${token}/raw`], ["GET", `/u/ben/s/${token}/../api/boards`], ["POST", `/u/ben/s/${token}`]]) {
+  for (const [method, path] of [["GET", `/u/ben/s/short`], ["GET", `/u/ben/s/${token}/raw`], ["GET", `/u/ben/s/${token}/dist/.secret`], ["GET", `/u/ben/s/${token}/dist/chunks/../../api`], ["GET", `/u/ben/s/${token}/../api/boards`], ["POST", `/u/ben/s/${token}`]]) {
     assert.equal((await fetch(`${root}${path}`, { method, ...(method === "GET" ? {} : { body: "{}" }) })).status, 401, `${method} ${path} needs the login`);
   }
 });

@@ -29,6 +29,9 @@ export interface ResourceMeta {
   share?: string;
 }
 
+/** what a share link's reader opens with, from /s/<token>/meta */
+export interface SharedMeta { title: string; filename: string; kind: string; primer: boolean; originUrl: string | null }
+
 /** what a primer was drawn from: the routine writes it first, then the page */
 export interface PrimerPlan {
   question: string;
