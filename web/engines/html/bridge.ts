@@ -131,7 +131,7 @@ function boxPicked(): Element | null {
 
 // only the click itself picks a box: a later selection change (a note's own typing, a cleared pick) would pick it again
 function reportSelection(click: boolean) {
-  if (pressed?.target?.closest(OURS) || document.activeElement?.closest(OURS)) return;
+  if (pressed?.target?.closest(OURS) || (!click && document.activeElement?.closest(OURS))) return;
   const sel = getSelection();
   if (!sel || !sel.rangeCount || sel.isCollapsed || !sel.toString().trim()) {
     const el = click ? boxPicked() : null;
