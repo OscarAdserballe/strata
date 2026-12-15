@@ -11,6 +11,7 @@ export interface DispatchThread {
   id: string; title: string; stage: string; area?: string; links: DispatchLink[]; updatedAt: number;
   /** The one group Dispatch shows it under, and up to three tags on its card. */
   topic?: string | null; tags?: string[];
+  starredAt?: number | null;
   versions: DispatchVersion[]; press: DispatchPress | null; lands: string | null;
   /** The run holding it, while it is in Implementing. */
   run?: RunView | null;
@@ -111,6 +112,12 @@ export const dashOps = {
         { key: DISPATCH_KEY, apply: (p: DispatchPane | undefined) => p && { ...p, threads: p.threads.map((t) => (t.id === id ? { ...t, topic: v } : t)) } }],
       confirm: (res, meta) => takeState(res, meta, s) };
   },
+  /** Starred threads sort first in their Dispatch group. */
+  star(id: string, starred: boolean, now: () => number = Date.now, s: Store = roomStore): Op<DashAnswer> {
+    return { label: starred ? "star that thread" : "unstar that thread", lanes: [lane(id)], coalesce: `dash:${id}:star`, method: "PATCH", path: `/api/dashboard/tasks/${id}`, body: { starred },
+      optimistic: [{ key: DISPATCH_KEY, apply: (v: DispatchPane | undefined) => v && { ...v, threads: v.threads.map((t) => (t.id === id ? { ...t, starredAt: starred ? (t.starredAt ?? now()) : null } : t)) } }],
+      confirm: (res, meta) => takeState(res, meta, s) };
+  },
   send(id: string, s: Store = roomStore): Op<DashAnswer> {
     return { label: "send that to Dispatch", lanes: [lane(id)], method: "POST", path: `/api/dashboard/tasks/${id}/send`, body: {},
       optimistic: [{ key: DASH_KEY, apply: onTasks(id, (t) => ({ ...t, stage: "implementing", dispatched: true })) }],
@@ -156,6 +163,7 @@ export const dash = {
   patch: (id: string, body: Record<string, unknown>, local: (t: DashTask) => DashTask | null) => mutate(dashOps.patch(id, body, local)),
   text: (id: string, field: "title" | "body", value: string) => mutate(dashOps.text(id, field, value)),
   send: (id: string) => mutate(dashOps.send(id)),
+  star: (id: string, starred: boolean) => mutate(dashOps.star(id, starred)),
   topic: (id: string, topic: string) => mutate(dashOps.topic(id, topic)),
   end: (id: string, stage: "dropped" | "done" = "dropped") => mutate(dashOps.end(id, stage)),
   aside: (id: string, stage: "todo" | "thinking") => mutate(dashOps.aside(id, stage)),

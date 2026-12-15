@@ -149,3 +149,30 @@ test("a thread's topic and tags: set on add or edit, shown to runs and on Dispat
   assert.equal((await send(`/api/dashboard/tasks/${id}`, "PATCH", { topic: "" })).status, 200);
   assert.equal((await dash()).tasks.find((x) => x.id === id).topic, null, "empty is Unsorted");
 });
+
+test("a star holds through Send and shows in the pane and to the agent; the reader's star and the op agree; archiving clears it", async () => {
+  const pane = async () => ((await server.api("/api/dashboard/dispatch")).body as { threads: any[] }).threads;
+  const [a, b] = idsIn((await apply([{ op: "add", title: "Star me by hand", from: FROM }, { op: "add", title: "Star me by op", from: FROM }])).text, "t_");
+  assert.equal((await send(`/api/dashboard/tasks/${a}`, "PATCH", { starred: true })).status, 200);
+  const r = await apply([{ op: "star", id: b, starred: true, because: "you said it matters most" }]);
+  assert.equal(r.isError, false, r.text);
+  const [pa, pb] = [a, b].map((id) => async () => (await pane()).find((t) => t.id === id));
+  assert.ok((await pa()).starredAt && (await pb()).starredAt, "both are starred in the pane");
+  const board = JSON.parse((await call("dashboard_read", { as: "json" })).text) as { id: string; starred?: boolean }[];
+  assert.equal(board.find((t) => t.id === b)?.starred, true, "a run sees the star");
+  assert.match((await dash()).tasks.find((t) => t.id === b).updates.at(-1).text, /Starred by Claude: you said it matters most/);
+  assert.equal((await send(`/api/dashboard/tasks/${a}`, "PATCH", { starred: "yes" })).status, 400);
+
+  await send(`/api/dashboard/tasks/${a}`, "PATCH", { starred: false });
+  assert.equal((await pa()).starredAt, null, "unstarred");
+  await send(`/api/dashboard/tasks/${b}`, "PATCH", { stage: "dropped", cleared: true });
+  await send(`/api/dashboard/tasks/${b}`, "PATCH", { stage: "todo", cleared: false });
+  const back = JSON.parse((await call("dashboard_read", { as: "json" })).text).find((t: any) => t.id === b);
+  assert.equal(back.starred, undefined, "a star doesn't come back from the archive");
+  await send(`/api/dashboard/tasks/${b}`, "PATCH", { stage: "dropped", cleared: true });
+  assert.equal((await send(`/api/dashboard/tasks/${b}`, "PATCH", { starred: true })).status, 200, "a star sent before the archive arrived is not an error");
+  await send(`/api/dashboard/tasks/${b}`, "PATCH", { stage: "todo", cleared: false });
+  const late = JSON.parse((await call("dashboard_read", { as: "json" })).text).find((t: any) => t.id === b);
+  assert.equal(late.starred, undefined, "a late star doesn't land on an archived thread");
+  assert.match((await apply([{ op: "star", id: b, starred: "x" }])).text, /starred is true or false/);
+});

@@ -10,16 +10,16 @@ import { age, hm, NotesSwitch } from "./parts.tsx";
 import NewThread from "./NewThread.tsx";
 import History, { RunLink } from "./History.tsx";
 import Archive from "./Archive.tsx";
+import { inGroup } from "./order.ts";
 
 type Act = "send" | "todo" | "thinking" | "drop" | "archive";
 interface Group { key: string; name: string; threads: DispatchThread[] }
 
 const latest = (t: DispatchThread): DispatchVersion | null => t.versions[t.versions.length - 1] ?? null;
 const label = (v: DispatchVersion): string => `v${v.n}${v.landed === "review" ? " · built" : v.landed === "finish" || v.landed === "done" ? " · finish" : ""}`;
+const star = (t: DispatchThread): void => { dash.star(t.id, !t.starredAt).catch((e) => toast(StrataWhy(e, "not starred"), 4200)); };
 const notes = (n: number): string => (n ? `${n} note${n === 1 ? "" : "s"}` : "no notes");
 const withClaude = (t: DispatchThread): boolean => t.stage === "implementing";
-// a press doesn't change when Claude first wrote, so a sent card greys where it sits and turns plain there again
-const since = (t: DispatchThread): number => t.versions[0]?.at ?? t.press?.at ?? t.updatedAt;
 const waited = (t: DispatchThread): number => latest(t)?.at ?? t.updatedAt;
 const UNSORTED = "Unsorted";
 const topicOf = (t: DispatchThread): string => t.topic?.trim() || UNSORTED;
@@ -33,7 +33,7 @@ const may = (t: DispatchThread, a: Act): boolean => (ALLOWED[t.stage] ?? []).inc
 /** One group per topic, the one with the newest page first and Unsorted last; a thread with Claude stays in its group, greyed. */
 export function grouped(threads: DispatchThread[]): Group[] {
   const map = new Map<string, Group & { last: number }>();
-  for (const t of [...threads].sort((a, b) => since(b) - since(a))) {
+  for (const t of [...threads].sort(inGroup)) {
     const name = topicOf(t), key = name.toLowerCase();
     const g = map.get(key) ?? { key, name, threads: [], last: 0 };
     g.threads.push(t);
@@ -103,6 +103,7 @@ export default function Dispatch() {
         return;
       }
       if (k === "x" && at >= 0) { e.preventDefault(); toggle(flat[at].id); return; }
+      if (k === "*" && at >= 0) { e.preventDefault(); star(flat[at]); return; }
       const a: Act | null = k === "s" ? "send" : k === "l" ? "todo" : k === "t" ? "thinking" : k === "d" ? "drop" : k === "a" ? "archive" : null;
       if (!a) return;
       const on = sel.length ? sel : at >= 0 ? [flat[at]] : [];
@@ -127,7 +128,7 @@ export default function Dispatch() {
       <div className="db-bar">
         <span className="db-count">{pane ? `${forYou} for you${threads.length - forYou ? ` · ${threads.length - forYou} with Claude` : ""}` : "Loading…"}</span>
         <span className="grow" />
-        <span className="db-keys"><kbd>x</kbd> mark · <kbd>Enter</kbd> open · <kbd>s</kbd> send · <kbd>d</kbd> drop</span>
+        <span className="db-keys"><kbd>x</kbd> mark · <kbd>*</kbd> star · <kbd>Enter</kbd> open · <kbd>s</kbd> send · <kbd>d</kbd> drop</span>
         <div className="db-new"><NewThread /></div>
       </div>
       {pane && !threads.length ? <p className="db-none">Nothing in Dispatch. Send a thread from to-do, or write one with <kbd>n</kbd>.</p> : null}
@@ -159,13 +160,14 @@ function Card({ t, on, onOpen, onMark }: { t: DispatchThread; on: boolean; onOpe
   const chip = claude ? "With Claude" : t.stage === "review" ? "Built" : t.stage === "finish" ? "Finished" : "To decide";
   const pressed = !t.press ? "" : t.press.stage === "finish" ? "reopened" : "sent";
   const meta = claude ? `${pressed ? `${pressed} ${age(t.press!.at)} ago` : "waiting"}${t.run ? " · a run has it" : ""}` : v ? `${age(v.at)} ago` : "";
-  return <div className={"db-card " + t.stage + (on ? " marked" : "")} data-card={t.id}>
+  return <div className={"db-card " + t.stage + (on ? " marked" : "") + (t.starredAt ? " starred" : "")} data-card={t.id}>
     <button className="db-open" onClick={(e) => (e.shiftKey ? onMark() : onOpen())} title={claude ? "With Claude: open to read, the keys wait until it posts" : "Open"}>
       <span className="db-m">{chip ? <i className={"db-chip " + t.stage}>{chip}</i> : null}{meta}</span>
       <span className="db-t">{t.title}</span>
       {v?.heard ? <span className="db-h">{v.heard}</span> : null}
       <span className="db-f">{t.tags?.length ? <span className="db-tags">{t.tags.map((x) => <i key={x}>{x}</i>)}</span> : null}{v ? `${label(v)} · ${notes(v.notes)}` : "first page coming"}</span>
     </button>
+    <button className="db-star" aria-pressed={!!t.starredAt} aria-label={t.starredAt ? "Unstar" : "Star"} title="Star (*)" onClick={() => star(t)}>{t.starredAt ? "★" : "☆"}</button>
     {claude ? null : <button className="db-tick" aria-pressed={on} aria-label={on ? "Unmark" : "Mark"} title="Mark (x)" onClick={onMark} />}
   </div>;
 }
@@ -212,6 +214,7 @@ function Opened({ t, group, topics, onClose, onPick }: { t: DispatchThread; grou
       if (k === "g") { e.preventDefault(); flip("topic"); return; }
       if (k === "j" || k === "ArrowRight") { e.preventDefault(); step(1); return; }
       if (k === "k" || k === "ArrowLeft") { e.preventDefault(); step(-1); return; }
+      if (k === "*") { e.preventDefault(); star(t); return; }
       if (k === "r" && t.stage === "finish") { e.preventDefault(); setReopening(true); return; }
       const a: Act | null = k === "s" ? "send" : k === "l" ? "todo" : k === "t" ? "thinking" : k === "d" ? "drop" : k === "a" ? "archive" : null;
       if (a && (may(t, a) || (reopening && a === "send"))) { e.preventDefault(); run(a); }
@@ -239,6 +242,7 @@ function Opened({ t, group, topics, onClose, onPick }: { t: DispatchThread; grou
   return <div className={"db-page " + t.stage}>
     <header className="db-top" ref={bar}>
       <button className="db-back" onClick={onClose}><kbd>Esc</kbd><span>Dispatch</span></button>
+      <button className="db-star" aria-pressed={!!t.starredAt} aria-label={t.starredAt ? "Unstar" : "Star"} title="Star (*)" onClick={() => star(t)}>{t.starredAt ? "★" : "☆"}</button>
       <b className="db-title" title={t.title}>{t.title}</b>
       <div className="db-pop">
         {trigger("topic", <>{topicOf(t)}</>, "Move to another group (g)")}

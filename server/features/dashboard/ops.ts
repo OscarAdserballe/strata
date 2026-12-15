@@ -95,6 +95,19 @@ export const DASH_OPS: Record<string, DashOp> = {
       return `moved ${id} ${from} → ${to}`;
     },
   },
+  star: {
+    does: "Stars a thread (it sorts first in its Dispatch group) or unstars it, as the reader's star does. Star what the reader says matters most.",
+    fields: { id: ID, starred: { type: "boolean", description: "true stars it, false unstars it." }, "because?": BECAUSE },
+    check: (o) => { idOf(o); because(o); if (typeof o.starred !== "boolean") fail("star: starred is true or false."); },
+    run: (o, run) => {
+      const id = idOf(o), why = because(o);
+      const t = q.task.get(id) ?? fail(`No thread ${id}.`);
+      if (t.cleared_at !== null) fail(`star: ${id} is archived.`);
+      patchTask(id, { starred: o.starred });
+      said(id, `${o.starred ? "Starred" : "Unstarred"} by Claude${why ? `: ${why}` : ""}`, run);
+      return `${o.starred ? "starred" : "unstarred"} ${id}`;
+    },
+  },
   send: {
     does: `Sends a thread in to-do or thinking to Dispatch, as the reader's Send to Dispatch does: it moves to implementing, for a run to open with dashboard_read({ task, as: "json" }). brief is a line added to its notes, e.g. what to research. At most ${MAX_SENDS} per apply. It wakes no run: open it now, or the next run takes it.`,
     fields: { id: { type: "string", description: "The thread's t_ id." }, "brief?": text(2000, "What the run should do, added to the thread's notes.") },

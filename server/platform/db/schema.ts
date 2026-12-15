@@ -391,7 +391,8 @@ CREATE TABLE IF NOT EXISTS dashboard_tasks (
   stage TEXT,                             -- todo | thinking | decide | implementing | review | done | dropped; state mirrors it
   morning_at INTEGER,                     -- no longer read or written; tomorrow morning was folded into to-do
   topic TEXT,                             -- the one group Dispatch shows it under; null = Unsorted
-  tags TEXT                               -- JSON list of up to three short tags
+  tags TEXT,                              -- JSON list of up to three short tags
+  starred_at INTEGER                      -- set: starred, first in its Dispatch group; cleared when archived
 );
 CREATE INDEX IF NOT EXISTS idx_dashboard_tasks_parent ON dashboard_tasks(parent_id);
 CREATE TABLE IF NOT EXISTS dashboard_updates (
