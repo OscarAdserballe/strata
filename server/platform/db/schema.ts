@@ -366,6 +366,14 @@ CREATE TABLE IF NOT EXISTS primers (
 );
 CREATE INDEX IF NOT EXISTS idx_primers_board ON primers(board_id);
 CREATE INDEX IF NOT EXISTS idx_primers_primer ON primers(primer_id);
+-- A share link: its token opens one source and its primer, read-only, to anyone holding it, with no sign-in.
+-- Taking it back sets revoked_at; the row stays so the old link says so instead of looking broken.
+CREATE TABLE IF NOT EXISTS shares (
+  token TEXT PRIMARY KEY, board_id TEXT NOT NULL, resource_id TEXT NOT NULL,
+  created_at INTEGER NOT NULL, revoked_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_shares_board ON shares(board_id);
+CREATE INDEX IF NOT EXISTS idx_shares_resource ON shares(resource_id);
 -- THE DASHBOARD (features/dashboard): a separate app the room only hosts, so nothing here has a
 -- board_id. A task is like a Linear issue: a body, dated updates appended to it, one level of
 -- subtasks. Agents never touch tasks directly; they add inbox items, and you keep or drop each.

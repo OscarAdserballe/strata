@@ -133,6 +133,19 @@ export const sourceOps = {
       path: `/api/boards/${board}/resources/${rid}/primer`,
     };
   },
+  /** Makes the source's share link, or answers the live one: one link per source until it is taken back. */
+  share(board: string, rid: string): Op<WithState & { token: string; path: string }> {
+    return {
+      label: "make that link", lanes: [sourceLane(rid)], method: "POST",
+      path: `/api/boards/${board}/resources/${rid}/share`,
+    };
+  },
+  unshare(board: string, rid: string): Op<WithState> {
+    return {
+      label: "take that link back", lanes: [sourceLane(rid)], method: "DELETE",
+      path: `/api/boards/${board}/resources/${rid}/share`,
+    };
+  },
   /** A new split replaces the whole one it was chosen over; a 409 fails it rather than overwrite another's. */
   resplit(board: string, rid: string, plan: SplitPlan, base: number): Op<Resplit> {
     return {
@@ -204,6 +217,8 @@ export const sources = {
   rename: (board: string, rid: string, name: string) => run(sourceOps.rename(board, rid, name)),
   done: (board: string, rid: string, done: boolean) => run(sourceOps.done(board, rid, done)),
   primer: (board: string, rid: string) => run(sourceOps.primer(board, rid)),
+  share: (board: string, rid: string) => run(sourceOps.share(board, rid)),
+  unshare: (board: string, rid: string) => run(sourceOps.unshare(board, rid)),
   remove: (board: string, rid: string) => run(sourceOps.remove(board, rid)),
   /** Gone from the page now, deleted on the server after `ms` unless undo() is called first (false once it has left). */
   removeLater(board: string, rid: string, ms: number, m: Mutator = mutator): { done: Promise<WithState>; undo: () => boolean } {

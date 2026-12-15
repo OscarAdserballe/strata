@@ -27,8 +27,9 @@ import { dashboardRoutes } from "./dashboard/routes.ts";
 import { primerRoutes } from "./primers/routes.ts";
 import { consolidateRoutes } from "./consolidate/routes.ts";
 import { askedRoutes } from "./asked/routes.ts";
+import { sharePublicRoutes, shareRoutes } from "./shares/routes.ts";
 
-export const publicRoutes: Route[] = [...systemPublicRoutes, ...agentPublicRoutes];
+export const publicRoutes: Route[] = [...systemPublicRoutes, ...agentPublicRoutes, ...sharePublicRoutes];
 
 export const apiRoutes: Route[] = [
   ...consolidateRoutes,
@@ -47,6 +48,7 @@ export const apiRoutes: Route[] = [
   ...askedRoutes,
   ...markRoutes,
   ...primerRoutes,
+  ...shareRoutes,
   ...resourceRoutes,
   ...feedbackRoutes,
   ...registerRoutes,

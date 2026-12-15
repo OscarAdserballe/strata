@@ -12,6 +12,7 @@ import TopNav from "./TopNav.tsx";
 import { ImportsStatus } from "../capabilities/sources/ImportsPanel.tsx";
 import ReaderBar from "../surfaces/reader/ReaderBar.tsx";
 import PrimerButton, { PrimerAsk } from "../capabilities/primer/PrimerButton.tsx";
+import ShareItem from "../capabilities/share/ShareItem.tsx";
 import { togglePlan } from "../capabilities/primer/planOpen.ts";
 import Layers from "./Layers.tsx";
 import { toast } from "./layers.ts";
@@ -243,6 +244,7 @@ export default function BoardRoute() {
         ? <ReaderBar board={boardTitle} file={src.filename} added={src.createdAt} onHome={() => openPair(0)}
         primer={activeId ? <PrimerButton board={activeId} src={src} of={src.primerOf ? (board?.resources || []).find((r: ResourceMeta) => r.id === src.primerOf) : null} onOpen={(rid) => openBoard(activeId, rid)} /> : null}
         primerAsk={activeId ? <PrimerAsk board={activeId} src={src} /> : null}
+        share={activeId ? <ShareItem board={activeId} src={src} of={src.primerOf ? (board?.resources || []).find((r: ResourceMeta) => r.id === src.primerOf) : null} /> : null}
         onBoards={openLibrary}
         onAdd={pickAddSource}
         imports={!keepsUp && !cramming && !launcher} onImport={(b, r) => openBoard(b, r)}
