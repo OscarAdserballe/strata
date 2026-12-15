@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
-// node tools/flicker-smoke.mjs [base]: a live page swapped for another (j in Dispatch) never leaves a blank frame on screen,
-// even when the next page takes as long to arrive as it does over the tailnet.
+// node tools/flicker-smoke.mjs [base]: j/k between live pages arriving at tailnet speed never shows a blank frame.
 const base = (process.argv[2] || "http://127.0.0.1:8804").replace(/\/+$/, "");
 let n = 0;
 const key = () => `flicker-${Date.now().toString(36)}-${++n}`;
