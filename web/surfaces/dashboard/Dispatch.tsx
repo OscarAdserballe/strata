@@ -11,7 +11,6 @@ import NewThread from "./NewThread.tsx";
 import History, { RunLink } from "./History.tsx";
 import Archive from "./Archive.tsx";
 
-type By = "stage" | "area" | "age";
 type Act = "send" | "todo" | "thinking" | "drop" | "archive";
 interface Group { key: string; name: string; threads: DispatchThread[] }
 
@@ -22,7 +21,8 @@ const withClaude = (t: DispatchThread): boolean => t.stage === "implementing";
 // a press doesn't change when Claude first wrote, so a sent card greys where it sits and turns plain there again
 const since = (t: DispatchThread): number => t.versions[0]?.at ?? t.press?.at ?? t.updatedAt;
 const waited = (t: DispatchThread): number => latest(t)?.at ?? t.updatedAt;
-const DAY = 86_400_000;
+const UNSORTED = "Unsorted";
+const topicOf = (t: DispatchThread): string => t.topic?.trim() || UNSORTED;
 const typing = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]:not([contenteditable=false])");
 const bare = (e: KeyboardEvent) => !e.metaKey && !e.ctrlKey && !e.altKey && !typing(e.target);
 
@@ -30,29 +30,18 @@ const bare = (e: KeyboardEvent) => !e.metaKey && !e.ctrlKey && !e.altKey && !typ
 const ALLOWED: Record<string, Act[]> = { decide: ["send", "todo", "thinking", "drop"], review: ["send", "todo", "thinking", "drop"], finish: ["archive", "todo", "thinking", "drop"] };
 const may = (t: DispatchThread, a: Act): boolean => (ALLOWED[t.stage] ?? []).includes(a);
 
-// a thread with Claude stays in the group it was sent from, greyed, so Send never moves a card
-const STAGE: Record<string, [string, string]> = { decide: ["decide", "To decide"], review: ["review", "Built, ready to merge"], finish: ["finish", "Finished"] };
-
-function grouped(threads: DispatchThread[], by: By): Group[] {
-  const now = Date.now();
-  const keyOf = (t: DispatchThread): [string, string] =>
-    by === "stage" ? STAGE[(withClaude(t) ? t.press?.stage : t.stage) ?? "decide"] ?? STAGE.decide
-    : by === "area" ? (t.area === "personal" ? ["personal", "Personal"] : ["work", "Work"])
-    : now - waited(t) < DAY ? ["today", "Today"] : now - waited(t) < 7 * DAY ? ["week", "This week"] : ["older", "Older"];
-  const order = by === "stage" ? ["decide", "review", "finish"] : by === "area" ? ["work", "personal"] : ["today", "week", "older"];
-  const map = new Map<string, Group>();
+/** One group per topic, the one with the newest page first and Unsorted last; a thread with Claude stays in its group, greyed. */
+export function grouped(threads: DispatchThread[]): Group[] {
+  const map = new Map<string, Group & { last: number }>();
   for (const t of [...threads].sort((a, b) => since(b) - since(a))) {
-    const [key, name] = keyOf(t);
-    if (!map.has(key)) map.set(key, { key, name, threads: [] });
-    map.get(key)!.threads.push(t);
+    const name = topicOf(t), key = name.toLowerCase();
+    const g = map.get(key) ?? { key, name, threads: [], last: 0 };
+    g.threads.push(t);
+    g.last = Math.max(g.last, waited(t));
+    map.set(key, g);
   }
-  return order.flatMap((k) => (map.has(k) ? [map.get(k)!] : []));
-}
-
-const BY_KEY = "dispatch-group-by";
-function useBy(): [By, (b: By) => void] {
-  const [by, setBy] = useState<By>(() => { try { const v = localStorage.getItem(BY_KEY); return v === "area" || v === "age" ? v : "stage"; } catch { return "stage"; } });
-  return [by, (b) => { setBy(b); try { localStorage.setItem(BY_KEY, b); } catch { /* private mode: the choice lasts the visit */ } }];
+  const unsorted = (g: Group) => (g.name === UNSORTED ? 1 : 0);
+  return [...map.values()].sort((a, b) => unsorted(a) - unsorted(b) || b.last - a.last).map(({ last: _l, ...g }) => g);
 }
 
 /** The line above the sheet: whose page, which version, and what it answers. */
@@ -82,13 +71,12 @@ function act(threads: DispatchThread[], a: Act): void {
 export default function Dispatch() {
   const pane = useDispatch();
   const todo = (useDashBoard()?.tasks ?? []).filter((t) => t.stage === "todo").length;
-  const [by, setBy] = useBy();
   const [open, setOpen] = useState<string | null>(null);
   const [marked, setMarked] = useState<ReadonlySet<string>>(new Set());
   const [archive, setArchive] = useState(archiveLinked);
   const grid = useRef<HTMLDivElement>(null);
   const threads = pane?.threads ?? [];
-  const groups = useMemo(() => grouped(threads, by), [threads, by]);
+  const groups = useMemo(() => grouped(threads), [threads]);
   const flat = useMemo(() => groups.flatMap((g) => g.threads), [groups]);
   const sel = flat.filter((t) => marked.has(t.id));
   const forYou = threads.filter((t) => !withClaude(t)).length;
@@ -132,15 +120,11 @@ export default function Dispatch() {
   const was = useRef<string | null>(null);
   useEffect(() => { if (!open && was.current) focusCard(was.current); was.current = open; }, [open]);
 
-  if (opened && group) return <Opened t={opened} group={group} onClose={() => setOpen(null)} onPick={setOpen} />;
+  if (opened && group) return <Opened t={opened} group={group} topics={groups.map((g) => g.name).filter((n) => n !== UNSORTED)} onClose={() => setOpen(null)} onPick={setOpen} />;
 
   return (
     <div className="db" ref={grid}>
       <div className="db-bar">
-        <div className="db-by" role="radiogroup" aria-label="Group by">
-          <span>Group by</span>
-          {(["stage", "area", "age"] as By[]).map((b) => <button key={b} role="radio" aria-checked={by === b} onClick={() => setBy(b)}>{b === "stage" ? "Stage" : b === "area" ? "Area" : "Age"}</button>)}
-        </div>
         <span className="db-count">{pane ? `${forYou} for you${threads.length - forYou ? ` · ${threads.length - forYou} with Claude` : ""}` : "Loading…"}</span>
         <span className="grow" />
         <span className="db-keys"><kbd>x</kbd> mark · <kbd>Enter</kbd> open · <kbd>s</kbd> send · <kbd>d</kbd> drop</span>
@@ -172,7 +156,7 @@ export default function Dispatch() {
 
 function Card({ t, on, onOpen, onMark }: { t: DispatchThread; on: boolean; onOpen(): void; onMark(): void }) {
   const v = latest(t), claude = withClaude(t);
-  const chip = claude ? "With Claude" : t.stage === "review" ? "Built" : t.stage === "finish" ? "Finished" : null;
+  const chip = claude ? "With Claude" : t.stage === "review" ? "Built" : t.stage === "finish" ? "Finished" : "To decide";
   const pressed = !t.press ? "" : t.press.stage === "finish" ? "reopened" : "sent";
   const meta = claude ? `${pressed ? `${pressed} ${age(t.press!.at)} ago` : "waiting"}${t.run ? " · a run has it" : ""}` : v ? `${age(v.at)} ago` : "";
   return <div className={"db-card " + t.stage + (on ? " marked" : "")} data-card={t.id}>
@@ -180,16 +164,16 @@ function Card({ t, on, onOpen, onMark }: { t: DispatchThread; on: boolean; onOpe
       <span className="db-m">{chip ? <i className={"db-chip " + t.stage}>{chip}</i> : null}{meta}</span>
       <span className="db-t">{t.title}</span>
       {v?.heard ? <span className="db-h">{v.heard}</span> : null}
-      <span className="db-f">{v ? `${label(v)} · ${notes(v.notes)}` : "first page coming"}</span>
+      <span className="db-f">{t.tags?.length ? <span className="db-tags">{t.tags.map((x) => <i key={x}>{x}</i>)}</span> : null}{v ? `${label(v)} · ${notes(v.notes)}` : "first page coming"}</span>
     </button>
     {claude ? null : <button className="db-tick" aria-pressed={on} aria-label={on ? "Unmark" : "Mark"} title="Mark (x)" onClick={onMark} />}
   </div>;
 }
 
-type Fold = "heard" | "v" | "more" | null;
+type Fold = "heard" | "v" | "more" | "topic" | null;
 
 /** One thread full-size: one bar of title and keys on top, the page under it, a thin strip below walks its group. */
-function Opened({ t, group, onClose, onPick }: { t: DispatchThread; group: Group; onClose(): void; onPick(id: string | null): void }) {
+function Opened({ t, group, topics, onClose, onPick }: { t: DispatchThread; group: Group; topics: string[]; onClose(): void; onPick(id: string | null): void }) {
   const pane = useDispatch();
   const [n, setN] = useState<number | null>(null);
   const [reopening, setReopening] = useState(false);
@@ -225,6 +209,7 @@ function Opened({ t, group, onClose, onPick }: { t: DispatchThread; group: Group
       const k = e.key;
       if (k === "Escape") { e.preventDefault(); if (fold) setFold(null); else if (reopening) setReopening(false); else onClose(); return; }
       if (k === "h" && v?.ask && v.heard) { e.preventDefault(); flip("heard"); return; }
+      if (k === "g") { e.preventDefault(); flip("topic"); return; }
       if (k === "j" || k === "ArrowRight") { e.preventDefault(); step(1); return; }
       if (k === "k" || k === "ArrowLeft") { e.preventDefault(); step(-1); return; }
       if (k === "r" && t.stage === "finish") { e.preventDefault(); setReopening(true); return; }
@@ -255,6 +240,10 @@ function Opened({ t, group, onClose, onPick }: { t: DispatchThread; group: Group
     <header className="db-top" ref={bar}>
       <button className="db-back" onClick={onClose}><kbd>Esc</kbd><span>Dispatch</span></button>
       <b className="db-title" title={t.title}>{t.title}</b>
+      <div className="db-pop">
+        {trigger("topic", <>{topicOf(t)}</>, "Move to another group (g)")}
+        {fold === "topic" ? <TopicPicker t={t} topics={topics} onDone={() => setFold(null)} /> : null}
+      </div>
       {v?.ask && v.heard ? <div className="db-pop">
         {trigger("heard", <>Heard</>, "Your ask and how Claude read it (h)")}
         <div className="db-panel ws-ask" aria-label="The ask" hidden={fold !== "heard"}>
@@ -289,4 +278,19 @@ function Opened({ t, group, onClose, onPick }: { t: DispatchThread; group: Group
       {group.threads.map((x) => <button key={x.id} className={withClaude(x) ? "claude" : undefined} aria-current={x.id === t.id ? "true" : undefined} title={x.title} onClick={() => onPick(x.id)}>{x.title}</button>)}
     </nav>
   </div>;
+}
+
+/** Moves a thread to a group by name: pick one the board has, or type a new one; empty is Unsorted. */
+function TopicPicker({ t, topics, onDone }: { t: DispatchThread; topics: string[]; onDone(): void }) {
+  const [v, setV] = useState(t.topic ?? "");
+  const save = (name: string) => {
+    onDone();
+    if ((name.trim() || null) === (t.topic?.trim() || null)) return;
+    dash.topic(t.id, name).catch((e) => toast(StrataWhy(e, "not moved"), 4200));
+  };
+  return <form className="db-panel db-topic" onSubmit={(e) => { e.preventDefault(); save(v); }}>
+    <input autoFocus value={v} maxLength={40} placeholder="Group, e.g. Christmas gifts" aria-label="Group"
+      onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onDone(); } }} />
+    <div className="db-topic-list">{topics.filter((x) => x !== t.topic).map((x) => <button type="button" key={x} onClick={() => save(x)}>{x}</button>)}</div>
+  </form>;
 }
