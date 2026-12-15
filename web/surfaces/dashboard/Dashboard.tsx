@@ -9,17 +9,17 @@ import Triage from "./Triage.tsx";
 import Thinking from "./Thinking.tsx";
 import FocusReview from "./FocusReview.tsx";
 import Dispatch from "./Dispatch.tsx";
-import Archive from "./Archive.tsx";
 import { hm } from "./parts.tsx";
 import { loadWriter } from "../../capabilities/write/Writer.tsx";
 import Pad from "../../capabilities/pad/Pad.tsx";
 
 // No arrows between the tabs: Claude picks where a thread goes next, so they are places, not steps.
 // what waits on you carries an orange count; the rest is information
-const WAITS: View[] = ["review", "decide", "built", "finish"];
+const WAITS: View[] = ["review"];
 const RAIL: Record<Mode, [View, string][]> = {
   focus: [["thinking", "Thinking"], ["review", "Review"]],
-  dispatch: [["decide", "Decide"], ["implementing", "With Claude"], ["built", "Review"], ["finish", "Finish"], ["archive", "Archive"]],
+  // one board: what waits on you, what is with Claude and the archive are all on it
+  dispatch: [],
 };
 
 export default function Dashboard() {
@@ -37,8 +37,7 @@ export default function Dashboard() {
         {nav.view === "triage" ? <Triage mode={nav.mode} />
           : nav.view === "thinking" ? <Thinking />
           : nav.view === "review" ? <FocusReview />
-          : nav.view === "archive" ? <Archive />
-          : <Dispatch view={nav.view} />}
+          : <Dispatch />}
       </main>
     </div>
     <Pad />
@@ -53,15 +52,14 @@ function Sky() {
 
 function Header() {
   const nav = useNav();
-  const board = useDashBoard(), pane = useDispatch();
-  const tasks = board?.tasks ?? [], threads = pane?.threads ?? [];
+  const board = useDashBoard();
+  const tasks = board?.tasks ?? [];
   const todo = tasks.filter((t) => t.stage === "todo").length;
   const on = nav.view === "triage";
   const count = (v: View): string => {
     if (v === "thinking") return String(tasks.filter((t) => t.stage === "thinking").length || "");
     if (v === "review") return String(tasks.filter((t) => t.stage === "review" && !t.dispatched).length || "");
-    const n = threads.filter((t) => t.stage === (v === "built" ? "review" : v)).length;
-    return !n ? "" : v === "implementing" ? `(${n})` : String(n);
+    return "";
   };
   const rail = RAIL[nav.mode];
   return (
@@ -79,11 +77,11 @@ function Header() {
       </div>
       <div className="dh-main">
       <span />
-      <nav className="dh-rail" aria-label="Stages">
+      {rail.length ? <nav className="dh-rail" aria-label="Stages">
         {rail.map(([v, name]) => <span key={v} className="dh-step">
           <button aria-current={nav.view === v ? "page" : undefined} onClick={() => go({ view: v })}>{name} <i className={WAITS.includes(v) ? "wait" : undefined}>{count(v)}</i></button>
         </span>)}
-      </nav>
+      </nav> : <span />}
       <div className="dh-side end"><Deploy /><Clock /></div>
       </div>
     </header>

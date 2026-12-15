@@ -122,3 +122,30 @@ test("the old tool names still answer, for a release", async () => {
   const board = JSON.parse((await call("dashboard_board")).text);
   assert.deepEqual(JSON.parse((await call("dashboard_read", { as: "json" })).text), board);
 });
+
+test("a thread's topic and tags: set on add or edit, shown to runs and on Dispatch, and the reader moves it to another group", async () => {
+  const added = await apply([{ op: "add", title: "Gift for Grandma", from: FROM, to: "todo", topic: "  Christmas   gifts ", tags: ["tea", "Tea", "book"] }]);
+  assert.equal(added.isError, false, added.text);
+  const [id] = idsIn(added.text, "t_");
+  let t = (await dash()).tasks.find((x) => x.id === id);
+  assert.equal(t.topic, "Christmas gifts");
+  assert.deepEqual(t.tags, ["tea", "book"], "a tag said twice is kept once");
+  assert.match((await call("dashboard_read", { task: id })).text, /Topic: Christmas gifts · tags: tea, book/);
+
+  assert.equal((await apply([{ op: "edit", id, tags: ["a", "b", "c", "d"] }])).isError, true, "at most three tags");
+  assert.equal((await apply([{ op: "edit", id, topic: "x".repeat(41) }])).isError, true, "a topic is short");
+  const r = await apply([{ op: "edit", id, topic: "Family", tags: [], because: "grouped with the other family errands" }]);
+  assert.equal(r.isError, false, r.text);
+  t = (await dash()).tasks.find((x) => x.id === id);
+  assert.equal(t.topic, "Family");
+  assert.deepEqual(t.tags, []);
+
+  await apply([{ op: "send", id }]);
+  const board = JSON.parse((await call("dashboard_read", { as: "json" })).text) as { id: string; topic?: string }[];
+  assert.equal(board.find((x) => x.id === id)?.topic, "Family", "a run sees the topics already in use");
+  const pane = (await server.api("/api/dashboard/dispatch")).body as { threads: { id: string; topic: string | null; tags: string[] }[] };
+  assert.equal(pane.threads.find((x) => x.id === id)?.topic, "Family");
+
+  assert.equal((await send(`/api/dashboard/tasks/${id}`, "PATCH", { topic: "" })).status, 200);
+  assert.equal((await dash()).tasks.find((x) => x.id === id).topic, null, "empty is Unsorted");
+});

@@ -25,7 +25,29 @@ const MAX = { title: 300, body: 20000, context: 400, source: 300, quote: 2000, r
 
 export interface Link { kind: string; ref: string; title?: string; url?: string }
 export interface From { source: string; url?: string; quote?: string }
-export interface Item { kind: "task"; title: string; body: string; context?: string; area: string; links: Link[]; from: From }
+export interface Item { kind: "task"; title: string; body: string; context?: string; area: string; links: Link[]; from: From; topic?: string | null; tags?: string[] }
+
+export const MAX_TOPIC = 40, MAX_TAGS = 3, MAX_TAG = 24;
+/** A thread's one Dispatch group; empty or null clears it, to Unsorted. */
+export function checkTopic(v: unknown, field = "topic"): string | null {
+  if (v === null || v === "") return null;
+  if (typeof v !== "string") return fail(`${field} is text.`);
+  const s = v.replace(/\s+/g, " ").trim();
+  if (s.length > MAX_TOPIC) fail(`${field} is at most ${MAX_TOPIC} characters.`);
+  return s || null;
+}
+/** Up to three short tags, each said once. */
+export function checkTags(v: unknown, field = "tags"): string[] {
+  if (v === null) return [];
+  if (!Array.isArray(v) || v.length > MAX_TAGS) return fail(`${field} is a list of at most ${MAX_TAGS} tags.`);
+  const out: string[] = [];
+  v.forEach((x, i) => {
+    if (typeof x !== "string" || !x.trim() || x.trim().length > MAX_TAG) fail(`${field}[${i}] is a tag of 1–${MAX_TAG} characters.`);
+    const t = x.replace(/\s+/g, " ").trim();
+    if (!out.some((o) => o.toLowerCase() === t.toLowerCase())) out.push(t);
+  });
+  return out;
+}
 
 const str = (v: unknown, field: string, max: number, required = false): string | undefined => {
   if (v === undefined || v === null || v === "") return required ? fail(`${field} is required.`) : undefined;
@@ -68,7 +90,10 @@ export function checkItem(raw: unknown, at: string): Item {
   const context = str(o.context, `${at}.context`, MAX.context);
   const title = str(o.title, `${at}.title`, MAX.title, true)!;
   const body = str(o.body, `${at}.body`, MAX.body) ?? context ?? "";
-  return { kind: "task", title, body, ...(context ? { context } : {}), area: o.area ? String(o.area) : guessArea(from.source), links: checkLinks(o.links, `${at}.links`), from };
+  const topic = o.topic === undefined ? undefined : checkTopic(o.topic, `${at}.topic`);
+  const tags = o.tags === undefined ? undefined : checkTags(o.tags, `${at}.tags`);
+  return { kind: "task", title, body, ...(context ? { context } : {}), area: o.area ? String(o.area) : guessArea(from.source), links: checkLinks(o.links, `${at}.links`), from,
+    ...(topic ? { topic } : {}), ...(tags?.length ? { tags } : {}) };
 }
 
 function insertTask(f: { id?: string; title: string; body: string; links: Link[]; from?: From | null; area?: string; stage?: string }): string {
@@ -86,7 +111,9 @@ const checkOpenStage = (v: unknown, fallback: string): string => {
 
 /** A task an agent adds becomes a thread at once, in to-do or thinking; ops.ts sends one meant for Dispatch on from there. */
 export function addThread(it: Item, stage: "todo" | "thinking"): string {
-  return insertTask({ title: it.title, body: it.body, links: it.links, from: it.from, area: it.area, stage });
+  const id = insertTask({ title: it.title, body: it.body, links: it.links, from: it.from, area: it.area, stage });
+  if (it.topic || it.tags?.length) patchTask(id, { topic: it.topic ?? null, tags: it.tags ?? [] });
+  return id;
 }
 
 /** A thread you write yourself, from the page. The page mints the id, so a resent create is a no-op. */
@@ -120,6 +147,8 @@ export function patchTask(id: string, b: Record<string, unknown>): TaskRow {
     if (!(AREAS as readonly string[]).includes(String(b.area))) fail("area is work or personal.");
     q.setArea.run(String(b.area), t, id);
   }
+  if (b.topic !== undefined) q.setTopic.run(checkTopic(b.topic), t, id);
+  if (b.tags !== undefined) { const tags = checkTags(b.tags); q.setTags.run(tags.length ? JSON.stringify(tags) : null, t, id); }
   return q.task.get(id)!;
 }
 
@@ -128,6 +157,7 @@ export function patchTask(id: string, b: Record<string, unknown>): TaskRow {
 export interface TaskView {
   id: string; title: string; body: string; stage: string;
   links: Link[]; createdFrom: From | null; createdAt: number; updatedAt: number; clearedAt: number | null; area: string;
+  topic: string | null; tags: string[];
   dispatched: boolean;
   updates: { id: string; at: number; text: string; from: From | null; links: Link[] }[];
 }
@@ -148,7 +178,8 @@ export function writePad(text: unknown): { text: string; rev: number } {
 export function taskView(t: TaskRow, ups: UpdateRow[], dispatched = false): TaskView {
   return { id: t.id, title: t.title, body: t.body, stage: stageOf(t),
     links: parseJson<Link[]>(t.links, []), createdFrom: parseJson<From | null>(t.created_from, null),
-    createdAt: t.created_at, updatedAt: t.updated_at, clearedAt: t.cleared_at, area: t.area ?? "personal", dispatched, updates: ups.map(updateView) };
+    createdAt: t.created_at, updatedAt: t.updated_at, clearedAt: t.cleared_at, area: t.area ?? "personal",
+    topic: t.topic ?? null, tags: parseJson<string[]>(t.tags ?? null, []), dispatched, updates: ups.map(updateView) };
 }
 // A thread's updates: notes older agents sent, and a line for each thing an agent did to it through dashboard_apply.
 function withUpdates(rows: TaskRow[]): TaskView[] {

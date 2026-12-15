@@ -8,6 +8,7 @@ const ended = (t: TaskView): boolean => t.stage === "done" || t.stage === "dropp
 
 function block(t: TaskView): string {
   const lines = [`### ${t.title} · ${t.id} · ${t.area}${t.clearedAt ? " · archived" : ""}`];
+  if (t.topic || t.tags.length) lines.push(`Topic: ${t.topic ?? "none"}${t.tags.length ? ` · tags: ${t.tags.join(", ")}` : ""}`);
   if (t.links.length) lines.push(`Links: ${linkLine(t.links)}`);
   if (t.createdFrom) lines.push(`From: ${t.createdFrom.source}${t.createdFrom.quote ? ` — "${t.createdFrom.quote}"` : ""}`);
   if (t.body.trim()) lines.push("", t.body.trim());
