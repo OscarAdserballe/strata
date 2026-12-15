@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import Markdown from "markdown-to-jsx";
 import type { DashFrom, DashTask } from "../../data/entities/dashboard.ts";
 import { imagesInMarkdown } from "../../engines/prose/images.tsx";
+import { switches } from "../../capabilities/fold/switches.ts";
 
 export const hm = (at: number): string => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 export function age(at: number): string {
@@ -70,4 +71,11 @@ export function Grow(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
     for (const [p, top] of kept) p.scrollTop = top;
   }, [props.value]);
   return <textarea ref={ref} rows={1} {...props} />;
+}
+
+/** Strata's own notes layer: its count and its switch. */
+export function NotesSwitch() {
+  const sw = useSyncExternalStore(switches.subscribe, switches.getSnapshot);
+  return <button className={"notes-switch" + (sw.on.notes ? "" : " off")} aria-pressed={sw.on.notes} title={`${sw.on.notes ? "hide" : "show"} notes`}
+    onClick={() => switches.flip("notes")}>{sw.count.notes ? <><i /><b>{sw.count.notes}</b> {sw.count.notes === 1 ? "note" : "notes"}</> : "No notes yet"}</button>;
 }

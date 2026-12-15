@@ -8,7 +8,7 @@ export interface RunView { at: number; tag: string; sessionUrl: string | null }
 export interface DispatchVersion { n: number; resourceId: string; at: number; landed: string; notes: number; ask?: string | null; heard?: string | null; run?: RunView | null }
 export interface DispatchPress { kind: string; stage: string; version: number | null; at: number; sessionUrl: string | null }
 export interface DispatchThread {
-  id: string; title: string; stage: string; links: DispatchLink[]; updatedAt: number;
+  id: string; title: string; stage: string; area?: string; links: DispatchLink[]; updatedAt: number;
   versions: DispatchVersion[]; press: DispatchPress | null; lands: string | null;
   /** The run holding it, while it is in Implementing. */
   run?: RunView | null;

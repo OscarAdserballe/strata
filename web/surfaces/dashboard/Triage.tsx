@@ -38,7 +38,7 @@ export default function Triage({ mode }: { mode: Mode }) {
                 <div className="tr-list">
                   {todo.filter((t) => unfold || Date.now() - t.createdAt <= OLD).map((t) => <Thread key={t.id} t={t} open={open === t.id} onOpen={setOpen} mode={mode} />)}
                   {!unfold && old ? <button className="tr-fold" onClick={() => setUnfold(true)}>{old} more, older than two weeks</button> : null}
-                  {todo.length ? null : <Empty title="Nothing in to-do" text="New work goes straight to Dispatch. A thread you set aside for later waits here; write one above." act={["Open Decide", () => go({ mode: "dispatch", view: "decide" })]} />}
+                  {todo.length ? null : <Empty title="Nothing in to-do" text="New work goes straight to Dispatch. A thread you set aside for later waits here; write one above." act={["Open Dispatch", () => go({ mode: "dispatch", view: "board" })]} />}
                 </div>
               </>}
         </section>

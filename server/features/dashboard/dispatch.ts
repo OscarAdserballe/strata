@@ -256,7 +256,7 @@ export interface VersionView { n: number; resourceId: string; at: number; landed
 export interface PressView { kind: string; stage: string; version: number | null; at: number; sessionUrl: string | null }
 /** A run: when it first showed up, and its Claude session once it said which. */
 export interface RunView { at: number; tag: string; sessionUrl: string | null }
-export interface DispatchThread { id: string; title: string; stage: string; links: Link[]; updatedAt: number; versions: VersionView[]; press: PressView | null; lands: string | null; run: RunView | null }
+export interface DispatchThread { id: string; title: string; stage: string; area: string; links: Link[]; updatedAt: number; versions: VersionView[]; press: PressView | null; lands: string | null; run: RunView | null }
 
 /** What the left pane shows: threads in Decide, Implementing, Review (those Dispatch sent) and Finish. */
 export function pane(): { rev: number; board: string | null; threads: DispatchThread[] } {
@@ -274,7 +274,7 @@ export function pane(): { rev: number; board: string | null; threads: DispatchTh
   const threads = q.tasks.all().flatMap((t): DispatchThread[] => {
     const stage = stageOf(t), p = last.get(t.id);
     if (stage !== "decide" && stage !== "implementing" && stage !== "finish" && !(stage === "review" && p)) return [];
-    return [{ id: t.id, title: t.title, stage, links: JSON.parse(t.links || "[]") as Link[], updatedAt: t.updated_at, versions: vs.get(t.id) ?? [],
+    return [{ id: t.id, title: t.title, stage, area: t.area ?? "work", links: JSON.parse(t.links || "[]") as Link[], updatedAt: t.updated_at, versions: vs.get(t.id) ?? [],
       press: p ? { kind: p.kind, stage: p.stage, version: p.version, at: p.at, sessionUrl: p.session_url } : null,
       lands: stage === "implementing" ? landsIn(p) : null, run: stage === "implementing" ? runView(runs, held.get(t.id)) : null }];
   });
