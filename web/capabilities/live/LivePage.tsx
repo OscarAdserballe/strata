@@ -68,6 +68,10 @@ export default function LivePage({ board, resource, scale = 1, onHeight }: LiveP
   const paint = () => { paintLiveMarks(engine, at.current, marksRef.current?.openMarkRef.current?.id); paintFolds(hostRef.current!); };
 
   const url = liveUrlOf({ bid: board, src });
+  // the last page shown stays up while the next one is looked up, so moving between threads never blanks the sheet
+  const lastUrl = useRef<string | null>(null);
+  if (url) lastUrl.current = url;
+  const showing = url ?? lastUrl.current;
   useLayoutEffect(paint, [url, marks.openMark?.id, scale]);
   // marks and replies repaint from the store and a layer switch in place, never by rendering what holds the page
   useEffect(() => {
@@ -81,7 +85,7 @@ export default function LivePage({ board, resource, scale = 1, onHeight }: LiveP
 
   return (
     <div className="livepage" ref={pageRef} onMouseDown={marks.onReaderDown} onClick={marks.onReaderClick}>
-      {url && src ? <HtmlSource engine={engine} url={url} scale={scale} /> : <p className="livepage-wait">Loading the page…</p>}
+      {showing ? <HtmlSource engine={engine} url={showing} scale={scale} /> : <p className="livepage-wait">Loading the page…</p>}
       {marks.confirm ? <PickConfirm at={marks.confirm} verb={PICK_LABELS[notesOnlyMode(pickMode.getSnapshot())]} onPress={marks.pressConfirm} /> : null}
     </div>
   );
