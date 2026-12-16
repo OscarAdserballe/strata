@@ -87,7 +87,7 @@ function Opened({ t, board, onClose }: { t: ArchivedTask; board: string | null; 
         </div></header>
       <div className="arc-body">
         <aside className="arc-hist"><h3>History</h3><History id={t.id} /></aside>
-        {t.lastPage && board ? <div className="ws-sheet"><LivePage key={t.lastPage} board={board} resource={t.lastPage} /></div> : <div className="ws-sheet arc-nopage"><p>No page was posted.</p></div>}
+        {t.lastPage && board ? <div className="ws-sheet"><LivePage board={board} resource={t.lastPage} /></div> : <div className="ws-sheet arc-nopage"><p>No page was posted.</p></div>}
       </div>
     </div>
   </div>;

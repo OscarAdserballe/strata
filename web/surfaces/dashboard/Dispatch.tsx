@@ -274,7 +274,7 @@ function Opened({ t, group, topics, onClose, onPick }: { t: DispatchThread; grou
       <div className="db-acts">{acts}</div>
     </header>
     <div className="ws-sheet">
-      {v && pane?.board ? <LivePage key={v.resourceId} board={pane.board} resource={v.resourceId} />
+      {v && pane?.board ? <LivePage board={pane.board} resource={v.resourceId} />
         : <div className="ws-blank"><p>{pane ? "Claude is preparing the first page." : "Loading…"}</p></div>}
     </div>
     <nav className="db-strip" aria-label={group.name}>

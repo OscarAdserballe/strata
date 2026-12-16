@@ -19,6 +19,9 @@ export interface HtmlHooks {
 // Owns one sandboxed iframe and the conversation with the bridge inside it; knows nothing of the room.
 export class HtmlEngine {
   private frame: HTMLIFrameElement | null = null;
+  /** the page on screen while `frame` draws itself behind it */
+  private leaving: HTMLIFrameElement | null = null;
+  private showBy: ReturnType<typeof setTimeout> | undefined;
   private url = "";
   private ready = false;
   private queued: ToPage[] = [];
@@ -40,20 +43,35 @@ export class HtmlEngine {
     // sent for this page while the frame it replaces was still up, since that one is about to go
     const asked = this.queued;
     const drawn = Object.values(this.drawn).filter((m) => !asked.some((a) => a.t === m.t));
+    // the page on screen stays there until the next one has drawn itself: swapping at once flashes a blank frame
+    const onScreen = this.frame && !this.frame.classList.contains("arriving") ? this.frame : this.leaving;
+    const keep = onScreen?.isConnected && onScreen.parentElement === host ? onScreen : null;
+    if (keep === this.frame) this.frame = null; else if (keep) this.leaving = null;
     this.close();
+    if (keep) { this.leaving = keep; keep.classList.add("leaving"); }
     this.queued = [...asked, ...drawn];
     const f = document.createElement("iframe");
     // no allow-same-origin: with it, the page could lift its own sandbox
     f.setAttribute("sandbox", "allow-scripts allow-popups allow-popups-to-escape-sandbox allow-modals allow-forms");
     f.setAttribute("allow", "fullscreen");
     f.setAttribute("title", "live page");
-    f.className = "html-frame";
+    f.className = "html-frame arriving";
     f.src = url;
     host.appendChild(f);
     this.frame = f; this.url = url;
+    this.showBy = setTimeout(() => this.show(f), 4000);
+  }
+
+  private show(f: HTMLIFrameElement): void {
+    if (this.frame !== f) return;
+    clearTimeout(this.showBy);
+    f.classList.remove("arriving");
+    this.leaving?.remove(); this.leaving = null;
   }
 
   close(): void {
+    clearTimeout(this.showBy);
+    this.leaving?.remove(); this.leaving = null;
     this.frame?.remove();
     this.frame = null; this.url = ""; this.ready = false; this.queued = [];
     for (const done of this.asks.values()) done(false);
@@ -109,6 +127,7 @@ export class HtmlEngine {
     const at = (b: Box): Box => { const r = f.getBoundingClientRect(); return { ...b, left: b.left + r.left, top: b.top + r.top }; };
     switch (m.t) {
       case "ready": { this.ready = true; const q = this.queued; this.queued = []; q.forEach((x) => this.post(x)); break; }
+      case "painted": this.show(f); break;
       case "sel": this.hooks.onSelect({ start: m.start, end: m.end, quote: m.quote, box: m.at ?? null, own: m.own }, at(m.box)); break;
       case "unsel": this.hooks.onSelect(null, null); break;
       case "here": this.hooks.onHere?.(m.quote ? { start: m.start, end: m.end, quote: m.quote } : null); break;
