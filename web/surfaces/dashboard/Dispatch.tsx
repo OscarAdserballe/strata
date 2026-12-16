@@ -71,7 +71,7 @@ export default function Dispatch() {
   const toggle = (id: string) => setMarked((m) => { const n = new Set(m); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const focusCard = (id: string | undefined) => { if (id) grid.current?.querySelector<HTMLElement>(`[data-card="${id}"] .db-open`)?.focus(); };
   const reorder = (key: string, by: number) => {
-    const next = moved(groups, key, by);
+    const next = moved(groups, key, by, order);
     if (next) dash.order(next).catch((e) => toast(StrataWhy(e, "groups not reordered"), 4200));
     return !!next;
   };

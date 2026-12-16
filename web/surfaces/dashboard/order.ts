@@ -9,6 +9,7 @@ export const inGroup = (a: DispatchThread, b: DispatchThread): number =>
 
 export interface Group { key: string; name: string; threads: DispatchThread[]; topic: boolean }
 export const UNSORTED = "Unsorted";
+export const MAX_ORDER = 200;
 export const STARRED = "★ Starred";
 export const topicOf = (t: DispatchThread): string => t.topic?.trim() || UNSORTED;
 const waited = (t: DispatchThread): number => t.versions[t.versions.length - 1]?.at ?? t.updatedAt;
@@ -31,12 +32,20 @@ export function grouped(threads: DispatchThread[], order: readonly string[] = []
   return starred.threads.length ? [starred, ...rest] : rest;
 }
 
-/** The topic names in their new order after moving one group by `by` places among the topic groups. */
-export function moved(groups: Group[], key: string, by: number): string[] | null {
-  const names = groups.filter((g) => g.topic).map((g) => g.name);
-  const i = groups.filter((g) => g.topic).findIndex((g) => g.key === key), j = i + by;
-  if (i < 0 || j < 0 || j >= names.length) return null;
-  const [n] = names.splice(i, 1);
-  names.splice(j, 0, n);
-  return names;
+/** The saved order after moving one shown group by `by` places: hidden topics keep their slots, and only the shown ones move. */
+export function moved(groups: Group[], key: string, by: number, saved: readonly string[] = []): string[] | null {
+  const shown = groups.filter((g) => g.topic);
+  const i = shown.findIndex((g) => g.key === key), j = i + by;
+  if (i < 0 || j < 0 || j >= shown.length) return null;
+  const next = shown.map((g) => g.name);
+  const [n] = next.splice(i, 1);
+  next.splice(j, 0, n);
+  const keys = new Set(shown.map((g) => g.key)), placed = new Set(saved.map((t) => t.toLowerCase()));
+  // a shown topic not yet placed sits above the placed ones, so it takes a slot there
+  const slots = [...shown.filter((g) => !placed.has(g.key)).map((g) => g.name), ...saved];
+  let k = 0;
+  const out = slots.map((t) => (keys.has(t.toLowerCase()) ? next[k++] : t));
+  // the server keeps at most MAX_ORDER names: the hidden ones lowest down give way first
+  for (let x = out.length - 1; out.length > MAX_ORDER && x >= 0; x--) if (!keys.has(out[x].toLowerCase())) out.splice(x, 1);
+  return out;
 }
