@@ -1,6 +1,6 @@
 import { sendJson } from "../../platform/http/http.ts";
 import { route, type Route } from "../../platform/router/router.ts";
-import { archive, createTask, padOf, patchTask, snapshot, taskView, writePad } from "./dashboard.ts";
+import { archive, createTask, orderOf, padOf, patchTask, snapshot, taskView, writeOrder, writePad } from "./dashboard.ts";
 import { dashboardRepo as q } from "./repo.ts";
 import { fireRoutine, recordRun, routineView, setRoutine, wake } from "./routine.ts";
 import { checkPress, checkSend, history, lastRuns, pane, pressLabel, pressThread, sendThread } from "./dispatch.ts";
@@ -42,6 +42,16 @@ export const dashboardRoutes: Route[] = [
     commit(() => {
       ifMatch(padOf().rev, padOf);
       return { status: 200, body: writePad(b.text) };
+    });
+  }, { receipt: "atomic" }),
+
+  // Dispatch's group order is one list written whole, like the notepad: a write on an older rev is a 409 carrying the current list.
+  route("PUT", "/api/dashboard/order", async ({ body, commit, ifMatch }) => {
+    const b = await body<{ topics?: unknown }>();
+    commit(() => {
+      ifMatch(orderOf().rev, orderOf);
+      writeOrder(b.topics);
+      return { status: 200, body: state() };
     });
   }, { receipt: "atomic" }),
 

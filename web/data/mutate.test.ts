@@ -288,6 +288,33 @@ test("409 with the current value: the store takes it, the op rebuilds itself onc
   await behind;
 });
 
+test("409 with a newer save of the same coalesce key waiting: the newer one goes over the new rev in its place, and both callers hear its answer", async () => {
+  const { m, sent, store, surfaced } = harness();
+  store.apply("order", 1, { topics: ["a", "b", "c"], rev: 1 }, "wire");
+  const move = (topics: string[]): Op => ({
+    label: "reorder", lanes: ["order"], coalesce: "order", method: "PUT", path: "/api/order", body: { topics },
+    base: () => store.get<{ rev: number }>("order")?.rev ?? 0,
+    optimistic: [{ key: "order", apply: (v: { rev: number }) => ({ ...v, topics }) }],
+    onConflict: (c) => ({ ...move(topics), base: () => c.rev }),
+  });
+  const first = m.mutate(move(["b", "a", "c"]));
+  const second = m.mutate(move(["b", "c", "a"]));
+  const behind = failure(m.mutate(op(["order"], { body: "stale", base: () => 1 })));
+  assert.equal(sent.length, 1, "the first move is on the wire, the second waits behind it");
+  sent[0].reply.resolve(answer(409, { error: "changed elsewhere", conflict: { rev: 4, value: { topics: ["c", "b", "a"], rev: 4 } } }));
+  await tick();
+  assert.equal((await behind).status, 409, "an unrelated whole-document op behind still fails");
+  assert.equal(sent.length, 2, "one request goes, not the older move retried and then the newer");
+  assert.deepEqual(JSON.parse(sent[1].req.body!), { topics: ["b", "c", "a"] }, "the newest order");
+  assert.equal(sent[1].req.headers["If-Match"], '"4"', "over the rev the 409 carried");
+  assert.deepEqual(store.get<{ topics: string[] }>("order")?.topics, ["b", "c", "a"], "the board shows the newest order throughout");
+  assert.deepEqual(surfaced.map((f) => f.label), ["save it"], "the reader is told nothing about the moves");
+  sent[1].reply.resolve(answer(200, { ok: 2 }));
+  assert.deepEqual(await first, { ok: 2 }, "the stood-down move's caller hears the answer to the one that replaced it");
+  assert.deepEqual(await second, { ok: 2 });
+  assert.deepEqual(m.pending(), []);
+});
+
 test("any other 4xx rolls the layers back, settles as failed and says why", async () => {
   for (const [status, body] of [[422, { error: "this Idempotency-Key was already used for a different request" }], [409, { error: "no conflict value" }], [404, {}]] as const) {
     const { m, sent, store, surfaced } = harness();

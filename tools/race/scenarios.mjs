@@ -2221,6 +2221,84 @@ const padTwoTabs = {
   },
 };
 
+// the other tab's reorder lands first, so this tab's first move is a 409 with its second queued: the newest order must win
+const dispatchOrderTwoTabs = {
+  name: "dispatch-order-two-tabs",
+  what: "two tabs reorder Dispatch's groups on a slow wire: the other tab's move lands first, this tab moves a group twice with its first move refused as stale; the server and both tabs end on this tab's last gesture",
+  checks: {
+    last: "the server's group order is the one this tab's last gesture showed",
+    quiet: "the reader is told nothing failed",
+    shown: "opened again, each tab shows the server's order",
+  },
+  async run(t) {
+    const tag = `${t.seed}-${Date.now().toString(36)}`;
+    const [X, Y, Z] = ["Xray", "Yankee", "Zulu"].map((n) => `${n} ${tag}`);
+    for (const topic of [X, Y, Z]) {
+      const id = `t_ord${topic[0]}${t.seed}${Date.now().toString(36)}`.replace(/[^A-Za-z0-9_]/g, "");
+      await t.api("/api/dashboard/tasks", "POST", { id, title: `Race order ${topic}`, body: "Grouped.", area: "work" });
+      await t.api(`/api/dashboard/tasks/${id}`, "PATCH", { topic });
+      await t.api(`/api/dashboard/tasks/${id}/send`, "POST", {});
+    }
+    const rev = (await t.api("/api/dashboard/dispatch")).order.rev;
+    const put = await fetch(`${t.base}/api/dashboard/order`, { method: "PUT", body: JSON.stringify({ topics: [X, Y, Z] }),
+      headers: { "Content-Type": "application/json", "If-Match": `"${rev}"`, "Idempotency-Key": `race-order-${tag}` } });
+    if (!put.ok) throw new Error(`seeding the order → ${put.status}`);
+    const isOrder = (e) => e.write && e.path === "/api/dashboard/order";
+    const page = await t.open({ latency: true });
+    const { page: other, net: otherNet } = await t.tab({ latency: true });
+    const mine = (p) => p.evaluate((names) => [...document.querySelectorAll(".db-group h2")].map((h) => h.textContent).filter((n) => names.includes(n)), [X, Y, Z]);
+    const shows = (p, want) => p.waitForFunction(({ names, want }) => [...document.querySelectorAll(".db-group h2")].map((h) => h.textContent).filter((n) => names.includes(n)).join("|") === want.join("|"), { names: [X, Y, Z], want });
+    const move = async (p, name, key) => { await p.getByRole("button", { name: `Move ${name}`, exact: true }).focus(); await p.keyboard.press(key); };
+    for (const p of [page, other]) { await p.goto(`${t.base}/dispatch`); await shows(p, [X, Y, Z]); }
+    await t.net.idle(400);
+    await otherNet.idle(400);
+    await page.evaluate(() => {
+      const said = (window.__raceToasts = []);
+      new MutationObserver(() => { for (const el of document.querySelectorAll(".dash-toast")) said.push(el.textContent); }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
+    // the other tab's move reaches the server first; its answer is held so that tab learns nothing yet
+    const theirs = otherNet.hold(isOrder);
+    await move(other, Z, "Alt+ArrowUp");
+    await theirs.arrived(1);
+    // this tab moved X down over the order it loaded: refused, and held while it moves X down again
+    const refused = t.net.hold(isOrder);
+    await move(page, X, "Alt+ArrowDown");
+    await shows(page, [Y, X, Z]);
+    await refused.arrived(1);
+    await move(page, X, "Alt+ArrowDown");
+    await shows(page, [Y, Z, X]);
+    const last = await mine(page);
+    refused.release();
+    await page.evaluate(() => window.__strataSettled?.());
+    theirs.release();
+    await t.net.idle(600);
+    await otherNet.idle(600);
+    const writes = t.net.entries.filter(isOrder);
+    t.say(`this tab's order writes: ${writes.map((e) => `${e.status ?? e.outcome} ${JSON.stringify(e.body?.topics?.filter((n) => [X, Y, Z].includes(n)))}`).join(", ")}`);
+    if (writes[0]?.status !== 409) throw new Error(`this tab's first move answered ${writes[0]?.status ?? "nothing"}, not 409 — the race this scenario is about did not happen`);
+    const until = performance.now() + GRACE_MS;
+    let held = [];
+    for (;;) {
+      held = JSON.parse(t.sql("SELECT topics FROM dashboard_order WHERE id = 1")[0]?.topics ?? "[]").filter((n) => [X, Y, Z].includes(n));
+      if (held.join("|") === last.join("|") || performance.now() > until) break;
+      await sleep(250);
+    }
+    t.check("last", held.join("|") === last.join("|"), `server ${held.join(" · ")}, last gesture ${last.join(" · ")}`);
+    const toasts = await page.evaluate(() => [...new Set(window.__raceToasts)]);
+    t.check("quiet", !toasts.some((x) => /not reordered/.test(x)), toasts.join(" | "));
+    const seen = [];
+    for (const p of [page, other]) {
+      await p.reload();
+      await p.locator(".db-group h2").first().waitFor();
+      const by = performance.now() + GRACE_MS;
+      let now = [];
+      while (performance.now() < by) { now = await mine(p); if (now.join("|") === held.join("|")) break; await sleep(200); }
+      seen.push(now);
+    }
+    t.check("shown", seen.every((now) => now.join("|") === held.join("|")), `the tabs show ${seen.map((x) => x.join(" · ")).join(" / ")}`);
+  },
+};
+
 // the wire is cut under the page: every /api request fails until it is joined again, as on a plane
 async function cuttable(page) {
   const wire = { cut: false };
@@ -2504,4 +2582,4 @@ const offlineCards = {
 };
 
 export const scenarios = [highlightDuringRefresh, planDoubleMove, drillGrades, reviewGrades, pageDeleteSource, pageDeleteLastSource, sourceDeleteUndo, chatSwitch, sourceRename503, keepsToggle,
-  planThreeMoves, unitDateTwice, markNoteDelete, captureLostAnswer, shareLostAnswer, captureCancelAgain, captureCancelLost, captureCancelLanded, captureTitleDrift, chatStreamCut, cardEditLost, authoredTwice, planPurposeLate409, imageUploadLate, agentResend, agentRevise, pageStateSaves, liveNotes, liveNoteRemove, noteReplies, selectionCard, resplitRaces, dashboardTriage, dashboardWrites, dashboardAdd, dashboardTyping, dispatchPress, dispatchNewThread, padTwoTabs, offlineThenSync, offlineCardEdit, distilKeepLost, offlineCards];
+  planThreeMoves, unitDateTwice, markNoteDelete, captureLostAnswer, shareLostAnswer, captureCancelAgain, captureCancelLost, captureCancelLanded, captureTitleDrift, chatStreamCut, cardEditLost, authoredTwice, planPurposeLate409, imageUploadLate, agentResend, agentRevise, pageStateSaves, liveNotes, liveNoteRemove, noteReplies, selectionCard, resplitRaces, dashboardTriage, dashboardWrites, dashboardAdd, dashboardTyping, dispatchPress, dispatchNewThread, padTwoTabs, dispatchOrderTwoTabs, offlineThenSync, offlineCardEdit, distilKeepLost, offlineCards];

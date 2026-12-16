@@ -58,10 +58,13 @@ jobs:
           tools/preview.sh > /tmp/strata-preview.log 2>&1 &
           preview_pid=$!
           trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
-          for _ in $(seq 1 100); do
-            curl -fsS http://127.0.0.1:8804/api/boards | grep -q 'The Discipline of Repetition' && break
+          # preview.sh prints its address once demo-seed has finished; the book board exists long before its PDF is in
+          for _ in $(seq 1 300); do
+            grep -q '→ http://127.0.0.1:8804' /tmp/strata-preview.log && break
+            kill -0 "$preview_pid" 2>/dev/null || { cat /tmp/strata-preview.log; exit 1; }
             sleep 0.2
           done
+          grep -q '→ http://127.0.0.1:8804' /tmp/strata-preview.log || { echo "the preview room was not seeded within a minute"; cat /tmp/strata-preview.log; exit 1; }
           node tools/smoke-all.mjs http://127.0.0.1:8804 --shard ${{ matrix.shard }}/2 || { sed -n '1,240p' /tmp/strata-preview.log; exit 1; }
           if [ "${{ matrix.shard }}" = 2 ]; then
             node tools/pdf-scroll-check.mjs http://127.0.0.1:8804 chromium

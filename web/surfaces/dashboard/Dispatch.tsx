@@ -10,39 +10,21 @@ import { age, hm, NotesSwitch } from "./parts.tsx";
 import NewThread from "./NewThread.tsx";
 import History, { RunLink } from "./History.tsx";
 import Archive from "./Archive.tsx";
-import { inGroup } from "./order.ts";
+import { grouped, moved, topicOf, UNSORTED, type Group } from "./order.ts";
 
 type Act = "send" | "todo" | "thinking" | "drop" | "archive";
-interface Group { key: string; name: string; threads: DispatchThread[] }
 
 const latest = (t: DispatchThread): DispatchVersion | null => t.versions[t.versions.length - 1] ?? null;
 const label = (v: DispatchVersion): string => `v${v.n}${v.landed === "review" ? " · built" : v.landed === "finish" || v.landed === "done" ? " · finish" : ""}`;
 const star = (t: DispatchThread): void => { dash.star(t.id, !t.starredAt).catch((e) => toast(StrataWhy(e, "not starred"), 4200)); };
 const notes = (n: number): string => (n ? `${n} note${n === 1 ? "" : "s"}` : "no notes");
 const withClaude = (t: DispatchThread): boolean => t.stage === "implementing";
-const waited = (t: DispatchThread): number => latest(t)?.at ?? t.updatedAt;
-const UNSORTED = "Unsorted";
-const topicOf = (t: DispatchThread): string => t.topic?.trim() || UNSORTED;
 const typing = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]:not([contenteditable=false])");
 const bare = (e: KeyboardEvent) => !e.metaKey && !e.ctrlKey && !e.altKey && !typing(e.target);
 
 /** What a key may do to a thread where it stands. */
 const ALLOWED: Record<string, Act[]> = { decide: ["send", "todo", "thinking", "drop"], review: ["send", "todo", "thinking", "drop"], finish: ["archive", "todo", "thinking", "drop"] };
 const may = (t: DispatchThread, a: Act): boolean => (ALLOWED[t.stage] ?? []).includes(a);
-
-/** One group per topic, the one with the newest page first and Unsorted last; a thread with Claude stays in its group, greyed. */
-export function grouped(threads: DispatchThread[]): Group[] {
-  const map = new Map<string, Group & { last: number }>();
-  for (const t of [...threads].sort(inGroup)) {
-    const name = topicOf(t), key = name.toLowerCase();
-    const g = map.get(key) ?? { key, name, threads: [], last: 0 };
-    g.threads.push(t);
-    g.last = Math.max(g.last, waited(t));
-    map.set(key, g);
-  }
-  const unsorted = (g: Group) => (g.name === UNSORTED ? 1 : 0);
-  return [...map.values()].sort((a, b) => unsorted(a) - unsorted(b) || b.last - a.last).map(({ last: _l, ...g }) => g);
-}
 
 /** The line above the sheet: whose page, which version, and what it answers. */
 export function caption(t: DispatchThread, v: DispatchVersion): string {
@@ -76,7 +58,10 @@ export default function Dispatch() {
   const [archive, setArchive] = useState(archiveLinked);
   const grid = useRef<HTMLDivElement>(null);
   const threads = pane?.threads ?? [];
-  const groups = useMemo(() => grouped(threads), [threads]);
+  const order = pane?.order?.topics;
+  const groups = useMemo(() => grouped(threads, order), [threads, order]);
+  const topics = useMemo(() => [...new Set(threads.map((t) => t.topic?.trim()).filter((x): x is string => !!x))], [threads]);
+  const [drag, setDrag] = useState<string | null>(null);
   const flat = useMemo(() => groups.flatMap((g) => g.threads), [groups]);
   const sel = flat.filter((t) => marked.has(t.id));
   const forYou = threads.filter((t) => !withClaude(t)).length;
@@ -85,6 +70,16 @@ export default function Dispatch() {
 
   const toggle = (id: string) => setMarked((m) => { const n = new Set(m); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const focusCard = (id: string | undefined) => { if (id) grid.current?.querySelector<HTMLElement>(`[data-card="${id}"] .db-open`)?.focus(); };
+  const reorder = (key: string, by: number) => {
+    const next = moved(groups, key, by, order);
+    if (next) dash.order(next).catch((e) => toast(StrataWhy(e, "groups not reordered"), 4200));
+    return !!next;
+  };
+  const dropOn = (key: string) => {
+    const ts = groups.filter((g) => g.topic), from = ts.findIndex((g) => g.key === drag), to = ts.findIndex((g) => g.key === key);
+    setDrag(null);
+    if (from >= 0 && to >= 0 && from !== to) reorder(ts[from].key, to - from);
+  };
 
   useEffect(() => {
     if (open) return;
@@ -121,7 +116,7 @@ export default function Dispatch() {
   const was = useRef<string | null>(null);
   useEffect(() => { if (!open && was.current) focusCard(was.current); was.current = open; }, [open]);
 
-  if (opened && group) return <Opened t={opened} group={group} topics={groups.map((g) => g.name).filter((n) => n !== UNSORTED)} onClose={() => setOpen(null)} onPick={setOpen} />;
+  if (opened && group) return <Opened t={opened} group={group} topics={topics} onClose={() => setOpen(null)} onPick={setOpen} />;
 
   return (
     <div className="db" ref={grid}>
@@ -132,10 +127,21 @@ export default function Dispatch() {
         <div className="db-new"><NewThread /></div>
       </div>
       {pane && !threads.length ? <p className="db-none">Nothing in Dispatch. Send a thread from to-do, or write one with <kbd>n</kbd>.</p> : null}
-      {groups.map((g) => <section key={g.key} className="db-group" aria-label={g.name}>
-        <header><h2>{g.name}</h2><span>{g.threads.length} {g.threads.length === 1 ? "thread" : "threads"}</span></header>
+      {groups.map((g) => <section key={g.key} className={"db-group" + (g.topic ? "" : g.name === UNSORTED ? " unsorted" : " stars") + (drag === g.key ? " dragging" : "")} aria-label={g.name}
+        onDragOver={g.topic && drag ? (e) => e.preventDefault() : undefined} onDrop={g.topic && drag ? (e) => { e.preventDefault(); dropOn(g.key); } : undefined}>
+        <header>
+          {g.topic ? <button className="db-grip" draggable aria-label={`Move ${g.name}`} title="Drag, or Alt+↑/↓, to move this group"
+            onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", g.name); setDrag(g.key); }} onDragEnd={() => setDrag(null)}
+            onKeyDown={(e) => {
+              if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+              e.preventDefault();
+              const key = g.key;
+              if (reorder(key, e.key === "ArrowUp" ? -1 : 1)) requestAnimationFrame(() => grid.current?.querySelector<HTMLElement>(`[data-group="${CSS.escape(key)}"]`)?.focus());
+            }} data-group={g.key}>⋮⋮</button> : null}
+          <h2>{g.name}</h2><span>{g.threads.length} {g.threads.length === 1 ? "thread" : "threads"}</span>
+        </header>
         <div className="db-grid">
-          {g.threads.map((t) => <Card key={t.id} t={t} on={marked.has(t.id)} onOpen={() => setOpen(t.id)} onMark={() => toggle(t.id)} />)}
+          {g.threads.map((t) => <Card key={t.id} t={t} home={g.topic || g.name === UNSORTED ? null : topicOf(t)} on={marked.has(t.id)} onOpen={() => setOpen(t.id)} onMark={() => toggle(t.id)} />)}
         </div>
       </section>)}
       <div className="db-folds">
@@ -155,7 +161,7 @@ export default function Dispatch() {
   );
 }
 
-function Card({ t, on, onOpen, onMark }: { t: DispatchThread; on: boolean; onOpen(): void; onMark(): void }) {
+function Card({ t, home, on, onOpen, onMark }: { t: DispatchThread; home: string | null; on: boolean; onOpen(): void; onMark(): void }) {
   const v = latest(t), claude = withClaude(t);
   const chip = claude ? "With Claude" : t.stage === "review" ? "Built" : t.stage === "finish" ? "Finished" : "To decide";
   const pressed = !t.press ? "" : t.press.stage === "finish" ? "reopened" : "sent";
@@ -165,7 +171,7 @@ function Card({ t, on, onOpen, onMark }: { t: DispatchThread; on: boolean; onOpe
       <span className="db-m">{chip ? <i className={"db-chip " + t.stage}>{chip}</i> : null}{meta}</span>
       <span className="db-t">{t.title}</span>
       {v?.heard ? <span className="db-h">{v.heard}</span> : null}
-      <span className="db-f">{t.tags?.length ? <span className="db-tags">{t.tags.map((x) => <i key={x}>{x}</i>)}</span> : null}{v ? `${label(v)} · ${notes(v.notes)}` : "first page coming"}</span>
+      <span className="db-f">{home ? <span className="db-home">{home}</span> : null}{t.tags?.length ? <span className="db-tags">{t.tags.map((x) => <i key={x}>{x}</i>)}</span> : null}{v ? `${label(v)} · ${notes(v.notes)}` : "first page coming"}</span>
     </button>
     <button className="db-star" aria-pressed={!!t.starredAt} aria-label={t.starredAt ? "Unstar" : "Star"} title="Star (*)" onClick={() => star(t)}>{t.starredAt ? "★" : "☆"}</button>
     {claude ? null : <button className="db-tick" aria-pressed={on} aria-label={on ? "Unmark" : "Mark"} title="Mark (x)" onClick={onMark} />}

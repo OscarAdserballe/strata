@@ -353,6 +353,11 @@ a.run{color:var(--d-link)}
 .db-group{margin-top:22px}
 .db-group header{display:flex;align-items:baseline;gap:10px;margin-bottom:10px}
 .db-group h2{margin:0;font:600 20px/1.2 var(--serif);color:var(--d-ink)}
+.db-group.stars h2{color:#9a6b00}
+.db-group.dragging{opacity:.45}
+.db-grip{align-self:center;font-size:13px;letter-spacing:-2px;color:var(--d-faint);cursor:grab;padding:0 4px;border-radius:4px}
+.db-grip:hover,.db-grip:focus-visible{color:var(--d-ink)}
+.db-home{font-size:10.5px;color:#9a6b00;margin-right:7px}
 .db-group header span{font-size:13px;color:var(--d-mute)}
 .db-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
 .db-card{position:relative;display:flex;background:#fff;border-radius:10px;box-shadow:var(--d-lift);border:2px solid transparent;transition:border-color .12s,box-shadow .12s}

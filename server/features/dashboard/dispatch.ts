@@ -7,7 +7,7 @@ import { agentRepo as a } from "../agent/repo.ts";
 import { htmlSource, prepareSource, writeSource, type PreparedSource } from "../sources/ingest.ts";
 import { bytesOf } from "../sources/blobs.ts";
 import { htmlProblems } from "../sources/check-html.ts";
-import { DashError, stageOf } from "./dashboard.ts";
+import { DashError, orderOf, stageOf } from "./dashboard.ts";
 import { dashboardRepo as q, type ClaimRow, type PressRow, type RunRow, type TaskRow, type VersionRow } from "./repo.ts";
 import type { Link } from "./dashboard.ts";
 
@@ -259,7 +259,7 @@ export interface RunView { at: number; tag: string; sessionUrl: string | null }
 export interface DispatchThread { id: string; title: string; stage: string; area: string; topic: string | null; tags: string[]; starredAt: number | null; links: Link[]; updatedAt: number; versions: VersionView[]; press: PressView | null; lands: string | null; run: RunView | null }
 
 /** What the left pane shows: threads in Decide, Implementing, Review (those Dispatch sent) and Finish. */
-export function pane(): { rev: number; board: string | null; threads: DispatchThread[] } {
+export function pane(): { rev: number; board: string | null; threads: DispatchThread[]; order: { topics: string[]; rev: number } } {
   const counts = new Map(q.noteCounts.all().map((r) => [r.resource_id, r.n]));
   const runs = runsById(), at = now();
   const vs = new Map<string, VersionView[]>();
@@ -278,7 +278,7 @@ export function pane(): { rev: number; board: string | null; threads: DispatchTh
       press: p ? { kind: p.kind, stage: p.stage, version: p.version, at: p.at, sessionUrl: p.session_url } : null,
       lands: stage === "implementing" ? landsIn(p) : null, run: stage === "implementing" ? runView(runs, held.get(t.id)) : null }];
   });
-  return { rev: q.dashRev.get()!.rev, board: dispatchBoardId(), threads };
+  return { rev: q.dashRev.get()!.rev, board: dispatchBoardId(), threads, order: orderOf() };
 }
 
 // ---------- a thread's history ----------
