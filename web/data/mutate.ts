@@ -7,7 +7,7 @@ import { needsWire } from "./offline-coverage.ts";
    - Lanes keep order: an op starts when it heads every lane it names; a failed head holds its lanes.
    - One key per op, minted once and reused on every retry and on the pagehide flush.
    - 2xx confirms; a lost answer, deadline, 408/425/429 or 5xx is retried with backoff, paused while offline.
-   - A 409 hands its value to the store and may rebuild the op once; any other 4xx rolls back.
+   - A 409 hands its value to the store and may rebuild the op once (or a newer save of the same coalesce key, which wins); any other 4xx rolls back.
    - A held op paints at once and waits holdMs before it may leave, so withdraw(key) can take it back unsent. */
 
 export interface Conflict { rev: number; value: unknown }
@@ -415,16 +415,32 @@ export class Mutator {
     for (const w of waiters) w.reject(e);
   }
 
-  /** 409: the store takes the current value; whole-document ops queued behind fail rather than overwrite it. */
+  /** 409: the store takes the current value; whole-document ops queued behind fail, but a newer save with its coalesce key goes in its place. */
   private conflicted(item: Item, answer: SendAnswer, conflict: Conflict): void {
     const take = item.op.takeConflict;
     if (take) this.d.store.patch(take.key, conflict.rev, (held) => take.fold(held, conflict), { epoch: answer.epoch, ordered: take.rev ?? true });
-    for (const stale of this.behind(item)) if (stale.op.base) this.fail(stale, this.refusal(answer));
-    const next = ++item.conflicts < 2 ? item.op.onConflict?.(conflict, answer.epoch) ?? null : null;
-    if (!next) return this.fail(item, this.refusal(answer));
-    this.rebuild(item, next as Op<unknown>, true);
+    const behind = this.behind(item);
+    const newer = item.op.coalesce ? behind.find((i) => i.op.coalesce === item.op.coalesce && !i.sent && i.op.onConflict) : undefined;
+    for (const stale of behind) if (stale !== newer && stale.op.base) this.fail(stale, this.refusal(answer));
+    const head = newer ?? item;
+    const next = ++head.conflicts < 2 ? head.op.onConflict?.(conflict, answer.epoch) ?? null : null;
+    if (!next) {
+      if (newer) this.fail(newer, this.refusal(answer));
+      return this.fail(item, this.refusal(answer));
+    }
+    this.rebuild(head, next as Op<unknown>, true);
+    if (newer) this.supersede(item, newer);
     this.changed();
     this.pump();
+  }
+
+  /** The older save stands down for a newer one of the same document: its callers hear the newer answer, as when coalesced. */
+  private supersede(item: Item, by: Item): void {
+    by.waiters.push(...item.waiters);
+    item.waiters = [];
+    this.unpaint(item);
+    this.d.store.settle(item.id, null);
+    this.finish(item);
   }
 
   private fail(item: Item, error: SaveError): void {
