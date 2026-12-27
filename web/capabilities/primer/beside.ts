@@ -1,27 +1,16 @@
-// Whether a source's primer stands beside it, and which face it shows: g flips it from the room's keys.
+// Whether a source's primer stands beside it: g flips it from the room's keys.
 import { useSyncExternalStore } from "react";
 
-export type BesideFace = "tree" | "page";
-interface Beside { on: boolean; face: BesideFace }
-
 const KEY = "strata.primerBeside";
-const read = (): Beside => {
-  try { const v = JSON.parse(localStorage.getItem(KEY) || "null"); if (v && typeof v.on === "boolean") return { on: v.on, face: v.face === "page" ? "page" : "tree" }; } catch { /* private mode */ }
-  return { on: true, face: "tree" };
-};
-let state: Beside | null = null;
-const now = (): Beside => (state ??= read());
+const read = (): boolean => { try { return localStorage.getItem(KEY) !== "off"; } catch { return true; } };
+let state: boolean | null = null;
+const now = (): boolean => (state ??= read());
 const listeners = new Set<() => void>();
 const subscribe = (cb: () => void) => { listeners.add(cb); return () => { listeners.delete(cb); }; };
-function set(patch: Partial<Beside>): void {
-  const next = { ...now(), ...patch };
-  if (next.on === now().on && next.face === now().face) return;
-  state = next;
-  try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* private mode */ }
+
+export function toggleBeside(): void {
+  state = !now();
+  try { localStorage.setItem(KEY, state ? "on" : "off"); } catch { /* private mode */ }
   for (const l of listeners) l();
 }
-
-export const toggleBeside = (): void => set({ on: !now().on });
-export const setBesideFace = (face: BesideFace): void => set({ face });
-export const closeBeside = (): void => set({ on: false });
-export const useBeside = (): Beside => useSyncExternalStore(subscribe, now, now);
+export const useBeside = (): boolean => useSyncExternalStore(subscribe, now, now);

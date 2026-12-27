@@ -33,8 +33,8 @@ function PlanInfo({ plan }: { plan: PrimerPlan }) {
 }
 
 function BesideToggle() {
-  const { on } = useBeside();
-  return <button className={"rbar-primer beside" + (on ? " on" : "")} aria-pressed={on} title={on ? "put the tree and primer away (g)" : "the tree or the primer beside the paper (g)"} onClick={toggleBeside}>
+  const on = useBeside();
+  return <button className={"rbar-primer beside" + (on ? " on" : "")} aria-pressed={on} title={on ? "put the primer away (g)" : "the primer beside the paper (g)"} onClick={toggleBeside}>
     <svg viewBox="0 0 16 12" width="11" height="8" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden="true"><rect x=".7" y=".7" width="14.6" height="10.6" rx="1.6" /><path d="M6 .7v10.6" />{on ? <path d="M2.4 3.5h2M2.4 6h2M2.4 8.5h2" /> : null}</svg> beside</button>;
 }
 

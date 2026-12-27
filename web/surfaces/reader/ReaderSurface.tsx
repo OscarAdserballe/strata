@@ -72,8 +72,6 @@ export interface ReaderSurfaceProps {
   room: DrillBoardSide;
   onHome: boolean;
   openSection: { id: string } | null;
-  /** opens another source of this board, e.g. a primer full width */
-  onOpenSource?: (rid: string) => void;
 }
 function DrillGradeAlert() {
   const s = useSyncExternalStore(grades.subscribe, grades.getSnapshot);
@@ -150,10 +148,10 @@ export default function ReaderSurface(props: ReaderSurfaceProps) {
   const mode = useSyncExternalStore(pickMode.subscribe, pickMode.getSnapshot);
   const columnUp = solo || !!composer || (!!card && editing === card.id) || !!deckError || (!src && !onHome) || onHome;
   const bare = !columnUp;
-  const beside = useBeside();
-  const primed = !!src && src.kind === "pdf" && !!src.primer?.id;
-  const primerSrc = primed ? (board?.resources || []).find((r: ResourceMeta) => r.id === src!.primer!.id) ?? null : null;
-  const besideUp = primed && beside.on && bare && !solo && !onHome && !showTree;
+  const besideOn = useBeside();
+  const primerId = src?.kind === "pdf" ? src.primer?.id : null;
+  const primerSrc = primerId ? board?.resources?.find((r: ResourceMeta) => r.id === primerId) ?? null : null;
+  const besideUp = !!primerSrc && besideOn && bare && !showTree;
   return (
     <>
       {/* minWidth comes along so the stylesheet's 380px floor yields exactly when the clamp does */}
@@ -188,8 +186,7 @@ export default function ReaderSurface(props: ReaderSurfaceProps) {
       {solo ? null : <FoldSays />}
 
       {overlays(column, { qDeck, qGroups, solo, decks, emptyColumn: !card && !deckError && !solo })}
-      {besideUp && activeId ? <PrimerBeside board={activeId} src={src!} tree={openSection ? trees[openSection.id] : null} treeReady={!!openSection && board?.trees?.[openSection.id]?.status === "ready"} cards={drill.cards} primer={primerSrc} atPage={chapters.atPage} width={splitW} scale={props.ui * ROOM}
-        onClaim={(at, then) => void tree.jumpToClaim(at, then)} onOpenNote={(id) => void tree.openNote(id)} onCards={tree.goToCard} onOpenPrimer={() => { if (primerSrc) props.onOpenSource?.(primerSrc.id); }} /> : null}
+      {besideUp && activeId ? <PrimerBeside board={activeId} primer={primerSrc!} width={splitW} scale={props.ui * ROOM} /> : null}
       {!solo && (!bare || besideUp) ? <div className="split" onPointerDown={startSplit} title="drag to resize"><i /></div> : null}
 
       <div className="pagewrap" style={solo ? { display: "none" } : undefined}>

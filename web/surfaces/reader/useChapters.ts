@@ -23,7 +23,7 @@ export function useChapters(reader: ChapterReader, { activeId, pairIdx, src, sec
   const [atPage, setAtPage] = useState(0);
   useEffect(() => {
     const sc = pageRef.current;
-    if (!sc || !src || src.kind !== "pdf") { setAtPage(0); return; }
+    if (!sc || !src || src.kind !== "pdf" || sectionsHere.length < 2) { setAtPage(0); return; }
     let t: ReturnType<typeof setTimeout> | undefined;
     const look = () => {
       const slides = sc.querySelectorAll<HTMLElement>(".slide");

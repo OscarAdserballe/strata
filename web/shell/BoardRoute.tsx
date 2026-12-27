@@ -271,7 +271,6 @@ export default function BoardRoute() {
           composer={roomComposer} cardWork={cardWork ?? null} onGenerate={onGenerate}
           onMintOpen={mintOpenCard} onBench={toggleKeeps} onBenchWarm={warmKeeps}
           source={sourceRoom} held={reader} room={drillRoom} onHome={onHome} openSection={openSection}
-          onOpenSource={(rid: string) => { if (activeId) void openBoard(activeId, rid); }}
           overlays={(col, d) => <>
         <BoardSurface boardId={activeId} board={board} title={boardTitle} decks={d.decks} pairs={pairs} pairIdx={pairIdx}
           qDeck={d.qDeck} qGroups={d.qGroups} solo={d.solo} driftSection={col.chapters.driftSection} deskHome={deskHome(d.emptyColumn)}
