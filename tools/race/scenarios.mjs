@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { pick } from "./network.mjs";
+import { callBar } from "../settled.mjs";
 
 // mirrors bareName in web/shell/added.ts: the project page lists a file without its extension
 const shownName = (f) => { const m = /^(.+?)\.(pdf|md|markdown|txt|html?|epub)$/i.exec(f.trim()); return m ? m[1].replace(/_+/g, " ").replace(/\s+/g, " ").trim() || f : f; };
@@ -60,6 +61,7 @@ async function proseShown(page, sentence) {
 }
 // the reader bar's mode: what letting go of picked words does (Highlight, Note, Ask or Card)
 async function inMode(page, mode) {
+  await callBar(page);
   await page.locator(".rbar .pick-modes").getByRole("radio", { name: mode, exact: true }).click({ timeout: 10_000 });
 }
 // picks the words on the page and opens a question under them: the fold's line, ready to type in
@@ -941,6 +943,7 @@ const shareLostAnswer = {
     const menu = page.locator(".rbar .rbar-dots");
     const item = (name) => page.locator(".rbar button").filter({ has: page.locator("b", { hasText: name }) });
     const shared = item("Copy share link");
+    await callBar(page);
     await menu.click();
     let presses = 0;
     for (; presses < 3 && !(await shared.count()); presses++) {

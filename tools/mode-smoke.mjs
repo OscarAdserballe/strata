@@ -1,6 +1,7 @@
 // The reader bar's Read / Highlight / Note / Ask / Card decides what picking words, or tapping a bare highlight, does; no button pops up between.
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { callBar } from "./settled.mjs";
 
 const base = process.argv[2] || "http://127.0.0.1:8804";
 const api = async (path, method = "GET", body) => {
@@ -46,6 +47,7 @@ try {
     await page.mouse.move(box.x + 180, box.y + 10, { steps: 6 }); await page.mouse.up();
   };
   const mode = (name) => page.locator(".rbar .pick-modes").getByRole("radio", { name, exact: true });
+  const pick = async (name) => { await callBar(page); await mode(name).click(); };
   const shut = () => page.locator(".fold .fold-shut").first().click({ timeout: 2000 }).catch(() => {});
   await para("Highlight words").waitFor({ timeout: 15000 });
 
@@ -57,7 +59,7 @@ try {
   let release;
   const held = new Promise((r) => { release = r; });
   await page.route(`**/api/boards/${board.id}/marks`, async (route) => { if (route.request().method() === "POST") await held; await route.continue(); });
-  await mode("Highlight").click();
+  await pick("Highlight");
   await drag("Highlight words");
   await page.locator(".page-col.prose .mk[data-mark]").first().waitFor({ timeout: 1000 });
   release();
@@ -66,7 +68,7 @@ try {
   assert.equal(await page.locator(OLD).count(), 0, "no menu or chips in Highlight mode");
   console.log("✓ Highlight: letting go paints the mark before it is saved, with no menu or chips");
 
-  await mode("Note").click();
+  await pick("Note");
   await drag("Note words");
   const editor = page.locator(".fold .fi-edit");
   await editor.waitFor({ timeout: 3000 });
@@ -75,7 +77,7 @@ try {
   await until(async () => (await marksNow()).find((m) => m.quote.startsWith("Note"))?.note === "Typed at once", "the note was saved as typed");
   console.log("✓ Note: letting go opens the note, and typing goes straight in");
 
-  await mode("Ask").click();
+  await pick("Ask");
   await drag("Ask words");
   await page.locator(".fold .fi.asked .fi-q").waitFor({ timeout: 3000 });
   assert.equal((await marksNow()).filter((m) => m.quote.startsWith("Ask")).length, 0, "asking leaves no highlight");
@@ -83,7 +85,7 @@ try {
   console.log("✓ Ask: letting go opens a question under the words, with no highlight");
 
   await shut();
-  await mode("Card").click();
+  await pick("Card");
   await drag("Card words");
   const draft = page.locator(".fold .fi.draft");
   await draft.waitFor({ timeout: 3000 });
@@ -92,7 +94,7 @@ try {
   console.log("✓ Card: letting go opens a card under the words");
 
   await shut();
-  await mode("Read").click();
+  await pick("Read");
   await drag("Read words");
   await page.waitForTimeout(500);
   assert.equal(await page.locator(`${OLD}, .pickconfirm`).count(), 0, "Read offers nothing over picked words");
@@ -102,16 +104,16 @@ try {
 
   // a bare highlight tapped does what the mode does: Ask asks, Card writes a card, the rest open its note with remove
   await page.mouse.click(30, 450);
-  await mode("Highlight").click();
+  await pick("Highlight");
   await drag("Tapped words");
   const tapped = await until(async () => (await marksNow()).find((m) => m.quote.startsWith("Tapped")), "the tapped words were marked");
   const tap = () => page.locator(`.mk[data-mark="${tapped.id}"]`).first().click();
-  await mode("Ask").click();
+  await pick("Ask");
   await tap();
   await page.locator(".fold .fi.asked .fi-q").waitFor({ timeout: 3000 });
   await page.keyboard.press("Escape");
   await shut();
-  await mode("Card").click();
+  await pick("Card");
   await tap();
   await draft.waitFor({ timeout: 3000 });
   await page.keyboard.press("Escape");
@@ -119,7 +121,7 @@ try {
   assert.equal(await page.locator(OLD).count(), 0, "a tap brings up no chips");
   console.log("✓ a highlight tapped in Ask asks, and in Card writes a card, at its words");
 
-  await mode("Read").click();
+  await pick("Read");
   await tap();
   await editor.waitFor({ timeout: 3000 });
   await page.locator(".fold .fi-rm").dispatchEvent("mousedown");
@@ -127,7 +129,7 @@ try {
   assert.equal(await page.locator(`.mk[data-mark="${tapped.id}"]`).count(), 0, "…and from the page");
   console.log("✓ a highlight tapped in Read opens its note, and remove there takes it back");
 
-  await mode("Ask").click();
+  await pick("Ask");
   await page.reload({ waitUntil: "networkidle" });
   await para("Highlight words").waitFor({ timeout: 15000 });
   assert.equal(await mode("Ask").getAttribute("aria-checked"), "true", "the mode survives a reload");
@@ -137,7 +139,7 @@ try {
   const live = await api(`/api/boards/${board.id}/resources`, "POST", { filename: "live.html", base64: Buffer.from(PAGE).toString("base64"), pair: true });
   const livePair = live.state.pairs.find((p) => p.resourceId === live.id);
   await page.goto(`${base}/?board=${board.id}&pair=${livePair.id}`, { waitUntil: "networkidle" });
-  await mode("Note").click();
+  await pick("Note");
   const frame = page.frameLocator("iframe.html-frame");
   await frame.locator("#lead").waitFor({ timeout: 15000 });
   await frame.locator("#lead").selectText();
@@ -145,7 +147,7 @@ try {
   await frame.locator(".fi-edit").waitFor({ timeout: 3000 });
   await until(async () => (await marksNow()).find((m) => m.resourceId === live.id), "the live mark was saved");
   assert.equal(await page.locator(OLD).count(), 0);
-  await mode("Read").click();
+  await pick("Read");
   console.log("✓ a live page in the room: Note mode opens the note at once, with no menu");
   assert.deepEqual(errors, []);
 

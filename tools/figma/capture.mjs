@@ -3,6 +3,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { chromium } from "playwright";
+import { callBar } from "../settled.mjs";
 import { REPO, serveRoom } from "../race/serve.mjs";
 import { snapshot, snapshotPart } from "./snapshot.mjs";
 
@@ -167,6 +168,7 @@ function surfaceSteps({ page, open, shot, phone, R }) {
   const desk = (steps) => (phone ? [] : steps);
   // picks the bar's mode, then drags across the start of a paragraph of the open text, so the mode acts there
   const pick = async (mode) => {
+    await callBar(page);
     await page.locator(".rbar .pick-modes").getByRole("radio", { name: mode, exact: true }).click();
     const box = await page.locator(".page-col p[data-b]").nth(3).boundingBox();
     await page.mouse.move(box.x + 4, box.y + 8); await page.mouse.down();
@@ -204,6 +206,7 @@ function surfaceSteps({ page, open, shot, phone, R }) {
         await line.fill("Why is this suggestive and not proof?"); await line.press("Enter");
         await page.locator(".fold .fi.asked .fi-turn.claude:not(.writing)").waitFor({ timeout: 30000 });
         await shot("reader--ask");
+        await callBar(page);
         await page.locator(".rbar .pick-modes").getByRole("radio", { name: "Read", exact: true }).click();
       }],
       ["transcript", async () => { await open(R.transcriptReader); await shot("reader--transcript"); }],
