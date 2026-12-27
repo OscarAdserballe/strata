@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { book } from "./fixture-pdf.mjs";
 
-// node tools/beside-smoke.mjs [base] [--shots dir]: a primer's own page beside its PDF, and the bar that resizes it.
+// node tools/beside-smoke.mjs [base] [--shots dir]: a primer's own page beside its PDF, the bar that resizes it, and
+// notes, asks and cards on the primer's own words.
 const base = (process.argv[2] || "http://127.0.0.1:8804").replace(/\/+$/, "");
 const shots = process.argv.includes("--shots") ? process.argv[process.argv.indexOf("--shots") + 1] : null;
 let n = 0;
@@ -21,7 +22,7 @@ const tool = async (name, args) => {
 const { bytes, pageText } = book({ chapters: ["One: what a market is"], pagesPerChapter: 8 });
 const { board } = await api("/api/boards", "POST", { title: `Beside fixture ${Date.now()}` });
 const paper = await api(`/api/boards/${board.id}/resources`, "POST", { filename: "paper.pdf", base64: Buffer.from(bytes).toString("base64"), pageText, pair: true });
-const primer = await api(`/api/boards/${board.id}/resources`, "POST", { filename: "Primer.html", base64: Buffer.from("<!doctype html><title>Primer</title><script>window.x=1</script><h1 id=own>Its own page</h1>").toString("base64") });
+const primer = await api(`/api/boards/${board.id}/resources`, "POST", { filename: "Primer.html", base64: Buffer.from("<!doctype html><title>Primer</title><script>window.x=1</script><h1 id=own>Its own page</h1>" + ["Marked words are painted on the primer the moment they are picked.", "Noted words open a note on the primer, ready to type in.", "Asked words open a question that the primer itself answers.", "Carded words become a flashcard in the primer's own deck."].map((t) => `<p>${t}</p>`).join("")).toString("base64") });
 const guide = /Receipt: (primer-\w+)/.exec(await tool("get_guide", { topic: "primer" }))[1];
 await tool("apply", { board: board.id, key: key(), ops: [{ op: "set_primer", guide, source: `src_${paper.id}`, primer: `src_${primer.id}`,
   plan: { question: "What holds?", threads: [{ name: "One", gist: "It starts.", where: "p. 3" }], results: [{ claim: "It holds.", where: "p. 6" }] } }] });
@@ -32,6 +33,7 @@ const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL 
 try {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, deviceScaleFactor: shots ? 2 : 1 });
   const page = await ctx.newPage(), errors = [];
+  page.setDefaultTimeout(8000);
   page.on("pageerror", (e) => errors.push(e.message));
   const shot = (name) => shots ? page.screenshot({ path: `${shots}/${name}.png` }) : null;
 
@@ -64,6 +66,71 @@ try {
   await page.waitForSelector(".primer-beside iframe.html-frame");
   assert.ok(Math.abs(await wide() - w2) < 2, "the width is remembered");
   console.log("✓ the bar resizes the column both ways, over the primer's page too, and is remembered");
+
+  // the primer is a source: each mode works on its words, and what is made there is filed under the primer
+  const pf = page.frameLocator(".primer-beside iframe.html-frame:not(.arriving)");
+  const mode = (name) => page.locator(".rbar .pick-modes").getByRole("radio", { name, exact: true }).click();
+  const pick = async (start, name) => { await mode(name); const p = pf.locator("p", { hasText: start }).first(); await p.selectText(); await p.dispatchEvent("mouseup"); };
+  const state = () => api(`/api/boards/${board.id}`);
+  const marksNow = async () => (await state()).marks.filter((m) => m.resourceId === primer.id);
+  const until = async (fn, what) => { for (let i = 0; i < 60; i++) { const v = await fn(); if (v) return v; await new Promise((r) => setTimeout(r, 100)); } assert.fail(what); };
+  await pick("Marked words", "Highlight");
+  await until(async () => (await marksNow()).some((m) => m.quote.startsWith("Marked")), "a highlight on the primer is saved under it");
+  await pick("Noted words", "Note");
+  await pf.locator(".fi-edit").waitFor({ timeout: 3000 });
+  await pf.locator(".fi-edit").fill("said on the primer");
+  await shot("4-note");
+  await pf.locator(".fi-edit").press("Escape");
+  await until(async () => (await marksNow()).some((m) => m.note === "said on the primer"), "a note on the primer is saved under it");
+  await page.locator(".rbar-chip.notes", { hasText: "1" }).waitFor({ timeout: 3000 });
+  console.log("✓ words picked on the primer beside its paper are highlighted and noted, and the bar counts the note");
+
+  await pick("Asked words", "Ask");
+  await pf.locator(".fi-q").fill("Why is that?");
+  await pf.locator(".fi-q").press("Enter");
+  await pf.locator(".fi-turn.claude", { hasText: "The source puts it as" }).waitFor({ timeout: 8000 });
+  await shot("5-ask");
+  assert.deepEqual((await state()).asks.map((a) => a.resourceId), [primer.id], "the question belongs to the primer, and it was answered from the primer's text");
+  console.log("✓ a question at the primer's words is answered there, from the primer");
+
+  await pick("Carded words", "Card");
+  await pf.locator(".fi-front").fill("What do carded words become?");
+  await pf.locator(".fi-back").fill("A flashcard in the primer's deck.");
+  await pf.locator(".fi-keep").click();
+  const made = await until(async () => (await state()).minted.find((m) => m.front.startsWith("What do carded")), "the card is saved");
+  const place = (await state()).pairs.find((p) => p.resourceId === primer.id);
+  assert.equal(made.pairId, place.id, "the card is filed under the primer, not the paper in hand");
+  await pf.locator(".fi.card .fq", { hasText: "What do carded words become?" }).waitFor({ timeout: 5000 });
+  await pf.locator(".fi.card").getByRole("button", { name: "Show answer" }).click();
+  await pf.locator(".fi.card .fi-a", { hasText: "A flashcard in the primer's deck." }).waitFor({ timeout: 3000 });
+  await shot("6-card");
+  await pf.locator(".fi.card").getByRole("button", { name: "Got it" }).click();
+  await pf.locator(".fi.card .fi-pri").waitFor({ state: "detached", timeout: 3000 });
+  console.log("✓ a card written on the primer joins the primer's deck, and is asked and graded on its words");
+
+  await page.reload({ waitUntil: "networkidle" });
+  const back = await (await page.waitForSelector(".primer-beside iframe.html-frame", { timeout: 15000 })).contentFrame();
+  await back.waitForFunction(() => CSS.highlights.get("strata-noted")?.size === 1 && CSS.highlights.get("strata-mark")?.size === 1, null, { timeout: 8000 });
+  await page.locator(".rbar-chip.asks", { hasText: "1" }).waitFor({ timeout: 3000 });
+  await page.locator(".rbar-chip.cards", { hasText: "1" }).waitFor({ timeout: 3000 });
+  await pick("Marked words", "Highlight");
+  await until(async () => (await marksNow()).length === 3, "a second highlight on the primer");
+  await page.mouse.click(1000, 500);
+  await page.keyboard.press("ControlOrMeta+z");
+  await until(async () => (await marksNow()).length === 2, "undo takes back the mark made on the primer");
+  console.log("✓ all of it is there after a reload, and undo reaches a mark made on the primer");
+
+  // the same page on its own shows the same things
+  await page.locator(".rbar-primer.on", { hasText: /^primer$/ }).click();
+  await page.waitForSelector(".pagewrap iframe.html-frame");
+  const alone = page.frameLocator(".pagewrap iframe.html-frame:not(.arriving)");
+  await alone.locator("#own").waitFor();
+  await page.waitForFunction(() => document.querySelector(".rbar-chip.notes b")?.textContent === "1" && document.querySelector(".rbar-chip.cards b")?.textContent === "1" && document.querySelector(".rbar-chip.asks b")?.textContent === "1", null, { timeout: 5000 });
+  await shot("7-alone");
+  await page.locator(".rbar-primer.back").click();
+  await page.waitForSelector(".primer-beside iframe.html-frame");
+  console.log("✓ opened on its own, the primer holds the same note, question and card");
+
   await page.mouse.click(1000, 500);
   await page.keyboard.press("g");
   await page.waitForSelector(".primer-beside", { state: "detached" });

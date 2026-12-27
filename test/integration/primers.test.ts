@@ -53,6 +53,11 @@ test("the reader asks for a primer, the routine draws it, and each page opens th
   assert.deepEqual((await meta(board, rid)).primer, { id: pid, askedAt: null, plan: PLAN }, "linking clears the ask and keeps the plan");
   assert.match((await tool(token, "get_context", { id: `src_${rid}` })).text, /primer plan: How does a bank hedge .* threads: Duration; The hedge/);
   assert.equal((await meta(board, pid)).primerOf, rid);
+  const pairs = async () => ((await server.api(`/api/boards/${board}`)).body.pairs as { resourceId: string }[]).filter((p) => p.resourceId === pid).length;
+  assert.equal(await pairs(), 1, "a primer has its place on the board, as every source does");
+  const again = await tool(token, "apply", { board, key: "primer-link-0002", ops: [{ op: "set_primer", guide, source: `src_${rid}`, primer: `src_${pid}`, plan: PLAN }] });
+  assert.equal(again.isError, false, again.text);
+  assert.equal(await pairs(), 1, "linking it again adds no second one");
   assert.doesNotMatch((await tool(token, "whoami", {})).text, /Primers asked for/);
   const self = await server.api(`/api/boards/${board}/resources/${pid}/primer`, { method: "POST", headers: { "Idempotency-Key": "primer-ask-0002" } });
   assert.equal(self.status, 422, "a primer has no primer of its own");

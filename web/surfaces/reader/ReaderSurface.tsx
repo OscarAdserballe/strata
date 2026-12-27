@@ -186,7 +186,7 @@ export default function ReaderSurface(props: ReaderSurfaceProps) {
       {solo ? null : <FoldSays />}
 
       {overlays(column, { qDeck, qGroups, solo, decks, emptyColumn: !card && !deckError && !solo })}
-      {besideUp && activeId ? <PrimerBeside board={activeId} primer={primerSrc!} width={splitW} scale={props.ui * ROOM} /> : null}
+      {besideUp && activeId ? <PrimerBeside key={primerSrc!.id} board={activeId} primer={primerSrc!} width={splitW} scale={props.ui * ROOM} /> : null}
       {!solo && (!bare || besideUp) ? <div className="split" onPointerDown={startSplit} title="drag to resize"><i /></div> : null}
 
       <div className="pagewrap" style={solo ? { display: "none" } : undefined}>

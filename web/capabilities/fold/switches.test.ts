@@ -33,3 +33,13 @@ test("a snapshot is a new object only when something changed", () => {
   switches.count("ask", switches.getSnapshot().count.ask);
   assert.equal(switches.getSnapshot(), a);
 });
+
+test("a primer beside its source adds its own notes to the count, and takes them with it", () => {
+  switches.count("notes", 2);
+  switches.count("notes", 3, "beside");
+  assert.equal(switches.getSnapshot().count.notes, 5);
+  switches.count("notes", 1);
+  assert.equal(switches.getSnapshot().count.notes, 4, "one page's repaint leaves the other's count alone");
+  switches.leave("beside");
+  assert.equal(switches.getSnapshot().count.notes, 1);
+});

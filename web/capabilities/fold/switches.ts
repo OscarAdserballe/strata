@@ -11,6 +11,8 @@ function read(): Record<Layer, boolean> {
 }
 
 let state: Switches = { on: read(), count: { notes: 0, cards: 0, ask: 0 } };
+// each page on screen reports its own; the bar shows their sum
+const counted: Record<Layer, Map<string, number>> = { notes: new Map(), cards: new Map(), ask: new Map() };
 const heard = new Set<() => void>();
 const tell = () => { for (const cb of [...heard]) cb(); };
 
@@ -23,9 +25,13 @@ export const switches = {
     try { localStorage.setItem(KEY, JSON.stringify(state.on)); } catch { /* private mode: the switch still flips for this visit */ }
     tell();
   },
-  count(l: Layer, n: number): void {
-    if (state.count[l] === n) return;
-    state = { ...state, count: { ...state.count, [l]: n } };
+  count(l: Layer, n: number, pane = "source"): void {
+    if (n) counted[l].set(pane, n); else counted[l].delete(pane);
+    const all = [...counted[l].values()].reduce((a, b) => a + b, 0);
+    if (state.count[l] === all) return;
+    state = { ...state, count: { ...state.count, [l]: all } };
     tell();
   },
+  /** a page that went away holds nothing */
+  leave(pane: string): void { for (const l of Object.keys(counted) as Layer[]) switches.count(l, 0, pane); },
 };

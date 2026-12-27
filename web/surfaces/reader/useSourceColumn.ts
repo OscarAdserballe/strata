@@ -24,14 +24,9 @@ import { quoteOfAnchor } from "../../../shared/reading/compile-quote.ts";
 import { turned } from "../../capabilities/fold/turned.ts";
 import { handSlot } from "../../capabilities/fold/hand.ts";
 import { says } from "../../capabilities/fold/says.ts";
-import { composerNow, setComposer, subscribeComposer } from "../../capabilities/card/composing.ts";
-import { formatFold, saveComposed } from "../../capabilities/card/doors.ts";
-import { asking } from "../../capabilities/fold/asking.ts";
-import { loadThread, onTurn, sendTurn, storeKeyOf, turnOf } from "../../capabilities/ask/useThread.ts";
+import { subscribeComposer } from "../../capabilities/card/composing.ts";
+import { answerText, askFolds, draftFolds, followAsks } from "../../capabilities/fold/studyFolds.ts";
 import { here as hereNow } from "../../shell/here.ts";
-import { asksKey } from "../../data/entities/boards.ts";
-import type { ThreadEntity } from "../../data/entities/threads.ts";
-import type { Ask } from "../../../shared/types/index.ts";
 import { placeByQuote } from "../../../shared/reading/quote.ts";
 import { bindGesturePinch, bindWheelPinch } from "../../engines/zoom/pinch.ts";
 import { begin as journey, end as arrived } from "../../platform/rum.ts";
@@ -40,8 +35,6 @@ import { useFind } from "./useFind.ts";
 import type { BoardState, ResourceMeta, Section } from "../../../shared/types/index.ts";
 import type { TreeState } from "../../engines/tree/TreeView.tsx";
 import type { DrillCard, HeldPair } from "./useDrill.ts";
-
-const sourceThread = (board: string, source: string): string => `board:${board}/source:${source}`;
 
 // these layout effects must stay in one hook: splitting them reorders writes, paints and the scroll restore
 
@@ -55,10 +48,6 @@ export interface SourceRoom {
   redistil(boardId: string, resourceId: string): Promise<unknown>;
   panelOpen(what: string): void;
 }
-
-// a card's answer as text, for a live page whose sheets can't take the reader's face
-const answerText = (c: DrillCard): string =>
-  c.type === "flashcard" ? c.back || "" : c.type === "trick" ? [c.title, c.trick, c.solution].filter(Boolean).join("\n\n") : c.type === "mcq" ? c.explanation || "" : "";
 
 /** What the reader's folds may do to the deck in hand. */
 export interface CardActs { seek(i: number): void; reveal(): void; grade(got: boolean): void; gradeAt(i: number, got: boolean): void; move(d: number): void }
@@ -168,6 +157,13 @@ export function useSourceColumn(room: SourceRoom, v: SourceColumnView, { pageRef
   liveMarks.current = marks;
   function paintLive() { paintLiveMarks(live, liveAt(), marks.openMarkRef.current?.id); }
   const { openMark, paintPdfMarks } = marks;
+  // the block holding an offset, by the blocks' source ranges
+  const blockAt = (n: number): number | null => {
+    const kind = room.live().src?.kind;
+    if (kind === "pdf" || kind === "html") return null;
+    const b = docRef.current.maps.findIndex((m) => m.length > 0 && m[0] <= n && n < m[m.length - 1]);
+    return b < 0 ? null : b;
+  };
   // where a kind opens its layers in folds, notes no longer hang in the margin
   const foldHost = {
     adapter: () => { const s = room.live().src; return s ? adapterOf(s.kind) : null; },
@@ -208,43 +204,8 @@ export function useSourceColumn(room: SourceRoom, v: SourceColumnView, { pageRef
       if (v.card && v.card.id === id) v.cardActs?.seek(i);
       paintLayer();
     },
-    // conversations at words on this source: its thread's turns that name them, and the one being started
-    asks: () => {
-      const v = room.live(), s = v.src, bid = v.activeId;
-      if (!s || !bid || v.solo) return [];
-      const key = sourceThread(bid, s.id);
-      const msgs = roomStore.get<ThreadEntity>(storeKeyOf(key))?.messages ?? [];
-      const turn = turnOf(key), maps = docRef.current.maps;
-      const prose = s.kind !== "pdf" && s.kind !== "html";
-      // the block holding an offset, by the blocks' source ranges
-      const blockAt = (n: number) => { if (!prose) return null; const b = maps.findIndex((m) => m.length > 0 && m[0] <= n && n < m[m.length - 1]); return b < 0 ? null : b; };
-      const held: Ask[] = (roomStore.get<Ask[]>(asksKey(bid)) ?? []).filter((a) => a.resourceId === s.id);
-      const fresh = asking.now();
-      const places = [...held.map((a) => ({ ...a, box: a.box ?? null, block: blockAt(a.start) })),
-        ...(fresh && fresh.resourceId === s.id && !held.some((a) => a.id === fresh.id) ? [{ ...fresh, block: fresh.block ?? blockAt(fresh.start) }] : [])];
-      return places.map((a) => {
-        const turns = msgs.filter((m) => m.ask === a.id && m.text).map((m) => ({ who: m.role === "user" ? "you" as const : "claude" as const, text: m.text }));
-        const mine = turn.ask === a.id;
-        return { id: a.id, quote: a.quote, start: a.start, end: a.end, page: a.page, rects: a.rects, box: a.box ?? null, block: a.block,
-          turns, writing: mine && turn.sending ? turn.reply : null, error: mine ? turn.error : "", again: mine && !turn.sending && turn.error ? turn.text : "",
-          rich: s.kind !== "html" };
-      }).filter((a) => a.turns.length || a.writing !== null || a.error || (fresh && a.id === fresh.id));
-    },
-    ask: (id: string, text: string) => {
-      const v = room.live(), s = v.src, bid = v.activeId;
-      if (!s || !bid) return;
-      const fresh = asking.now();
-      const held = (roomStore.get<Ask[]>(asksKey(bid)) ?? []).find((a) => a.id === id);
-      const at = held ?? (fresh && fresh.id === id ? fresh : null);
-      if (!at) return;
-      void sendTurn(sourceThread(bid, s.id), text, hereNow(),
-        { id, start: at.start, end: at.end, quote: at.quote, page: at.page, rects: at.rects, box: at.box ?? null });
-    },
-    draft: () => { const c = composerNow(), f = c?.fold; return f && f.resourceId === room.live().src?.id ? { ...f, tidy: c.tidy } : null; },
-    format: (front: string, back: string) => { void formatFold(front, back); },
-    // the save path toasts a refusal and keeps the draft, so what was written isn't lost
-    keep: (front: string, back: string) => { const c = composerNow(); if (c?.fold) saveComposed({ front, back, source: c.source }).catch(() => {}); },
-    discard: () => { if (composerNow()?.fold) setComposer(null); },
+    ...askFolds(() => { const v = room.live(); return { bid: v.activeId, src: v.solo ? null : v.src }; }, hereNow, blockAt),
+    ...draftFolds(() => room.live().src?.id),
     drawn: () => slotsDrawn(),
   };
   // an answer's text by its slot: `ask:turn`, or `ask:w` for the one streaming in
@@ -351,12 +312,7 @@ export function useSourceColumn(room: SourceRoom, v: SourceColumnView, { pageRef
   const askSrc = src && !onHome ? src.id : null;
   useEffect(() => {
     if (!activeId || !askSrc) return;
-    const key = sourceThread(activeId, askSrc);
-    void loadThread(key).catch(() => {});
-    let frame = 0;
-    const soon = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; paintLayer(); }); };
-    const offs = [roomStore.subscribe(storeKeyOf(key), soon), roomStore.subscribe(asksKey(activeId), soon), onTurn(key, soon), asking.subscribe(soon)];
-    return () => { cancelAnimationFrame(frame); offs.forEach((off) => off()); };
+    return followAsks(activeId, askSrc, paintLayer);
   }, [activeId, askSrc]);
 
   // the deck moving (a card turned, graded, or another in hand) repaints the folds, not the room
