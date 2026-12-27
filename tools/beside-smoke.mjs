@@ -70,7 +70,7 @@ try {
 
   // the primer is a source: each mode works on its words, and what is made there is filed under the primer
   const pf = page.frameLocator(".primer-beside iframe.html-frame:not(.arriving)");
-  const mode = (name) => page.locator(".rbar .pick-modes").getByRole("radio", { name, exact: true }).click();
+  const mode = async (name) => { await callBar(page); await page.locator(".rbar .pick-modes").getByRole("radio", { name, exact: true }).click(); };
   const pick = async (start, name) => { await mode(name); const p = pf.locator("p", { hasText: start }).first(); await p.selectText(); await p.dispatchEvent("mouseup"); };
   const state = () => api(`/api/boards/${board.id}`);
   const marksNow = async () => (await state()).marks.filter((m) => m.resourceId === primer.id);
@@ -122,12 +122,14 @@ try {
   console.log("✓ all of it is there after a reload, and undo reaches a mark made on the primer");
 
   // the same page on its own shows the same things
+  await callBar(page);
   await page.locator(".rbar-primer.on", { hasText: /^primer$/ }).click();
   await page.waitForSelector(".pagewrap iframe.html-frame");
   const alone = page.frameLocator(".pagewrap iframe.html-frame:not(.arriving)");
   await alone.locator("#own").waitFor();
   await page.waitForFunction(() => document.querySelector(".rbar-chip.notes b")?.textContent === "1" && document.querySelector(".rbar-chip.cards b")?.textContent === "1" && document.querySelector(".rbar-chip.asks b")?.textContent === "1", null, { timeout: 5000 });
   await shot("7-alone");
+  await callBar(page);
   await page.locator(".rbar-primer.back").click();
   await page.waitForSelector(".primer-beside iframe.html-frame");
   console.log("✓ opened on its own, the primer holds the same note, question and card");
@@ -148,14 +150,14 @@ try {
   await page.reload({ waitUntil: "networkidle" });
   await page.waitForSelector(".primer-beside iframe.html-frame");
   assert.ok(await shown(), "a source opens with its bar up");
-  await shot("4-bar");
+  await shot("8-bar");
   const before = await tops();
   await page.mouse.move(300, 500);
   await away();
   assert.ok(!(await shown()), "left alone, the bar goes");
   assert.deepEqual(await tops(), before, "the page doesn't move when it goes");
   assert.deepEqual(before, [0, 0], "the page has the whole window");
-  await shot("5-quiet");
+  await shot("9-quiet");
   await page.mouse.move(300, 60);
   await page.waitForTimeout(400);
   assert.ok(!(await shown()), "a pointer near the top, on the page, doesn't call it");
