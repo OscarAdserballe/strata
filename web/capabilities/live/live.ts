@@ -3,6 +3,7 @@ import { StrataAPI } from "../../data/api.ts";
 import { pageState } from "../../data/entities/pagestate.ts";
 import { HtmlEngine } from "../../engines/html/HtmlEngine.ts";
 import { toggleFullscreen } from "../../platform/fullscreen.ts";
+import { topEdge } from "../../platform/topEdge.ts";
 import { marksOn, type LiveSelection, type OpenMark } from "../annotate/useMarks.ts";
 import type { FoldHost } from "../fold/folds.ts";
 import type { FloatPlane } from "../../engines/fold/float.ts";
@@ -49,6 +50,7 @@ export function liveEngine(at: () => LiveAt, marks: () => LiveMarks | null, onHe
     onSave: (url, value) => { const p = page(url); return p ? pageState.save(p.bid, p.rid, value) : Promise.reject(new Error("the page was closed")); },
     onHeight,
     onKey: toggleFullscreen,
+    onNear: topEdge.near,
   }, floats);
 }
 

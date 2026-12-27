@@ -173,6 +173,22 @@ try {
   await page.mouse.click(1000, 500);
   await away();
   assert.ok(!(await shown()), "and goes once the menu is shut");
+  // a hand rarely stops right on the edge: it stops a little short, or runs on into the browser's tabs
+  for (const [side, x] of [["the primer", 300], ["the paper", 1000]]) for (const [how, y] of [["stopping short of the edge", 22], ["running past it", -40]]) {
+    await page.mouse.move(x, 300);
+    await away();
+    await page.mouse.move(x, 200);
+    await page.mouse.move(x, y);
+    assert.ok(await page.waitForSelector(".rbar-top:not(.away)", { timeout: 1000 }).then(() => true, () => false), `${how} over ${side} calls the bar`);
+  }
+  await away();
+  await page.mouse.move(300, 200);
+  await page.mouse.move(300, 22);
+  await page.waitForTimeout(3000);
+  assert.ok(await shown(), "a pointer resting where it called the bar keeps it");
+  await page.mouse.move(300, 400);
+  await away();
+  console.log("✓ stopping short of the top edge, or running past it, brings the bar back too");
   // a new tab reports a pointer at 0,0 until the mouse first moves: that is not a hover
   const fresh = await ctx.newPage();
   await fresh.goto(open, { waitUntil: "networkidle" });
