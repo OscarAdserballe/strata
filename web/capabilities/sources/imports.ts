@@ -13,6 +13,7 @@ const memory = new Map<string,LocalImport>();
 const files = new Map<string,File>();
 const active = new Set<string>();
 const saving = new Set<string>();
+const cancelling = new Set<string>();
 let database: Promise<IDBDatabase> | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 const prefix = () => `strata-import:${StrataPath('/')}:`;
@@ -93,6 +94,8 @@ async function sendAgain(job:LocalImport): Promise<void> {
     const fresh:LocalImport={id:`${job.id}r`,board:job.board,filename:job.filename,size:job.size,attempts:0,retryAt:0,...(job.study===false?{study:false}:{})};
     files.set(fresh.id,file);
     await fileStore(fresh.id,'put',file).catch(()=>{ fresh.warning='Cannot retain this file in browser storage. Keep this tab open until upload finishes.'; });
+    // cancelled while the file was being copied
+    if(cancelling.has(job.id)||!memory.has(job.id)) { await forget(fresh.id);return; }
     save(fresh);
   }
   await forget(job.id);
@@ -157,14 +160,17 @@ export function resumeImport(id:string,file?:File): void {
   job.attempts=0;job.retryAt=0;job.lastTry=undefined;save(job);schedule();
 }
 export async function cancelUpload(id:string): Promise<void> {
-  // Create the receipt first so cancellation cannot race an in-flight create request.
-  const job=memory.get(id);
-  if(job) {
-    try { await api('/api/imports',{method:'POST',body:JSON.stringify(job)}); }
-    catch(error) { const status=(error as {status?:number}).status;if(status===400||status===413||status===404){await forget(id);return;}throw error; }
-  }
-  try { await ImportAPI.cancel(id); } catch(error) { if((error as {status?:number}).status!==404)throw error; }
-  await forget(id);
+  cancelling.add(id);
+  try {
+    // Create the receipt first so cancellation cannot race an in-flight create request.
+    const job=memory.get(id);
+    if(job) {
+      try { await api('/api/imports',{method:'POST',body:JSON.stringify(job)}); }
+      catch(error) { const status=(error as {status?:number}).status;if(status===400||status===413||status===404){await forget(id);return;}throw error; }
+    }
+    try { await ImportAPI.cancel(id); } catch(error) { if((error as {status?:number}).status!==404)throw error; }
+    await forget(id);
+  } finally { cancelling.delete(id); }
 }
 if(typeof window!=='undefined') window.addEventListener('online',()=>{
   for(const job of localImports()) if(job.retryAt!==Number.MAX_SAFE_INTEGER) {job.retryAt=0;save(job);}

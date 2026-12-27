@@ -12,11 +12,13 @@ Object.assign(globalThis, { localStorage: {
 type Row = { id: string; stage: string; error: string | null; received: number; size: number };
 const rows = new Map<string, Row>();
 let down = false;
+let hold: Promise<void> | null = null;
 const calls: string[] = [];
 globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
   const path = String(input instanceof Request ? input.url : input);
   calls.push(`${init?.method ?? "GET"} ${path}`);
   if (down) return Response.json({ error: "room down" }, { status: 503 });
+  if (init?.method === "POST" && path.endsWith("/api/imports")) await hold;
   const id = /imports\/([^/?]+)/.exec(path)?.[1] ?? (JSON.parse(String(init?.body)) as { id: string }).id;
   if (!rows.has(id)) rows.set(id, { id, stage: "uploading", error: null, received: 0, size: 4 });
   const row = rows.get(id)!;
@@ -26,7 +28,7 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
 }) as typeof fetch;
 
 mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000_000 });
-const { addImports, localImports, resumeImport, subscribeImports } = await import("./imports.ts");
+const { addImports, cancelUpload, localImports, resumeImport, subscribeImports } = await import("./imports.ts");
 const settle = async () => { for (let i = 0; i < 60; i++) await new Promise((r) => setImmediate(r)); };
 const pass = async (ms: number) => { for (let at = 0; at < ms; at += 2000) { mock.timers.tick(2000); await settle(); } };
 subscribeImports(() => {});
@@ -49,6 +51,22 @@ test("an upload cancelled by hand is not sent again", async () => {
   rows.set(id, { id, stage: "cancelled", error: null, received: 0, size: 4 });
   down = false;
   resumeImport(id); await settle(); await pass(6000);
+  assert.equal(rows.has(`${id}r`), false);
+  assert.deepEqual(localImports(), []);
+});
+
+test("cancelling an ended upload as it is about to be sent again wins", async () => {
+  down = true;
+  await addImports([new File(["abcd"], "changed-my-mind.pdf")], "b"); await settle();
+  const [{ id }] = localImports();
+  rows.set(id, { id, stage: "cancelled", error: "No more of the file arrived for 30 minutes.", received: 0, size: 4 });
+  down = false;
+  let release!: () => void;
+  hold = new Promise((r) => { release = r; });
+  resumeImport(id); await settle();
+  const cancelled = cancelUpload(id);
+  release(); hold = null;
+  await cancelled; await pass(6000);
   assert.equal(rows.has(`${id}r`), false);
   assert.deepEqual(localImports(), []);
 });
