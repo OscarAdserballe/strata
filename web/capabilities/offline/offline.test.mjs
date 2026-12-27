@@ -340,3 +340,19 @@ test("offline, the dashboard and an unsaved page answer in Strata's words, not t
   assert.match(page.headers.get("Content-Type"), /text\/html/);
   assert.match(await page.text(), /isn't saved on this device/);
 });
+
+test("the lake opens from its own saved page and last answer, and each keeps the other's build", async () => {
+  const w = worker(), lake = `${base}lake`, live = '<script src="dist/lake.js?v=new"></script>';
+  await w.cache(shell).put(base, new Response('<script src="dist/main.js?v=old"></script>'));
+  await w.cache(shell).put(`${base}dist/main.js?v=old`, new Response("the room's bundle"));
+  await w.cache(shell).put(`${base}dist/lake.js?v=older`, new Response("a build no page names"));
+  w.network(async () => new Response(live));
+  assert.equal(await (await w.request(lake, {}, true)).text(), live, "never answered with the room's page");
+  await w.settled();
+  assert.ok(await w.cache(shell).match(`${base}dist/main.js?v=old`), "the room's saved page still has its bundle");
+  assert.equal(await w.cache(shell).match(`${base}dist/lake.js?v=older`), undefined);
+  w.network(down);
+  assert.equal(await (await w.request(lake, {}, true)).text(), live, "the next one opens with no wire");
+  await w.cache("strata-off-v2-snapshot").put(`${base}api/lake`, new Response("{}"));
+  assert.equal((await w.request(`${base}api/lake`, { headers: { "X-Strata-Snapshot": "ok" } })).headers.get("X-Strata-Snapshot"), "1");
+});

@@ -80,7 +80,8 @@ export default function TopNav(p: TopNavProps) {
         {tab("today", "Today", () => openTab("today"))}
         {tab("projects", "Projects", () => openTab("projects"))}
         {tab("review", <>Review{due ? <span className="tn-badge">{due}</span> : null}</>, () => { journey("review.open"); setReviewing(true); })}
-        <a className="tn-tab" href={StrataPath("/dashboard")}>Dashboard</a>
+        <a className="tn-tab" href={StrataPath(reg?.lake ? "/lake" : "/dashboard")}>Dashboard</a>
+        {reg?.lake ? <a className="tn-tab" href={StrataPath("/dispatch")}>Dispatch</a> : null}
         {digest ? <button className="tn-tab" onPointerEnter={() => room.warmBoard(digest.boardId)} onPointerDown={() => room.warmBoard(digest.boardId)}
           onClick={() => void room.openBoard(digest.boardId, digest.resourceId)}>Digest</button> : null}
       </div>

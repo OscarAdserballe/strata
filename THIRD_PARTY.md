@@ -6,6 +6,7 @@ Strata is MIT-licensed (see [LICENSE](LICENSE)). The following is included or bu
 | --- | --- | --- |
 | IBM Plex Mono and IBM Plex Sans (IBM Corp.) | `web/vendor/fonts/` | SIL Open Font License 1.1, [OFL.txt](web/vendor/fonts/OFL.txt) |
 | Spectral (The Spectral Project Authors, Production Type) | `web/vendor/fonts/` | SIL Open Font License 1.1, [OFL.txt](web/vendor/fonts/OFL.txt) |
+| Figtree (The Figtree Project Authors, Erik Kennedy) | `web/vendor/fonts/` | SIL Open Font License 1.1, [OFL.txt](web/vendor/fonts/OFL.txt) |
 | pdf.js worker (Mozilla Foundation) | `public/pdf.worker.min.js` | Apache License 2.0, notice at the top of the file |
 | KaTeX (Khan Academy and contributors) | bundled from npm into `dist/` | MIT |
 | pdfjs-dist (Mozilla Foundation) | bundled from npm into `dist/` | Apache License 2.0 |

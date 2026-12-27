@@ -24,6 +24,7 @@ import { planRoutes } from "./plan/routes.ts";
 import { draftRoutes } from "./plan/draft.ts";
 import { imageRoutes } from "./images/routes.ts";
 import { dashboardRoutes } from "./dashboard/routes.ts";
+import { lakeRoutes } from "./lake/routes.ts";
 import { primerRoutes } from "./primers/routes.ts";
 import { consolidateRoutes } from "./consolidate/routes.ts";
 import { askedRoutes } from "./asked/routes.ts";
@@ -59,5 +60,6 @@ export const apiRoutes: Route[] = [
   ...draftRoutes,
   ...imageRoutes,
   ...dashboardRoutes,
+  ...lakeRoutes,
   ...agentRoutes,
 ];

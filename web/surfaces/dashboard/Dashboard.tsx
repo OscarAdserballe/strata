@@ -67,6 +67,7 @@ function Header() {
       <div className="dh-side">
         <nav className="dh-modes" aria-label="Mode">
           <a href={StrataPath("/")}>Strata</a>
+          <a href={StrataPath("/lake")}>Lake</a>
           {(["focus", "dispatch"] as Mode[]).map((m) => <button key={m} aria-current={nav.mode === m ? "page" : undefined} onClick={() => go({ mode: m })}>
             {m === "focus" ? "Focus" : "Dispatch"}</button>)}
         </nav>

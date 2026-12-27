@@ -40,7 +40,7 @@ const server = createServer(async (req, res) => {
     if (!mutationOriginAllowed(req)) { sendJson(res, 403, { error: "cross-origin writes are not allowed" }); return; }
     if (await dispatch(publicRoutes, base)) return;
     if (!authorized(req)) {
-      if (req.method === "GET" && (path === "/" || path === "/index.html")) { res.writeHead(401, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }); res.end(loginPage(nonce)); }
+      if (req.method === "GET" && (path === "/" || path === "/index.html" || path === "/lake")) { res.writeHead(401, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }); res.end(loginPage(nonce)); }
       else sendJson(res, 401, { error: "unauthorized" });
       return;
     }

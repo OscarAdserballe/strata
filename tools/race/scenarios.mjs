@@ -2167,6 +2167,41 @@ const dashboardTyping = {
 
 // Two tabs write the notepad at once, one on the dashboard and one in the room: the second save is a 409, and
 // the merge it sends instead must keep both lines, each once.
+// every new tab is another copy of the lake, so two can be written on at once
+const lakeTwoTabs = {
+  name: "lake-two-tabs",
+  what: "write a gift in two tabs of the lake that both opened on the same list, over a slow network",
+  checks: { both: "the list keeps the line each tab wrote", once: "no line is saved twice", shown: "opened again, each tab shows both" },
+  async run(t) {
+    const tag = `${t.seed}-${Date.now().toString(36)}`, isList = (e) => e.write && e.path === "/api/lake/texts/gifts";
+    const page = await t.open({ latency: true, reorder: { writes: true } });
+    const { page: other, net: otherNet } = await t.tab({ latency: true });
+    const box = async (p) => { await p.goto(`${t.base}/lake`); await p.getByText("Gift list").click(); const b = p.locator(".lk-panel textarea"); await b.waitFor(); return b; };
+    const a = await box(page), b = await box(other), had = await a.inputValue();
+    const lines = [`a blue bowl ${tag}`, `a tin whistle ${tag}`];
+    await a.fill(`${had}${had ? "\n" : ""}${lines[0]}`);
+    await b.fill(`${had}${had ? "\n" : ""}${lines[1]}`);
+    await a.blur(); await b.blur();
+    const until = performance.now() + GRACE_MS * 2;
+    let text = "";
+    for (;;) {
+      text = t.sql("SELECT text FROM lake_texts WHERE key = 'gifts'")[0]?.text ?? "";
+      if (lines.every((l) => text.includes(l)) || performance.now() > until) break;
+      await sleep(250);
+    }
+    await t.net.idle(500);
+    const writes = [...t.net.entries, ...otherNet.entries].filter(isList);
+    t.say(`list writes: ${writes.map((e) => e.status ?? e.outcome).join(", ")}`);
+    if (!writes.some((e) => e.status === 409)) throw new Error("no write was refused: the race this scenario is about did not happen");
+    const count = (l) => text.split(l).length - 1;
+    t.check("both", lines.every((l) => count(l) >= 1), `the list holds ${JSON.stringify(text.slice(-200))}`);
+    t.check("once", lines.every((l) => count(l) <= 1), `the list holds ${JSON.stringify(text.slice(-200))}`);
+    const seen = [];
+    for (const p of [page, other]) seen.push(await (await box(p)).inputValue());
+    t.check("shown", seen.every((v) => lines.every((l) => v.includes(l))), JSON.stringify(seen.map((v) => v.slice(-120))));
+  },
+};
+
 const padTwoTabs = {
   name: "pad-two-tabs",
   checks: {
@@ -2630,4 +2665,4 @@ const endedUpload = {
 };
 
 export const scenarios = [highlightDuringRefresh, planDoubleMove, drillGrades, reviewGrades, pageDeleteSource, pageDeleteLastSource, sourceDeleteUndo, chatSwitch, sourceRename503, keepsToggle,
-  planThreeMoves, unitDateTwice, markNoteDelete, captureLostAnswer, shareLostAnswer, captureCancelAgain, captureCancelLost, captureCancelLanded, captureTitleDrift, chatStreamCut, cardEditLost, authoredTwice, planPurposeLate409, imageUploadLate, agentResend, agentRevise, pageStateSaves, liveNotes, liveNoteRemove, noteReplies, selectionCard, resplitRaces, dashboardTriage, dashboardWrites, dashboardAdd, dashboardTyping, dispatchPress, dispatchNewThread, padTwoTabs, dispatchOrderTwoTabs, offlineThenSync, offlineCardEdit, distilKeepLost, offlineCards, endedUpload];
+  planThreeMoves, unitDateTwice, markNoteDelete, captureLostAnswer, shareLostAnswer, captureCancelAgain, captureCancelLost, captureCancelLanded, captureTitleDrift, chatStreamCut, cardEditLost, authoredTwice, planPurposeLate409, imageUploadLate, agentResend, agentRevise, pageStateSaves, liveNotes, liveNoteRemove, noteReplies, selectionCard, resplitRaces, dashboardTriage, dashboardWrites, dashboardAdd, dashboardTyping, dispatchPress, dispatchNewThread, padTwoTabs, lakeTwoTabs, dispatchOrderTwoTabs, offlineThenSync, offlineCardEdit, distilKeepLost, offlineCards, endedUpload];

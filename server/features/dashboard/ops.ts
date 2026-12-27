@@ -5,6 +5,8 @@ import { genId, now } from "../../platform/db/sql.ts";
 import { addThread, checkItem, checkLinks, checkOrder, checkTags, checkTopic, DashError, MAX_TAG, MAX_TAGS, MAX_ORDER, MAX_TOPIC, orderOf, padOf, patchTask, stageOf, writeOrder, writePad } from "./dashboard.ts";
 import { preparePost, sendThread } from "./dispatch.ts";
 import { dashboardRepo as q } from "./repo.ts";
+import { addEntry, checkDay, putItem, putText, textOf } from "../lake/lake.ts";
+import { LAKE_LISTS, LAKE_PERIODS, LAKE_SHAPES } from "../../../shared/types/lake.ts";
 
 const fail = (msg: string): never => { throw new DashError(msg); };
 type Op = Record<string, unknown> & { op: string };
@@ -149,6 +151,30 @@ export const DASH_OPS: Record<string, DashOp> = {
       const cur = padOf().text, line = String(o.text).replace(/\s+/g, " ").trim().slice(0, 4000);
       writePad(`${cur.trimEnd()}${cur.trim() ? "\n" : ""}${line}`);
       return "added a line to the notepad";
+    },
+  },
+  lake_goal: {
+    does: "Adds a goal to the reader's lake, their new-tab page, or changes the fields named of one there. dashboard_read({ lake: true }) lists them with their ids. gone takes one off; its entries stay.",
+    fields: { id: { type: "string", pattern: "^[a-z0-9_]{2,40}$", description: "The goal's id; a new one adds a goal." }, "name?": text(60, "Its name, as the reader would say it."),
+      "line?": text(120, "One line that reminds the reader what to do."), "period?": { type: "string", enum: [...LAKE_PERIODS] }, "shape?": { type: "string", enum: [...LAKE_SHAPES], description: "The building it is." },
+      "ord?": { type: "number", description: "Its place among goals of the same period, lowest first." }, "stage?": { type: ["string", "null"], maxLength: 40 }, "gone?": { type: "boolean" } },
+    check: (o) => { if (!/^[a-z0-9_]{2,40}$/.test(String(o.id))) fail("lake_goal: id is 2 to 40 lowercase letters, digits or _."); },
+    run: (o) => { const { op: _op, id, ...b } = o; const it = putItem(String(id), b); return `${b.gone ? "took off" : "saved"} ${it.id}: "${it.name}"`; },
+  },
+  lake_light: {
+    does: "Records one time the reader did a goal, which lights its window on the lake. Only for something the reader says they did.",
+    fields: { item: { type: "string", description: "The goal's id." }, day: { type: "string", description: "The reader's day it was done, YYYY-MM-DD." }, "text?": text(4000, "What happened, in the reader's words.") },
+    check: (o) => { checkDay(o.day); },
+    run: (o) => { const e = addEntry({ item: o.item, day: o.day, text: o.text }); return `lit ${e.item} on ${e.day}`; },
+  },
+  lake_note: {
+    does: "Adds a line to the end of one of the reader's lists on the lake: notes, gifts or words. Never rewrites it.",
+    fields: { list: { type: "string", enum: [...LAKE_LISTS] }, text: text(4000, "One line; newlines become spaces.") },
+    check: (o) => { if (!(LAKE_LISTS as readonly unknown[]).includes(o.list)) fail(`lake_note: list is one of ${LAKE_LISTS.join(", ")}.`); if (typeof o.text !== "string" || !o.text.trim()) fail("lake_note: text is a line."); },
+    run: (o) => {
+      const key = String(o.list), cur = textOf(key).text, line = String(o.text).replace(/\s+/g, " ").trim();
+      putText(key, `${cur.trimEnd()}${cur.trim() ? "\n" : ""}${line}`);
+      return `added a line to ${key}`;
     },
   },
 };

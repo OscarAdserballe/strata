@@ -137,12 +137,17 @@ function savedCopy(r, body) {
   return new Response(body, { status: r.status, headers });
 }
 const stampOf = (html) => (/\?v=([A-Za-z0-9]+)/.exec(html) || [])[1] || null;
-// One build's shell at a time: every deploy would otherwise leave another main.js behind.
-async function pruneStamps(cache, keep) {
-  if (!keep) return;
+// The builds the saved pages name and no other: every deploy would otherwise leave another main.js behind.
+async function pruneStamps(cache) {
+  const keep = new Set();
+  for (const at of [BASE, `${BASE}lake`]) {
+    const page = await cache.match(at, { ignoreVary: true });
+    if (page) keep.add(stampOf(await page.text()));
+  }
+  if (keep.has(null)) return;
   for (const key of await cache.keys()) {
     const v = new URL(key.url).searchParams.get("v");
-    if (v && v !== keep) await cache.delete(key);
+    if (v && !keep.has(v)) await cache.delete(key);
   }
 }
 async function tellClients(message) {
@@ -151,17 +156,18 @@ async function tellClients(message) {
 
 // The saved page answers at once and the live one is fetched behind it, so a new build opens on the next load.
 // A 401 on the live page means the login lapsed: drop the copy, so the reload the app asks for reaches the login page.
-async function shellNavigation(event, req) {
+// The lake is a page of its own, kept the same way under its own path.
+async function shellNavigation(event, req, at = BASE) {
   const cache = await caches.open(SHELL).catch(() => null);
-  const hit = await cache?.match(BASE, { ignoreVary: true }).catch(() => null);
+  const hit = await cache?.match(at, { ignoreVary: true }).catch(() => null);
   const refresh = async () => {
     const r = await fetch(new Request(req, { cache: "no-cache" }));
     if (!cache) return r;
     if (r.ok) {
       const body = await r.clone().arrayBuffer();
       try {
-        await cache.put(BASE, savedCopy(r, body));
-        await pruneStamps(cache, stampOf(new TextDecoder().decode(body)));
+        await cache.put(at, savedCopy(r, body));
+        await pruneStamps(cache);
         await dropOldPages(cache);
       } catch { /* storage full: this visit still worked */ }
     } else if (r.status === 401 || r.status === 403) {
@@ -178,7 +184,7 @@ async function shellNavigation(event, req) {
 
 // Boot reads the app marks as snapshot-safe: the last answer at once, the live one behind it; when the live one
 // differs the page is told, and re-reads over the wire.
-const isSnapshotRead = (req, u) => req.headers.get("X-Strata-Snapshot") === "ok" && /\/api\/(boards|register|review)$/.test(u.pathname);
+const isSnapshotRead = (req, u) => req.headers.get("X-Strata-Snapshot") === "ok" && /\/api\/(boards|register|review|lake)$/.test(u.pathname);
 async function snapshotFirst(event, req) {
   const cache = await caches.open(SNAPSHOT).catch(() => null);
   const hit = await cache?.match(req.url).catch(() => null);
@@ -290,7 +296,7 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(fetch(req).catch(() => offlinePage("The dashboard needs a connection", "Focus and Dispatch live on the server, so they open once you're back online. Your boards still open offline.", true)));
     return;
   }
-  if (req.mode === "navigate") { e.respondWith(shellNavigation(e, req)); return; }
+  if (req.mode === "navigate") { e.respondWith(shellNavigation(e, req, u.pathname === `${BASE}lake` ? u.pathname : BASE)); return; }
   if (isRaw(u)) { e.respondWith(bytesFromShelf(e, req)); return; }
   if (isImage(u)) { e.respondWith(imageFromShelf(e, req)); return; }
   if (isSnapshotRead(req, u)) { e.respondWith(snapshotFirst(e, req)); return; }
