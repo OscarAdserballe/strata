@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import type { LakeItem, LakePeriod } from "../../../shared/types/lake.ts";
 import { LAKE_DAYS } from "../../../shared/types/lake.ts";
 import { StrataPath, type ApiError } from "../../data/api.ts";
-import { lake, refreshLake, resendOpened, useLake, useLakeError } from "../../data/entities/lake.ts";
+import { lake, refreshLake, resendOpened, resendTexts, useLake, useLakeError } from "../../data/entities/lake.ts";
 import { discard, pending, retry, subscribePending } from "../../data/mutate.ts";
 import { sinceLoad } from "../../platform/rum.ts";
 import House from "./House.tsx";
@@ -26,7 +26,7 @@ export default function Lake() {
   const show = useCallback((id: string) => setOpen((was) => was?.kind === "goal" && was.id === id ? null : { kind: "goal", id }), []);
   const add = useCallback((period: LakePeriod) => setOpen({ kind: "add", period }), []);
   useEffect(() => { document.body.style.background = SKY[phase]; }, [phase]);
-  useEffect(() => { if (s) { sinceLoad("lake.open"); resendOpened(); } }, [!!s]);
+  useEffect(() => { if (s) { sinceLoad("lake.open"); resendOpened(); resendTexts(s); } }, [!!s]);
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen((o) => { if (!o) setPast(null); return null; }); } };
     document.addEventListener("keydown", esc);

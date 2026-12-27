@@ -111,8 +111,8 @@ try {
   const last = await open(`${date(1)}T21:00:00Z`);
   await now(last).locator("textarea").fill(`Closed at once ${run}`);
   await last.close({ runBeforeUnload: false });
-  const again = await open(`${date(1)}T21:01:00Z`);
-  await again.clock.runFor(700);
+  // the next morning opens on a part of the day with nowhere to write it
+  const again = await open(`${date(2)}T08:00:00Z`);
   await until("words the tab closed on", (s) => s.texts[`day-${date(2)}`]?.text.includes(`Closed at once ${run}`));
   await again.waitForFunction(() => navigator.serviceWorker.controller);
   await again.reload(); await again.locator(".lk-house").waitFor();

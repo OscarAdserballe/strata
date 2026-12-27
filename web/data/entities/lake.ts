@@ -1,5 +1,5 @@
 import type { LakeEntry, LakeItem, LakeState, LakeText } from "../../../shared/types/lake.ts";
-import { fetched } from "../api.ts";
+import { fetched, StrataPath } from "../api.ts";
 import { mutate, type Op } from "../mutate.ts";
 import { store as roomStore, useEntry, useQuery, type Fetcher, type Store } from "../store.ts";
 import { mergePad } from "./pad.ts";
@@ -23,6 +23,15 @@ export function watchLake(): void {
     if (document.hidden) return;
     if (owed) { owed = false; roomStore.invalidate([LAKE_KEY]); } else refreshLake();
   });
+}
+
+/** Rooms share one browser's storage, so what the lake keeps on the device is under its own room's path. */
+export const roomKey = (name: string): string => `strata.lake:${StrataPath("/")}:${name}`;
+
+/** Keeps mine and adds their lines, but not one I have since written on from. */
+export function mergeText(mine: string, theirs: string): string {
+  const have = mine.split("\n");
+  return mergePad(mine, theirs.split("\n").filter((l) => { const t = l.trimEnd(); return !have.some((h) => h !== t && h.startsWith(t)); }).join("\n"));
 }
 
 type Fold = (v: LakeState) => LakeState;
@@ -67,7 +76,7 @@ export const lakeOps = {
       (v) => withText(key, { text, rev: revOf(v) })(v), (r) => withText(key, r)),
       onConflict: (c) => {
         const theirs = String((c.value as Partial<LakeText> | null)?.text ?? "");
-        return { ...lakeOps.text(key, mergePad(text, theirs), s), base: () => c.rev };
+        return { ...lakeOps.text(key, mergeText(text, theirs), s), base: () => c.rev };
       },
     };
   },
@@ -75,12 +84,31 @@ export const lakeOps = {
 
 // the browser can drop a save sent as the page goes, so the next open sends it again under the same id
 interface Left { id: string; item: string; day: string }
-const LEFT = "strata.lake.opened";
+const LEFT = roomKey("opened");
 const leaving = {
   read: (): Left[] => { try { return JSON.parse(localStorage.getItem(LEFT) ?? "[]") as Left[]; } catch { return []; } },
   keep: (l: Left[]): void => { try { if (l.length) localStorage.setItem(LEFT, JSON.stringify(l.slice(-20))); else localStorage.removeItem(LEFT); } catch { /* storage refused: the held save is all there is */ } },
 };
 export const resendOpened = (): void => { for (const e of leaving.read()) void lake.opened(e.item, e.day, e.id, 0).catch(() => {}); };
+
+// Words not saved yet, by text; the time tells a tab still being written in from one that closed.
+const DRAFT = roomKey("draft:");
+interface Kept { text: string; at: number }
+const keptAt = (k: string): Kept | null => { try { return JSON.parse(localStorage.getItem(DRAFT + k) ?? "null") as Kept | null; } catch { return null; } };
+export const textKept = (k: string) => ({
+  get: (): string | null => keptAt(k)?.text ?? null,
+  set: (text: string | null): void => { try { if (text === null) localStorage.removeItem(DRAFT + k); else localStorage.setItem(DRAFT + k, JSON.stringify({ text, at: Date.now() } satisfies Kept)); } catch { /* storage refused: the save path still has it */ } },
+});
+/** Words a closed tab still owed are saved by the next page to open, whichever part of the day it shows. */
+export function resendTexts(held: LakeState): void {
+  let keys: string[] = [];
+  try { keys = Object.keys(localStorage).filter((k) => k.startsWith(DRAFT)).map((k) => k.slice(DRAFT.length)); } catch { return; }
+  for (const k of keys) {
+    const was = keptAt(k);
+    if (!was || Date.now() - was.at < 10_000) continue;
+    lake.text(k, mergeText(was.text, held.texts[k]?.text ?? "")).then(() => { if (keptAt(k)?.at === was.at) textKept(k).set(null); }, () => { /* still kept for the next open */ });
+  }
+}
 
 export const lake = {
   item: (was: LakeItem, change: Partial<LakeItem> & { gone?: boolean }) => mutate(lakeOps.item(was, change)),

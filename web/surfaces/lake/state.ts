@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { LakeItem, LakeState } from "../../../shared/types/lake.ts";
 import { StrataPath } from "../../data/api.ts";
+import { roomKey } from "../../data/entities/lake.ts";
 import { CHECK_IN_DAYS, LASTS, ago, dayOf, doneOf, fourthFriday, lightOf, phaseOf, say, shift, since, type Phase } from "./when.ts";
 
 export const LISTS = [["notes", "Notes", "Anything on your mind"], ["gifts", "Gift list", "Add one when someone mentions something"], ["words", "Words", "Lines worth returning to"]] as const;
@@ -26,7 +27,7 @@ export function seenFrom(s: LakeState, day: string): Seen {
   return { light, ago: when };
 }
 
-const SNOOZE = "strata.lake.later";
+const SNOOZE = roomKey("later");
 export const snoozed = (day: string): boolean => { try { return localStorage.getItem(SNOOZE) === day; } catch { return false; } };
 export const snooze = (day: string): void => { try { localStorage.setItem(SNOOZE, day); } catch { /* asked again next time */ } };
 export function checkInDue(s: LakeState, seen: Seen, day: string): boolean {
@@ -55,7 +56,7 @@ export const cardsUrl = (): string => StrataPath("/?view=review");
 export const linkOf = (s: LakeState, id: string): string | null => id === "digest" ? digestUrl(s) : id === "cards" ? cardsUrl() : null;
 
 /** The focus clock is kept on the device, so the next new tab shows it still running. */
-const RUN = "strata.lake.run";
+const RUN = roomKey("run");
 export const running = {
   read: (): number | null => { try { const n = Number(localStorage.getItem(RUN)); return n > 0 && Date.now() - n < 16 * 3_600_000 ? n : null; } catch { return null; } },
   set: (at: number | null): void => { try { if (at === null) localStorage.removeItem(RUN); else localStorage.setItem(RUN, String(at)); } catch { /* this tab still counts */ } },
