@@ -89,6 +89,8 @@ try {
 
   for (const h of [816, 700]) {
     await am.setViewportSize({ width: 1440, height: h });
+    // the house draws smaller once the browser says it was resized, a moment after the call returns
+    await am.waitForFunction(() => document.querySelector(".lk-lists").getBoundingClientRect().bottom <= innerHeight + 1, null, { timeout: 5000, polling: 50 }).catch(() => {});
     const hidden = await am.evaluate(() => [...document.querySelectorAll(".lk-win, .lk-lists, .lk-go a, .lk-goal text")].filter((el) => { const r = el.getBoundingClientRect(); return r.bottom > innerHeight + 1 || r.top < 0 || r.right > innerWidth + 1 || r.left < 0; }).map((el) => el.textContent));
     assert.deepEqual(hidden, [], `everything is in view at ${h} px`);
   }
