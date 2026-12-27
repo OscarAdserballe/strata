@@ -83,9 +83,8 @@ try {
   assert.ok(await shown(), "a source opens with its bar up");
   await shot("4-bar");
   const before = await tops();
-  await page.mouse.move(300, 500);
   await away();
-  assert.ok(!(await shown()), "left alone, the bar goes");
+  assert.ok(!(await shown()), "left alone, the bar goes, with the mouse not yet moved");
   assert.deepEqual(await tops(), before, "the page doesn't move when it goes");
   assert.deepEqual(before, [0, 0], "the page has the whole window");
   await shot("5-quiet");

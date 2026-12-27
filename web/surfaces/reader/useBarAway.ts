@@ -24,8 +24,9 @@ export function useBarAway(source: string) {
   useEffect(() => pickMode.subscribe(() => { setAway(false); after(MODE_MS, true); }), []);
   return {
     away,
-    onPointerEnter: (e: { buttons: number }): void => {
-      if (e.buttons) return; // a selection dragged up to the edge
+    // a move, not an enter: a page just loaded reports a pointer entering at 0,0 before the mouse has moved
+    onPointerMove: (e: { buttons: number }): void => {
+      if (h.over || e.buttons) return; // buttons: a selection dragged up to the edge
       h.over = true;
       after(DWELL_MS, false);
     },
