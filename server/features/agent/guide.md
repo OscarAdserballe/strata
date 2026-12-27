@@ -87,6 +87,11 @@ A card, a tree node and a glossary term each sit at a verbatim quote of the word
 
 ## uploads
 
+For a primer or other small HTML, Markdown or text file, send the whole UTF-8 string through MCP:
+`request_upload({ board, key, files: [{ name: "notes.md", text: "# Reading notes" }], origin: { from: "notes", ref: "notes/1" } })`.
+Omit `bytes` and `sha256`. The limit is 256 KiB per inline file and 1 MiB for the entire JSON message.
+For a stored import, go straight to `get_import`. Only PUT when the reply gives an upload_url.
+
 To add a local file (PDF, Markdown, text or HTML, up to {{MAX_MB}} MB):
 
 1. Compute its SHA-256 and size, for example `shasum -a 256 file.pdf` and `wc -c < file.pdf`.
@@ -163,7 +168,7 @@ The few things that hold every time:
 - Every number and claim comes from the source. Say where it is (a page, a timestamp) so the reader can go there.
 - Give each part a stable `data-strata-id`, so the reader's notes land on it.
 
-To deliver it: `request_upload` the page to the source's board, named `Primer · <source title>.html`, with `origin: { from: "primer", ref: "primer/<src_ id>" }` (the same ref replaces the page in place on a redraw). When `get_import` says it is done, `apply` `set_primer { guide, source, primer, plan }`, with `guide` the receipt at the end of this guide. That links the two, so the source shows a Primer button and the request is cleared. A redraw (the source already has a primer) is answered the same way. Read the reader's notes on the old page (`<board>/comments`) first, and answer them with `reply_note`.
+To deliver it: send the HTML inline as `files: [{ name, text }]` with `request_upload` for pages up to 256 KiB. Upload the page to the source's board, named `Primer · <source title>.html`, with `origin: { from: "primer", ref: "primer/<src_ id>" }` (the same ref replaces the page in place on a redraw). When `get_import` says it is done, `apply` `set_primer { guide, source, primer, plan }`, with `guide` the receipt at the end of this guide. That links the two, so the source shows a Primer button and the request is cleared. A redraw (the source already has a primer) is answered the same way. Read the reader's notes on the old page (`<board>/comments`) first, and answer them with `reply_note`.
 
 An agent that uploads a source may draw its primer too, the same way, without being asked.
 

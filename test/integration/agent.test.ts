@@ -359,3 +359,49 @@ test("apply's schema names every op's fields, so no guide read is needed first",
     assert.doesNotMatch(await ok("get_guide", { topic: kind }), /<!doctype html>/i, `${kind} says what a page holds, not a template to copy`);
   }
 });
+
+test("journey: inline primer through MCP, retry and revise in place", async () => {
+  const name = "Primer · savings.html";
+  const page = (n: number) => `<!doctype html><html><body><h1>Økonomi ${n}</h1><p>€ and kroner</p></body></html>`;
+  const origin = { from: "primer", ref: "primer/src_savings" };
+  const upload = (key: string, n: number) => ok("request_upload", { board: "thesis", key, files: [{ name, text: page(n) }], origin });
+  const read = async (asked: string) => {
+    assert.doesNotMatch(asked, /upload_url/);
+    const id = /import (imp_\S+)/.exec(asked)![1];
+    await until(async () => /imported/.test(await ok("get_import", { id })));
+    return /source: (src_\S+)/.exec(await ok("get_import", { id }))![1];
+  };
+  const first = await upload("primer-inline-1", 1);
+  assert.equal(await upload("primer-inline-1", 1), first);
+  const src = await read(first);
+  assert.match(await ok("get_text", { id: src }), /Økonomi 1/);
+  assert.match(await upload("primer-inline-2", 1), new RegExp(src));
+  assert.equal(await read(await upload("primer-inline-3", 2)), src);
+  assert.match(await ok("get_text", { id: src }), /Økonomi 2/);
+});
+
+test("inline text can finish a matching empty signed upload", async () => {
+  const name = "cost.md";
+  const text = "# How much does advice cost?";
+  const file = { name, bytes: Buffer.byteLength(text), sha256: createHash("sha256").update(text).digest("hex") };
+  const origin = { from: "notes", ref: "notes/cost" };
+  const signed = await ok("request_upload", { board: "thesis", key: "cost-signed", files: [file], origin });
+  const id = /import (imp_\S+)/.exec(signed)![1];
+  const stored = await ok("request_upload", { board: "thesis", key: "cost-inline", files: [{ name, text }], origin });
+  assert.match(stored, new RegExp(id));
+  assert.doesNotMatch(stored, /upload_url/);
+  await until(async () => /imported/.test(await ok("get_import", { id })));
+});
+
+test("bad inline uploads fail before importing", async () => {
+  const invalid = [
+    { name: "no.pdf", text: "invalid" }, { name: "empty.txt", text: "" },
+    { name: "mix.md", text: "test", bytes: 4 }, { name: "mix.md", text: "test", sha256: "0".repeat(64) },
+    { name: "large.md", text: "ø".repeat(131073) },
+    { name: "bad.html", text: "<!doctype html><html><body><script>if (</script></body></html>" },
+  ];
+  for (const [i, file] of invalid.entries()) {
+    const result = await call("request_upload", { board: "thesis", key: `invalid-inline-${i}`, files: [file] });
+    assert.ok(result.isError, result.text);
+  }
+});
