@@ -598,7 +598,7 @@ export function layerDrawer(dom: LayerDom): LayerDrawer {
 }
 
 /** The words a card or a question sits on, washed in its layer's colour: highlights, so the page's DOM is not touched. */
-export function tintWords(doc: Document | null, t: Tints): void {
+export function tintWords(doc: Document | null, t: Partial<Tints> & { claim?: Range[] }): void {
   const reg = doc?.defaultView?.CSS?.highlights, H = doc?.defaultView?.Highlight;
   if (!reg || !H) return;
   for (const [kind, ranges] of Object.entries(t)) {

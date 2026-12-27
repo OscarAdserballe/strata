@@ -1,115 +1,63 @@
-// The primer beside its source: the plan's threads and results on the paper's own pages, each a jump away.
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
-import type { PrimerPlan, ResourceMeta } from "../../../shared/types/index.ts";
+// What stands beside a source with a primer: its concept tree, each claim on the paper's own words, or the primer's page.
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { Mark, ResourceMeta, TreeNode } from "../../../shared/types/index.ts";
 import { HtmlEngine } from "../../engines/html/HtmlEngine.ts";
+import { claimAt, claimOn, flatClaims, notesByClaim, type ClaimAt } from "../../engines/tree/claims.ts";
+import { liftSynthesis } from "../../engines/tree/tree.ts";
+import { TreeNodeRow, type TreeState } from "../../engines/tree/TreeView.tsx";
+import { marksKey } from "../../data/entities/boards.ts";
+import { useEntity } from "../../data/store.ts";
 import { liveEngine, liveUrlOf } from "../live/live.ts";
 import { closeBeside, setBesideFace, useBeside } from "./beside.ts";
-import { holds, labelOf, lanesOf, pagesOf, type PageSpan } from "./where.ts";
 
-export interface PrimerBesideProps {
+interface BesideCard { id: string; node?: unknown }
+export interface PrimerBesideProps<C extends BesideCard> {
   board: string;
-  plan: PrimerPlan;
-  /** the primer's own page, for its second face */
+  src: ResourceMeta;
+  /** the open section's concept tree, as the reader loads it; null until it is */
+  tree: TreeState | null | undefined;
+  /** the board says this section has a tree, so one not here yet is on its way */
+  treeReady: boolean;
+  cards: C[];
+  /** the primer's own page, for the second face */
   primer: ResourceMeta | null;
   /** the page of the source in view */
   atPage: number;
-  /** how many pages the source has, once it is laid out */
-  pages: () => number;
-  onJump(page: number): void;
+  /** goes to a claim's words in the source, and on "note" writes a note on them */
+  onClaim(at: ClaimAt, then?: "note"): void;
+  onOpenNote(id: string): void;
+  onCards(card: C): void;
   onOpenPrimer(): void;
   width: number;
   /** the zoom the room paints at; the primer's page undoes it to draw at the browser's own scale */
   scale: number;
 }
 
-// one hue per thread, kept quiet so the paper stays the loudest thing on screen
-const HUES = [248, 160, 75, 25, 300, 200, 120, 340, 50, 270, 0, 180];
-const hue = (i: number): CSSProperties => ({ "--th": String(HUES[i % HUES.length]) } as CSSProperties);
+const NO_NODES: TreeNode[] = [];
 
-interface Thread { name: string; gist: string; where?: string; span: PageSpan | null; results: Result[] }
-interface Result { claim: string; where?: string; span: PageSpan | null }
-
-/** Each result under the first thread whose pages hold it; the rest under "elsewhere". */
-export function threadResults(plan: PrimerPlan): { threads: Thread[]; elsewhere: Result[] } {
-  const threads: Thread[] = plan.threads.map((t) => ({ ...t, span: pagesOf(t.where), results: [] }));
-  const elsewhere: Result[] = [];
-  for (const r of plan.results) {
-    const span = pagesOf(r.where), res = { ...r, span };
-    const home = span ? threads.find((t) => holds(t.span, span.from)) : undefined;
-    (home ? home.results : elsewhere).push(res);
-  }
-  return { threads, elsewhere };
-}
-
-function PageChip({ where, onJump }: { where?: string; onJump(p: number): void }) {
-  const s = pagesOf(where);
-  if (!s) return where ? <span className="pb-chip off">{where}</span> : null;
-  const label = labelOf(where);
-  return <button className="pb-chip" title={`go to p. ${s.from} in the paper`} onClick={(e) => { e.stopPropagation(); onJump(s.from); }}>
-    {s.to > s.from ? `pp. ${s.from}–${s.to}` : `p. ${s.from}`}{label ? <i>{label}</i> : null}</button>;
-}
-
-function Rail({ threads, n, atPage, onJump }: { threads: Thread[]; n: number; atPage: number; onJump(p: number): void }) {
-  const x = (p: number) => `${((p - 1) / Math.max(1, n)) * 100}%`;
-  const w = (s: PageSpan) => `${((s.to - s.from + 1) / Math.max(1, n)) * 100}%`;
-  const lanes = lanesOf(threads.map((t) => t.span));
-  const deep = Math.max(1, ...lanes.map((l) => l + 1));
-  return <div className="pb-rail" aria-label="where each thread sits in the paper">
-    <div className="pb-rail-track" style={{ height: 6 + deep * 9 }} onClick={(e) => {
-      const r = e.currentTarget.getBoundingClientRect();
-      onJump(Math.max(1, Math.min(n, Math.floor(((e.clientX - r.left) / r.width) * n) + 1)));
-    }}>
-      {threads.map((t, i) => t.span ? <span key={i} className={"pb-seg" + (holds(t.span, atPage) ? " here" : "")}
-        style={{ ...hue(i), left: x(t.span.from), width: w(t.span), top: 4 + lanes[i] * 9 }} title={`${i + 1}. ${t.name}`}>{i + 1}</span> : null)}
-      {atPage ? <span className="pb-at" style={{ left: `calc(${x(atPage)} + ${50 / Math.max(1, n)}%)` }} /> : null}
-    </div>
-    <div className="pb-rail-ends"><span>p. 1</span>{atPage ? <b style={{ left: x(atPage) }}>you are on p. {atPage}</b> : null}<span>p. {n}</span></div>
+function BesideTree<C extends BesideCard>({ board, src, tree, cards, atPage, onClaim, onOpenNote, onCards }: Omit<PrimerBesideProps<C>, "primer" | "treeReady" | "onOpenPrimer" | "width" | "scale">) {
+  const nodes = tree?.data?.tree?.nodes ?? NO_NODES;
+  const flat = useMemo(() => flatClaims(nodes), [nodes]);
+  const marks = useEntity<Mark[]>(marksKey(board));
+  const notes = useMemo(() => notesByClaim(flat, (marks ?? []).filter((m) => m.resourceId === src.id)), [flat, marks, src.id]);
+  const byNode = useMemo(() => {
+    const m = new Map<unknown, C[]>();
+    for (const c of cards) if (c.node) m.set(c.node, [...(m.get(c.node) ?? []), c]);
+    return m;
+  }, [cards]);
+  const { root, pillars } = liftSynthesis(nodes);
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const toggle = (id: string) => setOpen((m) => ({ ...m, [id]: !m[id] }));
+  const here = claimOn(flat, atPage);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  // keep the claim being read in view as the paper scrolls past it
+  useEffect(() => { bodyRef.current?.querySelector(".tnode.here > .trow")?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [here]);
+  const row = (n: TreeNode) => <TreeNodeRow key={n.id} node={n} cardsByNode={byNode} open={open} onToggle={toggle} onCards={onCards}
+    onAnchor={(_, node) => onClaim(claimAt(node))} beside={{ here, notes, onNote: (node) => onClaim(claimAt(node), "note"), onOpenNote }} />;
+  return <div className="pb-body" ref={bodyRef}>
+    {root ? <div className="tsynth"><div className="tsynth-l">the whole</div><ul className="ttree">{row({ ...root, children: [] })}</ul></div> : null}
+    <ul className="ttree">{pillars.map(row)}</ul>
   </div>;
-}
-
-function Outline({ plan, atPage, pages, onJump, head }: Pick<PrimerBesideProps, "plan" | "atPage" | "pages" | "onJump"> & { head: ReactNode }) {
-  const { threads, elsewhere } = threadResults(plan);
-  const [n, setN] = useState(0);
-  // the source's page count shows once its pages are laid out, which the page in view changing says
-  useLayoutEffect(() => { setN(pages()); }, [atPage, pages]);
-  const last = Math.max(n, atPage, ...threads.map((t) => t.span?.to ?? 0), ...plan.results.map((r) => pagesOf(r.where)?.to ?? 0));
-  const listRef = useRef<HTMLOListElement | null>(null);
-  const here = threads.findIndex((t) => holds(t.span, atPage));
-  // keep the thread you are reading in view as the paper scrolls past it
-  useEffect(() => {
-    const el = here >= 0 ? listRef.current?.children[here] as HTMLElement | undefined : undefined;
-    el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [here]);
-  const [watchOpen, setWatchOpen] = useState(false);
-  return <>
-    <header className="pb-top">
-      {head}
-      <h2 className="pb-q">{plan.question}</h2>
-      <Rail threads={threads} n={last} atPage={atPage} onJump={onJump} />
-    </header>
-    <div className="pb-body">
-    <ol className="pb-threads" ref={listRef}>
-      {threads.map((t, i) => <li key={i} className={"pb-thread" + (i === here ? " here" : "")} style={hue(i)}>
-        <div className="pb-thread-head" onClick={() => { if (t.span) onJump(t.span.from); }}>
-          <span className="pb-n">{i + 1}</span><b>{t.name}</b><PageChip where={t.where} onJump={onJump} />
-        </div>
-        <p className="pb-gist">{t.gist}</p>
-        {t.results.length ? <ul className="pb-results">{t.results.map((r, j) =>
-          <li key={j} className={holds(r.span, atPage) ? "here" : ""}><span className="pb-claim">{r.claim}</span> <PageChip where={r.where} onJump={onJump} /></li>)}</ul> : null}
-      </li>)}
-    </ol>
-    {elsewhere.length ? <div className="pb-else">
-      <div className="pb-h">found elsewhere</div>
-      <ul className="pb-results">{elsewhere.map((r, j) =>
-        <li key={j} className={holds(r.span, atPage) ? "here" : ""}><span className="pb-claim">{r.claim}</span> <PageChip where={r.where} onJump={onJump} /></li>)}</ul>
-    </div> : null}
-    {plan.watch.length ? <div className="pb-watch">
-      <button className="pb-h" aria-expanded={watchOpen} onClick={() => setWatchOpen((v) => !v)}>{watchOpen ? "▾" : "▸"} keep track of · {plan.watch.length}</button>
-      {watchOpen ? <ul>{plan.watch.map((w, i) => <li key={i}>{w}</li>)}</ul> : null}
-    </div> : null}
-    </div>
-  </>;
 }
 
 // the primer's own page in a sandbox of its own, so the source's page beside it keeps its frame
@@ -125,22 +73,25 @@ function PrimerPage({ board, primer, scale }: { board: string; primer: ResourceM
   return <div className="pb-page htmlsrc"><div className="htmlsrc-body"><div className="htmlsrc-host" ref={hostRef} style={scale !== 1 ? { zoom: String(1 / scale) } : undefined} /></div></div>;
 }
 
-export default function PrimerBeside(p: PrimerBesideProps) {
+export default function PrimerBeside<C extends BesideCard>(p: PrimerBesideProps<C>) {
   const { face } = useBeside();
-  const showPage = face === "page" && !!p.primer;
-  const head = <div className="pb-bar">
-    <span className="pb-kicker">primer</span>
-    <span className="pb-faces" role="tablist">
-      <button role="tab" aria-selected={!showPage} onClick={() => setBesideFace("outline")}>outline</button>
-      {p.primer ? <button role="tab" aria-selected={showPage} onClick={() => setBesideFace("page")}>page</button> : null}
-    </span>
-    <span className="pb-grow" />
-    {p.primer ? <button className="pb-ico" title="open the primer full width" onClick={p.onOpenPrimer}>↗</button> : null}
-    <button className="pb-ico" title="put the primer away (g)" onClick={closeBeside}>✕</button>
-  </div>;
-  return <aside className="deck primer-beside" style={{ width: p.width, minWidth: Math.min(380, p.width) }} aria-label="the primer, beside the paper">
-    {showPage
-      ? <><header className="pb-top">{head}</header><PrimerPage board={p.board} primer={p.primer!} scale={p.scale} /></>
-      : <Outline plan={p.plan} atPage={p.atPage} pages={p.pages} onJump={p.onJump} head={head} />}
+  const treed = !!p.tree?.data?.tree?.nodes?.length;
+  // a source nobody has made cards from has no tree: its primer's page stands there instead
+  const showPage = !!p.primer && (face === "page" || (!treed && !p.treeReady));
+  const question = p.tree?.data?.question;
+  return <aside className="deck primer-beside" style={{ width: p.width, minWidth: Math.min(380, p.width) }} aria-label="the tree or the primer, beside the paper">
+    <header className="pb-top">
+      <div className="pb-bar">
+        <span className="pb-faces" role="tablist">
+          {treed ? <button role="tab" aria-selected={!showPage} onClick={() => setBesideFace("tree")}>tree</button> : null}
+          {p.primer ? <button role="tab" aria-selected={showPage} onClick={() => setBesideFace("page")}>primer</button> : null}
+        </span>
+        <span className="pb-grow" />
+        {p.primer ? <button className="pb-ico" title="open the primer full width" onClick={p.onOpenPrimer}>↗</button> : null}
+        <button className="pb-ico" title="put this away (g)" onClick={closeBeside}>✕</button>
+      </div>
+      {!showPage && question ? <h2 className="pb-q">{question}</h2> : null}
+    </header>
+    {showPage ? <PrimerPage board={p.board} primer={p.primer!} scale={p.scale} /> : <BesideTree key={`${p.src.id}:${p.tree?.data && "deck" in p.tree.data ? p.tree.data.deck : ""}`} {...p} />}
   </aside>;
 }

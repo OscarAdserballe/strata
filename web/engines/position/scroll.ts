@@ -3,7 +3,7 @@ import { pageTop } from "../pdf/landing.ts";
 import { zoomOf } from "../zoom/zoom.ts";
 import { anchorEl } from "./anchors-dom.ts";
 
-export function glideTo(sc: HTMLElement | null, el: Element | null, pad?: number): void {
+export function glideTo(sc: HTMLElement | null, el: Element | Range | null, pad?: number): void {
   if (!sc || !el) return;
   const z = zoomOf(sc);
   const target = (el.getBoundingClientRect().top - sc.getBoundingClientRect().top) / z + sc.scrollTop - (pad || 22);

@@ -151,9 +151,9 @@ export default function ReaderSurface(props: ReaderSurfaceProps) {
   const columnUp = solo || !!composer || (!!card && editing === card.id) || !!deckError || (!src && !onHome) || onHome;
   const bare = !columnUp;
   const beside = useBeside();
-  const plan = src && src.kind === "pdf" && src.primer?.id ? src.primer.plan : undefined;
-  const primerSrc = plan ? (board?.resources || []).find((r: ResourceMeta) => r.id === src!.primer!.id) ?? null : null;
-  const besideUp = !!plan && beside.on && bare && !solo && !onHome && !showTree;
+  const primed = !!src && src.kind === "pdf" && !!src.primer?.id;
+  const primerSrc = primed ? (board?.resources || []).find((r: ResourceMeta) => r.id === src!.primer!.id) ?? null : null;
+  const besideUp = primed && beside.on && bare && !solo && !onHome && !showTree;
   return (
     <>
       {/* minWidth comes along so the stylesheet's 380px floor yields exactly when the clamp does */}
@@ -188,9 +188,8 @@ export default function ReaderSurface(props: ReaderSurfaceProps) {
       {solo ? null : <FoldSays />}
 
       {overlays(column, { qDeck, qGroups, solo, decks, emptyColumn: !card && !deckError && !solo })}
-      {besideUp && activeId ? <PrimerBeside board={activeId} plan={plan!} primer={primerSrc} atPage={chapters.atPage} width={splitW} scale={props.ui * ROOM}
-        pages={() => pdfHostRef.current?.querySelectorAll(".slide").length ?? 0}
-        onJump={(n) => column.tree.jumpToAnchor("p. " + n)} onOpenPrimer={() => { if (primerSrc) props.onOpenSource?.(primerSrc.id); }} /> : null}
+      {besideUp && activeId ? <PrimerBeside board={activeId} src={src!} tree={openSection ? trees[openSection.id] : null} treeReady={!!openSection && board?.trees?.[openSection.id]?.status === "ready"} cards={drill.cards} primer={primerSrc} atPage={chapters.atPage} width={splitW} scale={props.ui * ROOM}
+        onClaim={(at, then) => void tree.jumpToClaim(at, then)} onOpenNote={(id) => void tree.openNote(id)} onCards={tree.goToCard} onOpenPrimer={() => { if (primerSrc) props.onOpenSource?.(primerSrc.id); }} /> : null}
       {!solo && (!bare || besideUp) ? <div className="split" onPointerDown={startSplit} title="drag to resize"><i /></div> : null}
 
       <div className="pagewrap" style={solo ? { display: "none" } : undefined}>

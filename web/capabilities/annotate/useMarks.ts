@@ -6,6 +6,9 @@ import { StrataAPI } from "../../data/api.ts";
 import { store as roomStore } from "../../data/store.ts";
 import { marksKey } from "../../data/entities/boards.ts";
 import { marks as markOps, newMarkId, type MarkDraft } from "../../data/entities/marks.ts";
+import { textLayerRange } from "../../engines/find/paint.ts";
+import { compileQuote } from "../../../shared/reading/compile-quote.ts";
+import { mergeRects, rectsToFractions } from "../../../shared/reading/marks.ts";
 import { proseSelection, type ProseMaps } from "../../engines/prose/offsets.ts";
 import { zoomOf } from "../../engines/zoom/zoom.ts";
 import { NUDGE_PX } from "../../engines/pdf/window.ts";
@@ -122,12 +125,15 @@ export function useMarks(reader: MarksReader, { pairIdx, loading, notesOnly = fa
     if (!id || !s || st.onHome || st.treeOpen) return;
     const sel = selectionNow() as (PdfRange | (ReturnType<typeof proseSelection> & { page?: number; rects?: number[][] })) | null;
     if (!sel) { toast("select a passage first"); return; }
-    const payload = {
+    await keepMark(id, {
       resourceId: s.id, page: sel.page ?? null,
       // trimmed and capped as the server stores it, so the painted copy is not repainted
       start: sel.start, end: sel.end, quote: String(sel.quote).trim().slice(0, 4000), rects: sel.rects || [],
       ...((sel as LiveSelection).box ? { box: (sel as LiveSelection).box } : {}),
-    } as MarkDraft;
+    } as MarkDraft, then);
+  }
+
+  async function keepMark(id: string, payload: MarkDraft, then: "note" | "none") {
     // painted before it is saved, so the highlight never waits on a round trip
     const mid = newMarkId();
     const saving = markOps.create(id, { ...payload, id: mid });
@@ -145,6 +151,33 @@ export function useMarks(reader: MarksReader, { pairIdx, loading, notesOnly = fa
       setOpenMark((o) => (o && o.id === mid ? null : o));
       toastWhy(e, "couldn't mark that");
     }
+  }
+
+  /** A quote's words on a PDF page, once that page has drawn; null when the page doesn't have them. */
+  async function wordsAt(page: number, quote: string): Promise<{ range: Range; payload: MarkDraft } | null> {
+    const rid = reader.live().src?.id, until = performance.now() + 5000;
+    while (rid && reader.live().src?.id === rid && performance.now() < until) {
+      const slide = pdfHostRef.current?.querySelector<HTMLElement>("#pg-" + page), idx = reader.pageIndex(page), cv = slide?.querySelector("canvas");
+      if (slide && idx && cv && slide.querySelector(".tlayer [data-i]")) {
+        const r = compileQuote(quote, { text: idx.text });
+        const range = r.ok ? textLayerRange(slide, idx, r.at.start, r.at.end) : null;
+        if (!r.ok || !range) return null;
+        const { start, end } = r.at;
+        return { range, payload: { resourceId: rid, page, start, end, quote: idx.text.slice(start, end), rects: mergeRects(rectsToFractions(Array.from(range.getClientRects()), cv.getBoundingClientRect())) } };
+      }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    return null;
+  }
+
+  /** Writes a note on a claim's own words, or opens the one already there. */
+  async function noteAt(page: number, quote: string): Promise<void> {
+    const id = reader.live().activeId, at = await wordsAt(page, quote);
+    if (!id || reader.live().activeId !== id) return;
+    if (!at) { toast("those words aren't marked up on that page: select them to write a note"); return; }
+    const { payload } = at, held = marksOn(id, { id: payload.resourceId }).find((m) => m.page === page && m.start === payload.start && m.end === payload.end);
+    if (held) { setOpenMark({ id: held.id, draft: held.note || "" }); return; }
+    await keepMark(id, payload, "note");
   }
 
   // prose snaps to whole words: a card's words are found again only as whole words
@@ -489,7 +522,7 @@ export function useMarks(reader: MarksReader, { pairIdx, loading, notesOnly = fa
   return {
     confirm, pressConfirm, openMark, setOpenMark, openMarkRef,
     paintPdfMarks, lightPdfMarks,
-    stepHistory, askHere, askLive,
+    stepHistory, askHere, askLive, wordsAt, noteAt,
     onReaderDown, onReaderClick, offerLive, tapMark, saveNote, replyNote, dropMark,
   };
 }

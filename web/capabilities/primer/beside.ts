@@ -1,13 +1,13 @@
 // Whether a source's primer stands beside it, and which face it shows: g flips it from the room's keys.
 import { useSyncExternalStore } from "react";
 
-export type BesideFace = "outline" | "page";
+export type BesideFace = "tree" | "page";
 interface Beside { on: boolean; face: BesideFace }
 
 const KEY = "strata.primerBeside";
 const read = (): Beside => {
-  try { const v = JSON.parse(localStorage.getItem(KEY) || "null"); if (v && typeof v.on === "boolean") return { on: v.on, face: v.face === "page" ? "page" : "outline" }; } catch { /* private mode */ }
-  return { on: true, face: "outline" };
+  try { const v = JSON.parse(localStorage.getItem(KEY) || "null"); if (v && typeof v.on === "boolean") return { on: v.on, face: v.face === "page" ? "page" : "tree" }; } catch { /* private mode */ }
+  return { on: true, face: "tree" };
 };
 let state: Beside | null = null;
 const now = (): Beside => (state ??= read());

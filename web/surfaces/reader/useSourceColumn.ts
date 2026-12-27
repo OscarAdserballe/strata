@@ -13,6 +13,7 @@ import { drawDiagrams } from "../../engines/prose/diagrams.ts";
 import { paintProseMarks, reconcileProseMarks } from "../../engines/prose/paint.ts";
 import { sourceAdapters } from "../../engines/source/adapter.ts";
 import { paintFolds } from "../../capabilities/fold/folds.ts";
+import { tintWords } from "../../engines/fold/layers.ts";
 import { switches } from "../../capabilities/fold/switches.ts";
 import { PZ_STEPS, ROOM, readPz } from "../../engines/zoom/zoom.ts";
 import { pageTop } from "../../engines/pdf/landing.ts";
@@ -590,6 +591,27 @@ export function useSourceColumn(room: SourceRoom, v: SourceColumnView, { pageRef
     });
   }
 
+  // a claim lands on its words, not only its page
+  async function jumpToClaim(at: { page: number | null; quote: string | null }, then?: "note") {
+    const s = room.live().src; if (!s || at.page == null) return;
+    if (!(await adapterOf(s.kind).reveal(anchorOf({ source: "p. " + at.page })))) return;
+    const words = at.quote ? await marks.wordsAt(at.page, at.quote) : null;
+    if (room.live().src?.id !== s.id) return;
+    if (words) {
+      glideTo(pageRef.current, words.range, 120);
+      tintWords(document, { claim: [words.range] });
+      setTimeout(() => tintWords(document, { claim: [] }), 2400);
+    }
+    if (then === "note" && at.quote) await marks.noteAt(at.page, at.quote);
+    else if (then === "note") room.toast("this claim kept no words of the source: select some to write a note");
+  }
+  async function openNote(id: string) {
+    const m = marksOn(room.live().activeId, room.live().src).find((x) => x.id === id);
+    if (!m) return;
+    if (m.page != null) await jumpToClaim({ page: m.page, quote: m.quote });
+    marks.setOpenMark({ id, draft: m.note || "" });
+  }
+
   function goToCard(c: { id: string }) {
     const i = room.live().cards.findIndex((x) => x.id === c.id);
     if (i < 0) return;
@@ -633,6 +655,6 @@ export function useSourceColumn(room: SourceRoom, v: SourceColumnView, { pageRef
     pz, stepPz, treeOpen, setTreeOpen, flipTree, trees, showTree,
     marks, chapters, finder,
     place: { pageRef, pendingScroll, landOnPage, readerTop, keepReaderTop, landNow },
-    tree: { jumpToAnchor, jumpToCard, goToCard, distilNow },
+    tree: { jumpToAnchor, jumpToClaim, openNote, jumpToCard, goToCard, distilNow },
   };
 }

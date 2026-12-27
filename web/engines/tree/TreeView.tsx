@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { TreeNode, TreeResponse } from "../../../shared/types/index.ts";
+import { claimAt } from "./claims.ts";
 import { liftSynthesis } from "./tree.ts";
 
 interface TreeCard { node?: unknown }
@@ -8,20 +9,33 @@ type Open = Record<string, boolean>;
 interface RowProps<C extends TreeCard> {
   node: TreeNode;
   cardsByNode: Map<unknown, C[]>;
-  onAnchor: (anchor: string) => void;
+  onAnchor: (anchor: string, node: TreeNode) => void;
   onCards: (card: C) => void;
   open: Open;
   onToggle: (id: string) => void;
+  beside?: Beside;
 }
 
-export function TreeNodeRow<C extends TreeCard>({ node, cardsByNode, onAnchor, onCards, open, onToggle }: RowProps<C>) {
+/** What a tree standing beside its source also shows: the claim being read, and the reader's notes on each. */
+export interface Beside {
+  here: string | null;
+  notes: ReadonlyMap<string, readonly { id: string; note: string | null }[]>;
+  onNote(node: TreeNode): void;
+  onOpenNote(id: string): void;
+}
+
+export function TreeNodeRow<C extends TreeCard>({ node, cardsByNode, onAnchor, onCards, open, onToggle, beside }: RowProps<C>) {
   const kids = node.children || [];
   const qs = node.questions || [];
   const mine = cardsByNode.get(node.id) || [];
   const isOpen = !!open[node.id];
   const inside = kids.length + qs.length;
+  const page = beside ? claimAt(node).page : null;
+  // a shut claim stands for what is under it, so the place being read is always lit somewhere
+  const here = !!beside?.here && (beside.here === node.id || (!isOpen && kids.length > 0 && beside.here.startsWith(node.id + ".")));
+  const notes = beside?.notes.get(node.id) ?? [];
   return (
-    <li className={"tnode" + (isOpen ? " open" : "")}>
+    <li className={"tnode" + (isOpen ? " open" : "") + (here ? " here" : "")} data-claim={node.id}>
       <div className="trow">
         <div className="tclaim" onClick={() => inside && onToggle(node.id)} title={inside ? (isOpen ? "close" : "open") : undefined}>
           <span className={"ttw" + (inside ? "" : " leaf")}>{inside ? (isOpen ? "▾" : "▸") : "·"}</span>
@@ -37,17 +51,24 @@ export function TreeNodeRow<C extends TreeCard>({ node, cardsByNode, onAnchor, o
                 title={mine.length + " card" + (mine.length > 1 ? "s" : "") + " from this claim — go to the first"}>
                 {mine.length}&thinsp;×</button>
             : <span className="tcards none" title="no card came from this claim">—</span>}
-          {node.anchor
-            ? <button className="tanchor" onClick={() => onAnchor(node.anchor as string)} title="show me this in the source">{node.anchor}</button>
+          {beside && page != null
+            ? <><button className="tnotebtn" onClick={() => beside.onNote(node)} title="write a note on this claim's words in the source">note</button>
+                <button className="tanchor" onClick={() => onAnchor(node.anchor as string, node)} title="show me this in the source">p. {page}</button></>
+            : null}
+          {node.anchor && !beside
+            ? <button className="tanchor" onClick={() => onAnchor(node.anchor as string, node)} title="show me this in the source">{node.anchor}</button>
             : null}
         </div>
       </div>
+      {notes.length
+        ? <ul className="tnotes">{notes.map((n) => <li key={n.id}><button onClick={() => beside!.onOpenNote(n.id)} title="open this note in the source">{n.note}</button></li>)}</ul>
+        : null}
       {isOpen && qs.length
         ? <ul className="tqs">{qs.map((q, i) => <li key={i}>{q}</li>)}</ul>
         : null}
       {isOpen && kids.length
         ? <ul className="tkids">{kids.map((k) => <TreeNodeRow key={k.id} node={k} cardsByNode={cardsByNode}
-            onAnchor={onAnchor} onCards={onCards} open={open} onToggle={onToggle} />)}</ul>
+            onAnchor={onAnchor} onCards={onCards} open={open} onToggle={onToggle} beside={beside} />)}</ul>
         : null}
     </li>
   );

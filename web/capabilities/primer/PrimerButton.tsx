@@ -34,7 +34,7 @@ function PlanInfo({ plan }: { plan: PrimerPlan }) {
 
 function BesideToggle() {
   const { on } = useBeside();
-  return <button className={"rbar-primer beside" + (on ? " on" : "")} aria-pressed={on} title={on ? "put the primer away (g)" : "the primer beside the paper (g)"} onClick={toggleBeside}>
+  return <button className={"rbar-primer beside" + (on ? " on" : "")} aria-pressed={on} title={on ? "put the tree and primer away (g)" : "the tree or the primer beside the paper (g)"} onClick={toggleBeside}>
     <svg viewBox="0 0 16 12" width="11" height="8" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden="true"><rect x=".7" y=".7" width="14.6" height="10.6" rx="1.6" /><path d="M6 .7v10.6" />{on ? <path d="M2.4 3.5h2M2.4 6h2M2.4 8.5h2" /> : null}</svg> beside</button>;
 }
 
@@ -58,7 +58,7 @@ export default function PrimerButton({ board, src, of, onOpen }: PrimerButtonPro
   if (src.primer?.id) {
     return <span className="rbar-primer-pair">
       <button className="rbar-primer on" title="the page to read before page 1" onClick={() => onOpen(src.primer!.id!)}>primer</button>
-      {src.kind === "pdf" && src.primer.plan ? <BesideToggle /> : null}
+      {src.kind === "pdf" ? <BesideToggle /> : null}
       {src.primer.plan ? <PlanInfo plan={src.primer.plan} /> : null}
       <button className="rbar-primer redraw" disabled={asking || waiting} title={waiting ? "being redrawn" : why ?? "draw the primer again"} onClick={ask}>{waiting ? "redrawing…" : "↻"}</button>
     </span>;
