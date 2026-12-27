@@ -49,7 +49,7 @@ test("a late tidy result cannot be saved after the deadline or poison a retry", 
   let calls = 0, saved = false;
   const tidy = createCardTidier(() => ++calls === 1 ? new Promise(resolve => { late = resolve; })
     : Promise.resolve({ faces: { front: "Q", back: "retry" } }), 10);
-  await assert.rejects(tidy("flashcard", { front: "Q", back: "original" }).then(() => { saved = true; }), /didn't come back/);
+  await assert.rejects(tidy("flashcard", { front: "Q", back: "original" }).then(() => { saved = true; }), /took longer than/);
   late({ faces: { front: "Q", back: "late" } });
   assert.equal((await tidy("flashcard", { front: "Q", back: "original" })).back, "retry");
   assert.equal(saved, false);
