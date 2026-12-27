@@ -15,7 +15,12 @@ export interface HtmlHooks {
   onSave(url: string, value: string): Promise<void>;
   /** how tall the page draws itself, in its own pixels */
   onHeight?(h: number): void;
+  /** a key the room answers, pressed inside the page */
+  onKey?(key: "f"): void;
 }
+
+/** A page read a part at a time: where it opens, the button after its last part, and what the reader does in it. */
+export interface DeckOf { at: number; end: string | null; onPart(at: number): void; onEnd(): void }
 
 // Owns one sandboxed iframe and the conversation with the bridge inside it; knows nothing of the room.
 export class HtmlEngine {
@@ -31,7 +36,9 @@ export class HtmlEngine {
   private hooks: HtmlHooks;
   private layerOn: LayerIntents | null = null;
   /** the last paint of each kind, which a frame that replaces this one must also get */
-  private drawn: { marks?: ToPage; layers?: ToPage } = {};
+  private drawn: { marks?: ToPage; layers?: ToPage; deck?: ToPage & { t: "deck" } } = {};
+
+  private deckOn: DeckOf | null = null;
 
   private items: readonly LayerItem[] = [];
   private floats: FloatPlane | null;
@@ -113,6 +120,16 @@ export class HtmlEngine {
     this.post(this.drawn.layers = { t: "layers", items: [...items], scale, fresh, floats: !!this.floats?.element() });
   }
 
+  /** reads the page a part at a time; null reads it as it is */
+  deck(d: DeckOf | null): void {
+    this.deckOn = d;
+    this.queued = this.queued.filter((m) => m.t !== "deck");
+    if (!d) { delete this.drawn.deck; return; }
+    if (this.drawn.deck?.end === d.end && this.ready) return;
+    this.post(this.drawn.deck = { t: "deck", at: d.at, end: d.end });
+  }
+  step(by: number): void { if (this.ready) this.post({ t: "step", by }); }
+
   reveal(quote: string | null, slug: string | null, box: string | null = null): Promise<boolean> {
     if (!this.frame) return Promise.resolve(false);
     const n = ++this.n;
@@ -175,6 +192,10 @@ export class HtmlEngine {
       case "ties": { const r = f.getBoundingClientRect(); this.door?.tie(tiesOf(m.list, r.left, r.top)); break; }
       case "floats": this.door?.set(listOf(m.list), this.items); break;
       case "revealed": { const done = this.asks.get(m.n); this.asks.delete(m.n); done?.(m.found); break; }
+      case "key": if (m.key === "f") this.hooks.onKey?.("f"); break;
+      case "part": if (Number.isInteger(m.at) && m.at >= 0 && this.drawn.deck) { this.drawn.deck.at = m.at; this.deckOn?.onPart(m.at); } break;
+      // the button took the keyboard into the frame, and what it opens is outside
+      case "end": f.blur(); this.deckOn?.onEnd(); break;
       case "press": this.hooks.onPress(); break;
       case "height": this.hooks.onHeight?.(m.h); break;
       case "load": this.answer(f, this.hooks.onLoad(this.url).then((value) => ({ t: "state", n: m.n, value }) as ToPage,

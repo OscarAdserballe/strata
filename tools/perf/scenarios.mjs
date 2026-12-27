@@ -937,7 +937,7 @@ export async function readerTools(env, t) {
     await measure("find", async () => {
       let found = 0, typedWhileOut = 0;
       for (let pass = 0; pass < 2; pass++) {
-        await s.page.keyboard.press("f");
+        await s.page.keyboard.press("Control+f");
         const input = s.page.locator(".findbar input");
         await input.waitFor();
         await s.page.waitForTimeout(100);

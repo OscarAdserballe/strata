@@ -3,6 +3,7 @@ import { ImportsStatus } from "../../capabilities/sources/ImportsPanel.tsx";
 import { loadCapture } from "../../capabilities/sources/AddSource.tsx";
 import Suggest from "../../capabilities/feedback/Suggest.tsx";
 import { openKeysSheet } from "../../capabilities/keys/registry.ts";
+import { toggleFullscreen } from "../../platform/fullscreen.ts";
 import { type Layer, switches } from "../../capabilities/fold/switches.ts";
 import { barSlot } from "./barSlot.ts";
 import { useBarAway } from "./useBarAway.ts";
@@ -91,6 +92,7 @@ export default function ReaderBar(p: ReaderBarProps) {
             {p.onDelete ? <button className={"rbar-del" + (armDel ? " arm" : "")}
               onClick={() => { if (armDel) { setMenu(false); p.onDelete!(); } else setArmDel(p.deleteAsk ? p.deleteAsk() : "delete this source?"); }}>
               <b>{armDel ?? "Delete this source"}</b></button> : null}
+            {document.fullscreenEnabled ? <button onClick={() => { setMenu(false); toggleFullscreen(); }}><b>Full screen</b>f</button> : null}
             <button onClick={() => { setMenu(false); openKeysSheet(); }}><b>Shortcuts</b>?</button>
             <Suggest />
             {p.adminPath ? <button onClick={() => location.assign(p.adminPath!)}><b>Admin</b></button> : null}
