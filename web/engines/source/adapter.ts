@@ -245,10 +245,6 @@ function pageAdapter(kind: string, host: AdapterHost): SourceAdapter {
     async follow({ quote, page }, alive) {
       const item = { kind: "card", id: "~follow", anchor: { start: 0, end: 0, quote, page } } as LayerItem;
       const words = () => dom.spotOf(item)?.tint ?? null;
-      const show = (sc: HTMLElement, r: Range) => {
-        const b = r.getBoundingClientRect(), v = sc.getBoundingClientRect();
-        if (b.top < v.top + v.height * 0.1 || b.bottom > v.top + v.height * 0.8) glideTo(sc, r, sc.clientHeight * 0.3);
-      };
       let r = words(), paged = false;
       // a PDF page has its words once it is drawn, and it is drawn once it is near
       for (const until = performance.now() + 6000; !r && performance.now() < until; r = words()) {
@@ -259,12 +255,8 @@ function pageAdapter(kind: string, host: AdapterHost): SourceAdapter {
       }
       const sc = host.scroller();
       if (!r || !sc) return paged;
-      show(sc, r);
-      // a pane that opened or shut meanwhile laid the page out again, and moved the words
-      const wide = sc.clientWidth, tall = sc.scrollHeight;
-      await wait(700);
-      const again = alive() && (sc.clientWidth !== wide || sc.scrollHeight !== tall) ? words() : null;
-      if (again) show(sc, again);
+      const b = r.getBoundingClientRect(), v = sc.getBoundingClientRect();
+      if (b.top < v.top + v.height * 0.1 || b.bottom > v.top + v.height * 0.8) glideTo(sc, r, sc.clientHeight * 0.3);
       return true;
     },
     async reveal(a) {
