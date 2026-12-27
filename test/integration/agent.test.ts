@@ -420,4 +420,9 @@ test("the top bar gets a digest only in a room that has one, and a new day keeps
   assert.ok(first?.boardId && first.resourceId, JSON.stringify(first));
   await push("digest-day-two", "Monday");
   assert.deepEqual(await digest(), first);
+  const { pairs } = (await server.api(`/api/boards/${first.boardId}`)).body;
+  const pair = pairs.find((x: { resourceId?: string }) => x.resourceId === first.resourceId);
+  const to = (await server.api("/api/boards", { method: "POST", body: JSON.stringify({ title: "Elsewhere" }) })).body.board.id;
+  assert.equal((await server.api(`/api/boards/${first.boardId}/pairs/${pair.id}/move`, { method: "POST", body: JSON.stringify({ to }) })).status, 200);
+  assert.deepEqual(await digest(), { boardId: to, resourceId: first.resourceId }, "a moved page keeps its link");
 });
