@@ -57,8 +57,11 @@ export default function Now(p: NowProps) {
   };
   const stop = () => {
     if (run === null) return;
-    void lake.hours(p.day, Math.min(24, (p.s.hours[p.day] ?? 0) + quarter(Date.now() - run))).catch(() => {});
-    running.set(null); setRun(null); setCounted(p.day);
+    const more = quarter(Date.now() - run);
+    running.set(null); setRun(null);
+    if (!more) return;
+    void lake.hours(p.day, Math.min(24, (p.s.hours[p.day] ?? 0) + more)).catch(() => {});
+    setCounted(p.day);
   };
   return <section className="lk-now" data-strata-id="now" aria-live="off">{
     p.past ? <Past {...p} past={p.past} />

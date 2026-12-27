@@ -51,5 +51,5 @@ test("what has waited longest is offered first, and what was just done is not", 
   const items = [goal("film", "month"), goal("kind", "week"), goal("book", "month"), goal("write", "day")];
   const s = state({ items, entries: [did("film", "2026-12-01"), did("kind", "2026-12-15"), did("book", "2026-12-27")] });
   assert.deepEqual(nudges(s, seenFrom(s, "2026-12-28"), "2026-12-28").map((n) => n.item.id), ["kind", "film"]);
-  assert.equal(quarter(31 * 60_000), .5);
+  assert.deepEqual([1, 5, 31, 100].map((m) => quarter(m * 60_000)), [0, .25, .5, 1.75]);
 });

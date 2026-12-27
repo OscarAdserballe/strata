@@ -61,5 +61,6 @@ export const running = {
   set: (at: number | null): void => { try { if (at === null) localStorage.removeItem(RUN); else localStorage.setItem(RUN, String(at)); } catch { /* this tab still counts */ } },
   watch: (cb: () => void): (() => void) => { const f = (e: StorageEvent) => { if (e.key === RUN) cb(); }; window.addEventListener("storage", f); return () => window.removeEventListener("storage", f); },
 };
-export const quarter = (ms: number): number => Math.max(.25, Math.round(ms / 900_000) / 4);
+/** Quarter hours; a clock stopped within three minutes was a slip and counts nothing. */
+export const quarter = (ms: number): number => ms < 180_000 ? 0 : Math.max(.25, Math.round(ms / 900_000) / 4);
 export const nextDay = (day: string): string => shift(day, 1);
