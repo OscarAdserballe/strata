@@ -14,7 +14,7 @@ export default function PrimerBeside({ board, primer, width, scale }: { board: s
   const url = liveUrlOf(at.current);
   useEffect(() => { if (hostRef.current && url) engine.current!.open(hostRef.current, url); }, [url]);
   useEffect(() => () => engine.current!.dispose(), []);
-  return <aside className="primer-beside htmlsrc" style={{ width, minWidth: Math.min(380, width) }} aria-label="the primer, beside the paper">
+  return <aside className="primer-beside htmlsrc" style={{ width, minWidth: Math.min(380, width) }} aria-label="primer">
     <div className="htmlsrc-body"><div className="htmlsrc-host" ref={hostRef} style={scale !== 1 ? { zoom: String(1 / scale) } : undefined} /></div>
   </aside>;
 }

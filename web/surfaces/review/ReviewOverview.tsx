@@ -44,12 +44,12 @@ export default function ReviewOverview({ state, cards, skip, onSkip, onStart }: 
         <div className="rv-start">
           <div>
             <div className="rv-min">About {minutesFor(n)} minute{minutesFor(n) === 1 ? "" : "s"}</div>
-            <p>{n} card{n === 1 ? " is" : "s are"} due today{projects > 1 ? `, from ${projects} projects` : ""}. Then you’re done: the rest wait for their day.</p>
+            <p>{n} card{n === 1 ? " is" : "s are"} due today{projects > 1 ? `, from ${projects} projects` : ""}.</p>
           </div>
           <button className="rv-go" disabled={!n} onClick={onStart}>Start <kbd>space</kbd></button>
         </div>
 
-        <div className="rv-head"><h2>Today’s cards</h2><span>untick a project to leave its cards for tomorrow</span></div>
+        <div className="rv-head"><h2>Today’s cards</h2><span>untick a project to skip it today</span></div>
         {rows.map(([k, list]) => {
           const off = skip.includes(k);
           return <label key={k} className={"rv-proj" + (off ? " off" : "")}>
@@ -60,7 +60,7 @@ export default function ReviewOverview({ state, cards, skip, onSkip, onStart }: 
           </label>;
         })}
 
-        <div className="rv-head"><h2>The coming week</h2><span>what comes back each day</span></div>
+        <div className="rv-head"><h2>The coming week</h2><span>cards due each day</span></div>
         <div className="rv-week" aria-label="Cards due each day this week">
           {week.map((w, i) => <div key={w.key} className="rv-day">
             <span className={"rv-col" + (i ? "" : " now")} style={{ height: `${8 + (52 * w.n) / peak}px` }} />
@@ -80,7 +80,7 @@ export default function ReviewOverview({ state, cards, skip, onSkip, onStart }: 
           {rungs.map((r, i) => <div key={i} className="rv-shelf">
             <span>{ladder[i] ?? "?"} days</span><span className="rv-sbar"><b style={{ width: `${(100 * r) / shelf}%` }} /></span><span>{r}</span>
           </div>)}
-          <p className="rv-note">A card climbs one rung each time you get it and drops one when you miss it; each date carries a little jitter so cards don’t bunch. The higher the shelf, the longer you’ve held it.</p>
+          <p className="rv-note">Get a card right and the wait before you see it again grows. Miss it and the wait shrinks.</p>
         </> : null}
       </aside>
     </div>

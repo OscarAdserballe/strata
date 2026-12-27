@@ -74,7 +74,7 @@ export async function formatFold(front: string, back: string): Promise<void> {
     const faces = await tidier("flashcard", { front, back });
     next = { phase: "formatted", front: String(faces.front ?? front), back: String(faces.back ?? back), error: "" };
   } catch (e) {
-    next = { phase: "writing", front, back, error: StrataWhy(e, "couldn't format this card — your words are still here") };
+    next = { phase: "writing", front, back, error: StrataWhy(e, "couldn't format this card") };
   }
   // discarded or replaced while it was being tidied: the answer belongs to no draft
   setComposer((was) => (was && was.requestId === c.requestId && was.fold ? { ...was, tidy: next } : was));
@@ -100,7 +100,7 @@ export async function saveComposed(fields: ComposedCard): Promise<void> {
       : authored.create(id, { front, variant: "bare", pairId: c.pairId, source: source || c.source, meta: { answer: c.answer, hot: !!back, anchorExplicit: !!source }, state: back ? "closed" : "open", back: back || undefined }, { draftKey: c.requestId });
     void landed.then((r: Wire | null) => { if (r?.state && id === room.activeId()) room.setBoard(r.state); }, () => {});
     setComposer(null);
-    toast("card kept on this device — it's added when you're back online");
+    toast("saved on this device · it syncs when you're back online");
     return;
   }
   try {
@@ -108,7 +108,7 @@ export async function saveComposed(fields: ComposedCard): Promise<void> {
       await authored.personal({ front, back: back as string, source: source || c.source, requestId: c.requestId as string });
       setComposer(null);
       reviewStrip.refresh();
-      toast("Saved to Unfiled and kept for review.");
+      toast("Saved to Unfiled and added to Review.");
       return;
     }
     const r: Wire = c.mintId
@@ -122,8 +122,8 @@ export async function saveComposed(fields: ComposedCard): Promise<void> {
     const enrolled = back && !!made;
     if (made) room.deckGrew(String(made.cardId).split("/")[0]);
     toast(back
-      ? (enrolled ? "card saved — enrolled for review" : "card saved — choose its deck to enrol it")
-      : "kept open — review starts when you close it");
+      ? (enrolled ? "card saved and added to Review" : "card saved · choose a deck to add it to Review")
+      : "saved without an answer · it joins Review once you write one");
   } catch (e) { toastWhy(e, "couldn't save that card"); throw e; }
 }
 
@@ -136,7 +136,7 @@ export function saveCardEdit(c: Wire, patch: Record<string, unknown>): Promise<W
     (e) => { if (e && e.theirs) room.patchCard(deckOf(c), c.id, e.theirs); throw e; });
   // the editor waits one attempt's deadline; the op keeps retrying and patches the lists when it lands
   return withDeadline(saved, ATTEMPT_DEADLINE_MS, "Saving",
-    "still saving: it lands when the connection is back");
+    "still saving: it finishes when the connection is back");
 }
 export function editCard(c: Wire, patch: Record<string, unknown>, drill: { setEditing(id: null): void; logCard(event: string, extra?: Record<string, unknown>): void }): Promise<void> {
   return saveCardEdit(c, patch).then(() => {

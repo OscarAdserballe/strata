@@ -76,7 +76,7 @@ export const mintRoutes: Route[] = [
     const front = b.front === undefined || !String(b.front).trim() ? row.front : String(b.front).trim();
     const back = b.back === undefined ? row.back : String(b.back);
     const state = b.state === "closed" || b.state === "open" ? b.state : row.state;
-    if (state === "closed" && !String(back ?? "").trim()) { sendJson(res, 400, { error: "a card closes on YOUR sentence, and there isn't one" }); return; }
+    if (state === "closed" && !String(back ?? "").trim()) { sendJson(res, 400, { error: "write an answer first" }); return; }
     const meta = b.meta === undefined ? row.meta : JSON.stringify(b.meta);
     const source = b.source?.trim() || row.source;
     const text = b.front !== undefined || b.back !== undefined;

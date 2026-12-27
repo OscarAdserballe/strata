@@ -37,7 +37,7 @@ export function useBoardNavigation(room: BoardNavigationRoom) {
   useEffect(() => {
     // A deep link needs only the requested board, not the board list or deck catalogue.
     const list = primeBoards().then(() => {
-      if (roomStore.entry(BOARDS)?.error && StrataWireDown()) toast("offline — showing what's on the shelf");
+      if (roomStore.entry(BOARDS)?.error && StrataWireDown()) toast("you're offline: showing saved boards");
     });
     if (bootRoute.current.kind !== "review") void primeRegister();
     const route = restoreRoute();
@@ -98,7 +98,7 @@ export function useBoardNavigation(room: BoardNavigationRoom) {
     catch (e) {
       if (!nav.current.current(version)) return;
       navigate(previous, "replace");
-      toast(StrataWireDown() ? "offline — this board isn't on this device yet" : StrataWhy(e, "couldn't open that board"), 4200);
+      toast(StrataWireDown() ? "you're offline, and this board isn't downloaded" : StrataWhy(e, "couldn't open that board"), 4200);
       return false;
     }
     if (!nav.current.current(version)) return;

@@ -104,7 +104,7 @@ export default function HomeTools({ onCardsChanged, composeRef }: { onCardsChang
       setCard(current => current?.requestId === saved.requestId ? null : current);
       setPreview(current => current?.requestId === saved.requestId ? null : current);
       if (sameDraft) setMode(current => current === "card" ? "cards" : current);
-      setNotice("Saved to Unfiled and kept for review.");
+      setNotice("Saved to Unfiled and added to Review.");
       onCardsChanged?.();
     } catch (e) { if (live.current) setError(StrataWhy(e, "Couldn't save this card")); }
     finally { wire.stop(); saveBusy.current = false; if (live.current) { setSaving(false); setTidying(false); } }
@@ -132,7 +132,7 @@ export default function HomeTools({ onCardsChanged, composeRef }: { onCardsChang
       {error ? <p role="alert">{error}{mode === "cards" && !loaded ? <button onClick={() => { setError(""); setReload(n => n + 1); }}>Retry loading</button> : null}</p> : null}
       {notice ? <p role="status">{notice}</p> : null}
       {mode === "card" && card ? <form className="home-tool-form" onSubmit={save}>
-        <p className="home-tool-note">{preview ? "Review the formatted card, then confirm to save it to Unfiled and keep it for review." : "Save keeps your words as typed. Format tidies them first, for you to review."}</p>
+        <p className="home-tool-note">{preview ? "Check the formatted card, then save it. It goes to Unfiled and into Review." : "Save keeps your text as typed. Format tidies it first and shows you the result."}</p>
         {preview ? <div ref={previewRef} tabIndex={-1} role="region" aria-label="Formatted card preview">
           <Preview fields={facesOf("flashcard")} draft={preview} label="Formatted preview" />
           {preview.source ? <p className="home-tool-note">Source: {preview.source}</p> : null}
@@ -151,11 +151,11 @@ export default function HomeTools({ onCardsChanged, composeRef }: { onCardsChang
         <div className="home-card-actions">
           {preview ? <button type="button" disabled={saving} onClick={backToEditing}>Back to editing</button> : null}
           {preview ? null : <button type="button" disabled={saving || down || !card.front.trim() || !card.back.trim()} onClick={format}
-            title={down ? "formatting asks the model, which needs a connection" : undefined}>{tidying ? "Formatting…" : down ? "Format · needs a connection" : "Format"}</button>}
+            title={down ? "formatting needs a connection" : undefined}>{tidying ? "Formatting…" : down ? "Format · needs a connection" : "Format"}</button>}
           <button type="submit" disabled={saving || !card.front.trim() || !card.back.trim()}>{saving && !tidying ? "Saving…" : preview ? "Confirm save" : "Save"}</button>
         </div>
       </form> : mode === "cards" ? <div className="home-personal-cards">
-        {!loaded ? <p>Loading your cards…</p> : !library.cards.length ? <p>Your quotes, questions and ideas can live here. Create your first flashcard above.</p> : null}
+        {!loaded ? <p>Loading your cards…</p> : !library.cards.length ? <p>No unfiled cards yet.</p> : null}
         {library.cards.map(c => <details key={c.id}><summary><MathText text={c.front} /></summary>{mdBlocks(c.back)}{c.source ? <p className="home-tool-note">{c.source}</p> : null}</details>)}
       </div> : null}
     </dialog>, document.body)}

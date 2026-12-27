@@ -308,7 +308,7 @@ function CramSurface({ boardId, title, pairs, resources, sections, decks, plan, 
       <div className="cram-modes" role="group" aria-label="Which cards">
         <button className={prefs.kept && !distilMode ? "on" : ""} onClick={() => { setDistilMode(false); setPrefs((p) => ({ ...p, kept: true })); }}>★ kept</button>
         <button className={!prefs.kept && !distilMode ? "on" : ""} onClick={() => { setDistilMode(false); setPrefs((p) => ({ ...p, kept: false })); }}>every card</button>
-        <button className={distilMode ? "on" : ""} title="fold your kept cards, notes and asks into fewer cards"
+        <button className={distilMode ? "on" : ""} title="combine your kept cards, notes and questions into fewer cards"
           onClick={() => setDistilMode(true)}>distil</button>
         <button title="every question you asked and every note you wrote on this board" onClick={() => { StrataAPI.log("cram_asked", { cram: true, at: boardId }); setPhase("asked"); }}>asked &amp; notes</button>
         <span className="grow" />
@@ -364,10 +364,10 @@ function CramSurface({ boardId, title, pairs, resources, sections, decks, plan, 
         </span>
         <span className="grow" />
         <button className="lask-go" disabled={starting || (distilMode ? !ticked.size : pile ? !pile.length : !listed)} onClick={start}>
-          {starting ? "loading…" : distilMode ? "Map the marks" : "Start"}{!TOUCH ? <kbd>↵</kbd> : null}</button>
+          {starting ? "loading…" : distilMode ? "Group them" : "Start"}{!TOUCH ? <kbd>↵</kbd> : null}</button>
       </div>
-      <p className="cram-quiet">{distilMode ? "Claude groups the kept cards, notes and open questions of the ticked sources into ideas; you fold each into a card."
-        : "Off the review schedule: nothing here moves a card’s next review or counts as seen."}</p>
+      <p className="cram-quiet">{distilMode ? "Claude groups the kept cards, notes and open questions from the ticked sources. You turn each group into a card."
+        : "Cramming doesn’t change when cards come up in Review."}</p>
     </div>
   );
 
@@ -397,7 +397,7 @@ function CramSurface({ boardId, title, pairs, resources, sections, decks, plan, 
           <div className="rdone">
             <div className="rdone-mark">✓</div>
             <div className="rdone-line">Round {round} done: {roundCards.length} card{roundCards.length === 1 ? "" : "s"} recalled</div>
-            <div className="rdone-when">{missedN ? `${missedN} needed another go` : "every one first time"}</div>
+            <div className="rdone-when">{missedN ? `${missedN} missed at first` : "all right first time"}</div>
             <div className="cram-again">
               {missedN ? <button className="lask-go" onClick={() => again(true)}>{!TOUCH ? <kbd>1</kbd> : null}only the {missedN} missed</button> : null}
               <button className="lask-go" onClick={() => again(false)}>{!TOUCH ? <kbd>2</kbd> : null}again: all {allN}</button>
@@ -418,22 +418,22 @@ function CramSurface({ boardId, title, pairs, resources, sections, decks, plan, 
                 actions={[
                   ...(answered ? gradeActions(grade) : []),
                   !answered && card.type !== "mcq" ? { id: "reveal", label: "reveal", kbd: "space", live: true, on: reveal } : null,
-                  { id: "drop", label: "not on the exam", kbd: "d", on: drop, title: "drop this card from the cram — bring it back from the chooser" },
-                  answered && onJump && !card.mine ? { id: "jump", label: "go to where this lives", kbd: "↵", on: jump } : null,
+                  { id: "drop", label: "not on the exam", kbd: "d", on: drop, title: "leave this card out of the cram · you can bring it back when you choose cards" },
+                  answered && onJump && !card.mine ? { id: "jump", label: "open in source", kbd: "↵", on: jump } : null,
                 ]}
                 hints={[!answered && card.type === "mcq" ? { id: "pick", text: "answer", kbd: "1–4" } : null]} />
             </>)}
             <div className="rule" />
-            <div className="count">{recalled} of {roundCards.length} recalled{missedN ? ` · ${missedN} missed` : ""}{PHONE ? "" : " · misses come round again"}</div>
-            <div className="cram-off">grades here stay in the cram — they don’t move the review schedule</div>
+            <div className="count">{recalled} of {roundCards.length} recalled{missedN ? ` · ${missedN} missed` : ""}{PHONE ? "" : ""}</div>
+            <div className="cram-off">Cramming doesn’t change your review schedule</div>
             {/* its own key: sharing CardForm's key left a dead, focused editor in the DOM */}
             {answered && !card.mine ? <CardHistory key={"history:" + card.id} card={{ id: card.id, course: deckOf(card) }} /> : null}
           </div>
         ) : null}
       </div>
-      {card ? <Ask key={card.id} thread={card.mine ? null : cardThreadKey(course, card.id)} name="this card’s thread"
+      {card ? <Ask key={card.id} thread={card.mine ? null : cardThreadKey(course, card.id)} name="This card"
         placeholder="ask about this card…"
-        locked={card.mine ? "your own question — ask about it on its board" : answered ? null : "turn the card over to ask about it"}
+        locked={card.mine ? "ask about your own questions on their board" : answered ? null : "turn the card over to ask about it"}
         onCompose={onNewCard ? (q, a) => onNewCard(card, q, a) : null}
         feedback={{ board: boardId, card: card.id, deck: card.deck, context: { cram: true, card } }} /> : null}
     </div>

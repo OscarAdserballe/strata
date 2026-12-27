@@ -129,7 +129,7 @@ export default function NewProject({ onCancel, onCreated }: NewProjectProps) {
         <label className="np-label" htmlFor="np-name">Name</label>
         <input id="np-name" className="np-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Applied Urban Economics" autoFocus />
         <label className="np-label" htmlFor="np-goal">What is it for?</label>
-        <input id="np-goal" className="np-input goal" value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="Pass the exam in January, and understand why…" />
+        <input id="np-goal" className="np-input goal" value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="Pass the exam in January" />
         <label className="np-label" htmlFor="np-ends">Ends <span>optional</span></label>
         <input id="np-ends" className="np-input date" type="date" value={ends} onChange={(e) => setEnds(e.target.value)} />
         <div className="np-label">Material</div>
@@ -173,15 +173,15 @@ export default function NewProject({ onCancel, onCreated }: NewProjectProps) {
         {open === u.key ? <ul className="np-items">{u.items.map((it) => <li key={it}>
           <i className="pp-dot" /><span>{names[it] || it}</span>
           <select aria-label="Move to" value={u.key} onChange={(e) => moveItem(it, e.target.value)}>
-            {units.map((x, k) => <option key={x.key} value={x.key}>Unit {k + 1}</option>)}<option value="">Loose ends</option>
+            {units.map((x, k) => <option key={x.key} value={x.key}>Unit {k + 1}</option>)}<option value="">No unit</option>
           </select>
         </li>)}</ul> : null}
       </div>)}
       {loose.length ? <div className="np-unit loose">
-        <div className="np-urow"><span className="np-uname static">Loose ends · {loose.length}</span></div>
+        <div className="np-urow"><span className="np-uname static">Not in a unit · {loose.length}</span></div>
         <ul className="np-items">{loose.map((it) => <li key={it}><i className="pp-dot" /><span>{names[it] || it}</span>
           {units.length ? <select aria-label="Move to" value="" onChange={(e) => moveItem(it, e.target.value)}>
-            <option value="">Loose ends</option>{units.map((x, k) => <option key={x.key} value={x.key}>Unit {k + 1}</option>)}
+            <option value="">No unit</option>{units.map((x, k) => <option key={x.key} value={x.key}>Unit {k + 1}</option>)}
           </select> : null}</li>)}</ul>
       </div> : null}
       {error ? <div className="rg-err" role="alert">{error}</div> : null}

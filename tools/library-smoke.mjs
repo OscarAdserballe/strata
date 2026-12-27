@@ -129,7 +129,7 @@ try {
   await page.locator(".page").getByText("A source added from the home file picker.",{exact:false}).waitFor();
   console.log("✓ a source can be renamed, filed to a new board, opened, and read after reloading its link");
 
-  await page.getByRole("button",{name:"boards",exact:true}).click();
+  await page.getByRole("button",{name:"Home",exact:true}).click();
   await navTo(page,"Projects").click();
   await row(droppedName).getByRole("button",{name:`Actions for ${droppedName}`,exact:true}).click();
   await row(droppedName).getByRole("menuitem",{name:"delete",exact:true}).click();
@@ -153,7 +153,7 @@ try {
   await page.getByRole("button",{name:"Project menu",exact:true}).click();
   // the first click only arms the delete
   await page.getByRole("button",{name:"Delete",exact:true}).click();
-  await page.getByRole("button",{name:"Delete it, its sources and cards?",exact:true}).click();
+  await page.getByRole("button",{name:"Delete project, sources and cards?",exact:true}).click();
   assert.equal((await deleted).status(),200);
   await page.goto(base+"/?view=projects",{waitUntil:"domcontentloaded"});
   await page.locator(".pj-card").first().waitFor();

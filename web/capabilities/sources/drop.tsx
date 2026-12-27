@@ -35,5 +35,5 @@ export function filesDrop(within: () => HTMLElement | null, board: () => string 
 
 export function DropZone() {
   const on = useSyncExternalStore(subscribe, now, now);
-  return on ? <div className="dropzone">drop to add — one source or a whole course</div> : null;
+  return on ? <div className="dropzone">Drop files to add them</div> : null;
 }

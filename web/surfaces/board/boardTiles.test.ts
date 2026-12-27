@@ -55,9 +55,9 @@ test("the top level: home, one tile per source with unfinished first, your quest
     ["home", "fold:r2", "p3", "p4", "p1", "q:my questions", "q:ignored", "add:file", "add:link"]);
   const t = byKey(tiles);
   assert.deepEqual(t.home, { key: "home", boardId: "b1", kind: "log", label: "home", meta: "the log", cover: "the log",
-    cvTitle: "Econometrics", text: "# the log", pair: 0, cur: true, title: "the board's running log" });
+    cvTitle: "Econometrics", text: "# the log", pair: 0, cur: true, title: "the board's log" });
   assert.equal(t["fold:r2"].label, "Book");
-  assert.equal(t["fold:r2"].meta, "distilling · 1/2");
+  assert.equal(t["fold:r2"].meta, "making cards · 1/2");
   assert.equal(t["fold:r2"].busy, true);
   assert.equal(t["fold:r2"].enter, "r2");
   assert.equal(t["fold:r2"].sections, 3);
@@ -95,7 +95,7 @@ test("inside a book: its chapters and nothing else, behind a header row", () => 
   assert.equal(t.p2a.title, "Ch 1 — pages 1–10");
   assert.equal(t.p2a.cur, true);
   assert.equal(t.p2a.read, 0.4, "the book's progress rides its first chapter");
-  assert.equal(t.p2b.meta, "p. 11 · distilling…");
+  assert.equal(t.p2b.meta, "p. 11 · making cards…");
   assert.equal(t.p2b.title, "Ch 2 — pages 11–end");
   assert.equal(t.p2b.read, null);
   assert.equal(t.p2b.at, true, "the drift your eyes made");

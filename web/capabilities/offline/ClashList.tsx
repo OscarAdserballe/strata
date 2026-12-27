@@ -34,12 +34,12 @@ function ClashRow({ clash }: { clash: Clash }) {
     <p className="clash-where">{placeOf(clash)}</p>
     <div className="clash-texts">
       <figure><figcaption>this device</figcaption><pre>{clash.mine || "(empty)"}</pre></figure>
-      <figure><figcaption>the other text</figcaption><pre>{clash.theirs || "(empty)"}</pre></figure>
+      <figure><figcaption>saved version</figcaption><pre>{clash.theirs || "(empty)"}</pre></figure>
     </div>
     <div className="clash-actions">
-      <button disabled={busy} onClick={act(() => outbox.resolve(clash.id, "mine"), "yours didn't save")}>Keep mine</button>
-      <button disabled={busy} onClick={act(() => outbox.resolve(clash.id, "theirs"), "couldn't drop yours")}>Keep theirs</button>
-      <button disabled={busy} onClick={act(async () => { const id = newThreadId(); await dash.create({ id, area: "personal", ...handOff(clash) }); await dash.send(id); await outbox.resolve(clash.id, "theirs"); }, "couldn't hand that over")}>Hand to an agent</button>
+      <button disabled={busy} onClick={act(() => outbox.resolve(clash.id, "mine"), "couldn't save yours")}>Keep mine</button>
+      <button disabled={busy} onClick={act(() => outbox.resolve(clash.id, "theirs"), "couldn't discard yours")}>Keep theirs</button>
+      <button disabled={busy} onClick={act(async () => { const id = newThreadId(); await dash.create({ id, area: "personal", ...handOff(clash) }); await dash.send(id); await outbox.resolve(clash.id, "theirs"); }, "couldn't send that to an agent")}>Hand to an agent</button>
     </div>
     {error ? <p className="clash-error" role="alert">{error}</p> : null}
   </li>;
@@ -47,7 +47,7 @@ function ClashRow({ clash }: { clash: Clash }) {
 
 export default function ClashList({ clashes, onClose }: { clashes: readonly Clash[]; onClose: () => void }) {
   return <section className="clash-list" aria-label="Clashes">
-    <header><strong>{`${clashes.length} clash${clashes.length === 1 ? "" : "es"}`} · written here while offline, saved differently elsewhere</strong>
+    <header><strong>{`${clashes.length} clash${clashes.length === 1 ? "" : "es"}`} · edited here while offline and also changed somewhere else</strong>
       <button onClick={onClose} aria-label="Close clashes">Close</button></header>
     <ul>{clashes.map((c) => <ClashRow key={c.id} clash={c} />)}</ul>
   </section>;

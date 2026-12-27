@@ -95,7 +95,7 @@ function KeepDoor({ keep, done, total, onBench, onBenchWarm }: { keep: { kept?: 
   const benched = !!keep?.benched, through = done >= total;
   return (
     <button type="button" className={"rbar-keep jn-rev" + (benched ? " full" : through ? " next" : "")}
-      title={benched ? `reviewed — ${keep?.kept ?? 0} kept of ${keep?.total ?? total}` : through ? "every question is answered — choose what to keep (r)" : `${done} of ${total} answered — then choose what to keep (r)`}
+      title={benched ? `${keep?.kept ?? 0} of ${keep?.total ?? total} kept` : through ? "choose which cards to keep (r)" : `${done} of ${total} answered · choose which cards to keep (r)`}
       onMouseDown={(e) => e.preventDefault()} onPointerEnter={onBenchWarm} onPointerDown={onBenchWarm} onClick={onBench}>
       {benched ? `★ ${keep?.kept ?? 0} kept` : through ? "choose what to keep" : `${done}/${total} · keep`}
     </button>
@@ -125,7 +125,7 @@ export default function ReaderSurface(props: ReaderSurfaceProps) {
     stepHistory: marks.stepHistory, askHere: marks.askHere, jumpToCard: column.tree.jumpToCard, adoptDrift: chapters.adoptDrift });
   Object.assign(drillRoom, column.place, { setTreeOpen: column.setTreeOpen, jumpToCard: column.tree.jumpToCard });
   useCardInHand(drill, card, solo);
-  const soloLine = solo ? (mixing ? "shuffling…" : `cards only · ${deck.length} cards · esc brings the pages back`) : null;
+  const soloLine = solo ? (mixing ? "shuffling…" : `cards only · ${deck.length} cards · esc to go back`) : null;
   useLayoutEffect(() => { publishShown({ solo, soloLine, splitW }); }, [solo, soloLine, splitW]);
   useLayoutEffect(() => { holdDecks(decks); }, [decks]);
   useLayoutEffect(() => { switches.count("cards", src ? deck.length : 0); }, [src && src.id, deck.length]);
@@ -170,9 +170,9 @@ export default function ReaderSurface(props: ReaderSurfaceProps) {
               onDelete={openQ ? null : reviewDeleteCard} onUndelete={undeleteCard}
               seen={seenIds} onSeek={seek} onBench={onBench} onBenchWarm={onBenchWarm} />
           : solo
-            ? <div className="card-empty">{mixing ? "shuffling the board…" : "Nothing to drill — no page on this board has a deck yet."}</div>
+            ? <div className="card-empty">{mixing ? "Shuffling…" : "No flashcards on this board yet."}</div>
           : deckError
-            ? <div className="card-empty">Couldn’t load that deck — it may not be in <code>courses/</code>.</div>
+            ? <div className="card-empty">Couldn’t load this deck.</div>
             : null}
       </div>
       {bar && pair.deck && deck.length > 0 && !solo ? createPortal(<KeepDoor keep={cardKeep} done={deck.filter((c) => answered.of(pair.deck, c.id) !== null).length}
@@ -208,7 +208,7 @@ export default function ReaderSurface(props: ReaderSurfaceProps) {
             : null}
           {/* React never renders children here, so pdf.js canvases survive re-renders */}
           <div ref={pdfHostRef} style={{ display: !onHome && !showTree && src && src.kind === "pdf" ? "block" : "none" }} />
-          {!onHome && !src ? <div className="page-col prose"><p className="empty">A blank pair — no source. The cards are on the left; drop a PDF or markdown file here, or press <kbd>h</kbd> to capture one from a link.</p></div> : null}
+          {!onHome && !src ? <div className="page-col prose"><p className="empty">This deck has no source. Drop a file here to add one.</p></div> : null}
           {marks.confirm && !solo && mode !== "read" ? <PickConfirm at={marks.confirm} verb={PICK_LABELS[mode]} onPress={marks.pressConfirm} /> : null}
         </div>
         {onGenerate && bare && !find && !showTree ? <GenerateCards onGenerate={onGenerate} /> : null}

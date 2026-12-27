@@ -31,7 +31,7 @@ export const distilRoutes: Route[] = [
     // A source never studied is classified first, exactly as it would have been on arrival.
     if (!want && sections.length && sections.every((s) => q.tree.get(s.id)?.status === "unstudied")) {
       // 409, not 503: a room with no key will not grow one, so the save path must not keep retrying
-      if (!geminiAvailable) { sendJson(res, 409, { error: "this room has no model key, so it can't make flashcards" }); return; }
+      if (!geminiAvailable) { sendJson(res, 409, { error: "this server has no model key, so it can't make flashcards" }); return; }
       commit(() => {
         for (const s of sections) q.setTreeStatus.run("preparing", null, now(), s.id);
         classifyThenQueue(boardId, rid, (resource.filename ?? "source").replace(/\.[^.]+$/, ""), ssn, "explicit");
@@ -50,7 +50,7 @@ export const distilRoutes: Route[] = [
       const error = distilBudgetError(resource, section);
       if (error) { sendJson(res, 409, { error }); return; }
     }
-    if (!geminiAvailable) { sendJson(res, 503, { error: "no GEMINI_API_KEY — distilling needs the model" }); return; }
+    if (!geminiAvailable) { sendJson(res, 503, { error: "this server has no model key, so it can't make flashcards" }); return; }
     if (!targets.length) { sendJson(res, 202, { status: "idle", sections: 0 }); return; }
     if (targets.every((sid) => isDistilRunning(sid))) { sendJson(res, 202, { status: "running" }); return; }
     commit(() => {

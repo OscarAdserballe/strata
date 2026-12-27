@@ -180,7 +180,7 @@ function noteItem(doc: Document, it: FoldNote, on: FoldIntents): HTMLElement {
   const ta = el(doc, "textarea", "fi-edit");
   ta.value = it.text;
   ta.rows = 2;
-  ta.placeholder = "what do you want to say about this?";
+  ta.placeholder = "write a note…";
   const bar = el(doc, "div", "fi-bar");
   const rm = el(doc, "button", "fi-rm", "remove highlight");
   // mousedown, not click: the textarea's blur leaves the editor before a click lands
@@ -301,7 +301,7 @@ function askItem(doc: Document, it: FoldAsk, on: FoldIntents): HTMLElement {
   const row = el(doc, "div", "fi-reply");
   const ta = el(doc, "textarea", "fi-field fi-q");
   ta.rows = 1;
-  ta.placeholder = it.turns.length || it.writing !== null ? "ask a follow-up…" : "ask about these words…";
+  ta.placeholder = it.turns.length || it.writing !== null ? "ask a follow-up…" : "ask about this passage…";
   ta.value = it.again;
   const send = el(doc, "button", "fi-send", "Send");
   send.type = "button";
@@ -338,11 +338,11 @@ export function drawFold(host: HTMLElement, m: FoldModel, on: FoldIntents): void
     mini.type = "button";
     mini.title = "shrink to a tab";
     mini.setAttribute("aria-label", "shrink to a tab");
-    hd.title = "drag to move · double-click to put back";
+    hd.title = "drag to move · double-click to reset";
     hd.append(grip, el(doc, "span", "fold-where"), el(doc, "span", "fold-grow"), el(doc, "span", "fold-count"), mini, shut);
     inner.append(hd);
     const size = el(doc, "i", "fold-size");
-    size.title = "drag to resize · double-click for the usual size";
+    size.title = "drag to resize · double-click to reset";
     size.setAttribute("aria-hidden", "true");
     const tab = el(doc, "button", "fold-tab");
     tab.type = "button";
@@ -382,7 +382,7 @@ export function drawFold(host: HTMLElement, m: FoldModel, on: FoldIntents): void
       was.querySelector(".fi-turns")?.replaceWith(askTurns(doc, it));
       const ta = was.querySelector<HTMLTextAreaElement>(".fi-q");
       if (ta && it.again && !ta.value) ta.value = it.again;
-      if (ta) ta.placeholder = it.turns.length || it.writing !== null ? "ask a follow-up…" : "ask about these words…";
+      if (ta) ta.placeholder = it.turns.length || it.writing !== null ? "ask a follow-up…" : "ask about this passage…";
       was.dataset.sig = signature(it);
     } else if (!was || (!typing && was.dataset.sig !== signature(it))) {
       node = it.kind === "card" ? cardItem(doc, it, on) : it.kind === "draft" ? draftItem(doc, it, on) : it.kind === "ask" ? askItem(doc, it, on) : noteItem(doc, it, on);

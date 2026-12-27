@@ -231,7 +231,7 @@ test("the mint↔card lifecycle: write-through, reopen, delete and board-delete 
   const cid = kept.body.card.id;
   const other = await api("/api/decks/aio-lecture-6/keeps/minted", { method: "POST", body: JSON.stringify({ board: bid, mint: m1 }) });
   assert.equal(other.status, 400);
-  assert.ok(String(other.body.error).includes("one home"), "…and the refusal says the rule");
+  assert.ok(String(other.body.error).includes("already kept"), "…and the refusal says the rule");
 
   await api(`/api/boards/${bid}/minted/${m1}`, { method: "PATCH", body: JSON.stringify({ front: "where does the lifecycle REALLY live?" }) });
   const { body: after } = await api(`/api/decks/${slug}`);

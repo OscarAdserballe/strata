@@ -1,7 +1,7 @@
 {
   "name": "Strata",
   "short_name": "Strata",
-  "description": "The reading room — and the day's review, from any glass.",
+  "description": "Read, take notes and review flashcards.",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",

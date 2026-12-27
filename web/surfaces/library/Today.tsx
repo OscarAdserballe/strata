@@ -61,16 +61,16 @@ export default function Today({ reg, review, onReview, onOpen, onResume, onWarm,
     const read = Math.round(days.today.ms / 60_000);
     return <div className="today clear">
       <div className="td-eyebrow">{dateLine()}</div>
-      <h1>You’re clear.</h1>
+      <h1>Done for today</h1>
       <p className="td-sum">{todayCards} card{todayCards === 1 ? "" : "s"}{read ? `, ${read} minute${read === 1 ? "" : "s"} of reading` : ""} today.<br />
         {tomorrow ? `Tomorrow: ${tomorrow} card${tomorrow === 1 ? "" : "s"} (about ${minutesFor(tomorrow)} minute${minutesFor(tomorrow) === 1 ? "" : "s"}).` : "Nothing due tomorrow."}</p>
       <div className="td-clear-row">
-        <div className="td-big"><b>{days.total}</b><span>days with Strata</span></div>
+        <div className="td-big"><b>{days.total}</b><span>days in total</span></div>
         <div className="td-big streak"><b>{days.streak}</b><span>in a row</span></div>
-        <div><DayGrid days={days} big /><span className="td-cap">26 weeks · ink = minutes read and reviewed</span></div>
+        <div><DayGrid days={days} big /><span className="td-cap">last 26 weeks · darker means more minutes</span></div>
       </div>
       <div className="td-clear-go">
-        <button className="td-btn" onClick={() => setAnyway(true)}>Keep reading anyway</button>
+        <button className="td-btn" onClick={() => setAnyway(true)}>Keep reading</button>
         <button className="td-btn" onClick={onProjects}>Projects</button>
       </div>
     </div>;
@@ -91,18 +91,18 @@ export default function Today({ reg, review, onReview, onOpen, onResume, onWarm,
               <div className="td-from">{due} card{due === 1 ? "" : "s"}{[...byProject].slice(0, 4).map(([k, n]) => ` · ${k} ${n}`).join("")}</div>
             </div>
             <button className="td-primary" onClick={onReview}>Start review</button>
-          </div> : <p className="td-quiet">{!review ? "Checking your cards…" : review.nextDueAt ? "Nothing due. Your next cards come back " + until(review.nextDueAt) + "." : "Cards you keep come back here."}</p>}
+          </div> : <p className="td-quiet">{!review ? "Checking your cards…" : review.nextDueAt ? "Nothing due. Your next cards come back " + until(review.nextDueAt) + "." : "No kept cards yet."}</p>}
         </section>
 
         <section className="td-sec" aria-label="Reading">
-          <div className="td-head"><h2>Reading</h2><span>what you starred, and what you’re partway through · {stars} of {STAR_CAP} ★</span></div>
-          {reg === null ? <p className="td-quiet">Reading the room…</p>
+          <div className="td-head"><h2>Reading</h2><span>starred and in progress · {stars} of {STAR_CAP} ★</span></div>
+          {reg === null ? <p className="td-quiet">Loading…</p>
             : !reading.length ? <p className="td-quiet">Nothing open. Star a source on a project page to keep it here.</p>
             : reading.map((r, i) => <div key={r.source.id} className={"td-row" + (r.stale ? " stale" : "")}>
               <span className="td-meta">{r.source.pinned ? "★ " : ""}{r.stale ? `${Math.round((Date.now() - Math.max(r.source.lastAt, r.source.createdAt)) / 864e5)} d` : r.source.pct ? `${r.source.pct}%` : ""}</span>
               <div className="td-what">
                 <div><span className="td-title">{r.source.name}</span> <span className="td-where">{r.project.project.title}{r.unit ? ` · Unit ${r.unit.n}` : ""}</span></div>
-                {r.stale ? <div className="td-note">Starred and not opened in a fortnight. Still reading this?</div>
+                {r.stale ? <div className="td-note">Not opened for two weeks. Keep it starred?</div>
                   : r.source.pct ? <div className="td-bar"><b style={{ width: `${r.source.pct}%` }} /></div>
                   : <div className="td-note">Not started.</div>}
               </div>
@@ -112,7 +112,7 @@ export default function Today({ reg, review, onReview, onOpen, onResume, onWarm,
               </span> : <button className={i === 0 && r.source.pct ? "td-primary small" : "td-btn"} {...warm(r.source.board)}
                 onClick={() => (r.source.pct ? onResume : onOpen)(r.source.board, r.source.id)}>{r.source.pct ? "Resume" : "Open"}</button>}
             </div>)}
-          <p className="td-foot">Star any source from its project. Up to {STAR_CAP}; a sixth asks which to drop.</p>
+          <p className="td-foot">Star up to {STAR_CAP} sources from their project pages.</p>
         </section>
       </main>
 

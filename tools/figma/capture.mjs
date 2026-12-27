@@ -214,7 +214,7 @@ function surfaceSteps({ page, open, shot, phone, R }) {
       ["revealed", async () => { await page.locator(".reviewv").getByRole("button", { name: /reveal/ }).click(); await shot("review--revealed"); }],
       ["the day's map", async () => {
         await page.getByRole("button", { name: /got it/ }).first().click();
-        await page.getByRole("button", { name: "end here — see the day" }).click();
+        await page.getByRole("button", { name: "end review" }).click();
         await page.locator(".smcount").waitFor({ timeout: 30_000 });
         await shot("review--session-map", { full: true });
       }],

@@ -36,12 +36,12 @@ export function distilWorkOf(board: Wire, now = Date.now()): DistilWork {
       else if (t.status === "ready") done++;
       else if (t.status === "error") {
         const p = pairs.find((x) => x.sectionId === s.id);
-        if (!p || !p.deck) err = t.error || "distil failed";
+        if (!p || !p.deck) err = t.error || "couldn't make cards";
       }
     }
     const name = (r.filename || "a source").replace(/\.[^.]+$/, "");
     if (phase || queued) {
-      if (now - newest > 30 * 60000) out.failed.push({ r, name, error: "didn't finish — the server may have been interrupted" });
+      if (now - newest > 30 * 60000) out.failed.push({ r, name, error: "didn't finish: try again" });
       else out.busy.push({ r, name, phase, at, done, total: work.length, updatedAt: newest });
     } else if (err) out.failed.push({ r, name, error: err });
   }
@@ -65,7 +65,7 @@ export const kickDistil = (): void => { store.apply(KICK, 0, Date.now(), "wire")
 
 export async function retryDistil(boardId: string | null, r: Wire, redistil: (board: string, source: string) => Promise<unknown>): Promise<void> {
   if (!boardId || !r || !(await redistil(boardId, r.id))) return;
-  toast("distilling " + r.filename); kickDistil();
+  toast("making cards for " + r.filename); kickDistil();
 }
 
 export interface DistilRoom {

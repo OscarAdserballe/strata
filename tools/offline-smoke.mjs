@@ -14,13 +14,13 @@ try {
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
   // the download sits in the project page's ··· menu
   await page.getByRole("button", { name: "Project menu", exact: true }).click();
-  await page.waitForSelector('button[title*="keep this board readable offline"]');
+  await page.waitForSelector('button[title*="download this board to read offline"]');
   const cached = () => page.evaluate(async () => {
     const cache = await caches.open("strata-off-v2-api");
     return (await cache.keys()).map((r) => r.url);
   });
   assert.deepEqual(await cached(), [], "visiting a board must not download it implicitly");
-  await page.locator('button[title*="keep this board readable offline"]').click();
+  await page.locator('button[title*="download this board to read offline"]').click();
   const said = page.getByText(/^downloaded/);
   await said.waitFor({ timeout: 60000 });
   assert.match(await said.innerText(), /^downloaded for offline reading/, "every file of the board was saved");

@@ -50,8 +50,8 @@ function PhoneDoor({ review, onReview }: { review: ReviewStrip | null; onReview:
           </>
         : <>
             <div className="pdoor-mark">✓</div>
-            <div className="pdoor-line">{review.nextDueAt ? "reviewed — nothing owed" : "nothing kept on the ladder yet"}</div>
-            <div className="pdoor-from">{review.nextDueAt ? `next cards ${until(review.nextDueAt)}` : "cards you keep at the desk return here"}</div>
+            <div className="pdoor-line">{review.nextDueAt ? "Nothing due" : "No kept cards yet"}</div>
+            <div className="pdoor-from">{review.nextDueAt ? `next cards ${until(review.nextDueAt)}` : "Cards you keep come back here"}</div>
           </>}
     </div>
   );
@@ -81,13 +81,13 @@ export interface LibraryHomeProps {
 function LibraryHome({ covered = false, q, setQ, onOpen, onResume, onWarm, onNew, onClose, boardActions, onSourceMutation, review, onReview, onLogout, adminPath, onCardsChanged, tab, onTab, onAdd }: LibraryHomeProps) {
   useProvideHere(() => ({ surface: "library" }));
   const composeRef = useRef<Compose | null>(null);
-  const libraryAsk = covered ? null : <Ask thread="library" lazy name="the library’s thread" placeholder="ask anything, or paste a passage to talk about…"
+  const libraryAsk = covered ? null : <Ask thread="library" lazy name="All boards" placeholder="ask anything, or paste a passage to talk about…"
     onCompose={(q, a) => composeRef.current?.(q, a)} feedback={{ board: null, context: { surface: "library" } }} />;
   const [err, setErr] = useState("");
   const { register: reg, error: regError } = useRegister();
   const boards = useBoardList();
   useEffect(() => { if (reg && BOOTED_HOME && !homeTimed) { homeTimed = true; sinceLoad("home"); } }, [reg]);
-  useEffect(() => { if (regError) setErr(StrataWhy(regError, "couldn't read the register")); }, [regError]);
+  useEffect(() => { if (regError) setErr(StrataWhy(regError, "couldn't load your library")); }, [regError]);
   const [boardsOpen, setBoardsOpen] = useState(false);
   const sourceActions = useSourceActions({
     onState: (id, state, verb) => onSourceMutation?.(id, state, verb),
@@ -122,7 +122,7 @@ function LibraryHome({ covered = false, q, setQ, onOpen, onResume, onWarm, onNew
       void addSource.files(files, UNFILED);
     },
   };
-  const dropHint = dragHover ? <div className="dropzone">drop to add — files land unfiled</div> : null;
+  const dropHint = dragHover ? <div className="dropzone">Drop to add to Unfiled</div> : null;
 
   const threads = (boards || []).filter((b) => b.type !== "inbox");
   const hero = threads[0] || null;
@@ -138,7 +138,7 @@ function LibraryHome({ covered = false, q, setQ, onOpen, onResume, onWarm, onNew
       <div className="lwrap">
         <div className="lhead">
           <span className="ltitle">Strata</span>
-          <span className="lsub">daily review</span>
+          <span className="lsub">Review</span>
           <Suggest />
           {adminPath ? <button className="seg" onClick={() => location.assign(adminPath)}>Admin</button> : null}
           <button className="seg" onClick={onLogout}>Log out</button>

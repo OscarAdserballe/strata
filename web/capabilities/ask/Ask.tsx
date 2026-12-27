@@ -173,7 +173,7 @@ function Ask({
   async function clear() {
     if (!window.confirm("Clear this conversation? This cannot be undone.")) return;
     try { setClearing(""); await clearThread(key!); }
-    catch (e) { setClearing("Couldn't clear that — " + ((e as Error | null)?.message || "try again")); }
+    catch (e) { setClearing("Couldn't clear that: " + ((e as Error | null)?.message || "try again")); }
   }
 
   const [threadVh, setThreadVh] = useState(() => { try { const v = +(localStorage.getItem("strata.thread.vh") || 0); return v >= 18 && v <= 82 ? v : THREAD_VH; } catch { return THREAD_VH; } });
@@ -338,7 +338,7 @@ function Ask({
         <div className="thead" {...moveEvents} title="drag to move chat">
           {thread.length ? <button disabled={sending} className="chat-clear" onClick={clear}
             title="clear this conversation">clear</button> : null}
-          <span className="chat-thread-name">{name || "this thread"}</span>
+          <span className="chat-thread-name">{name || "Chat"}</span>
           <span className="grow" />
           <button className="chat-close" onClick={() => setOpen(false)} aria-label="Close chat" title="close chat (esc)">×</button>
         </div>
@@ -353,7 +353,7 @@ function Ask({
             return (
             <React.Fragment key={m.idx ?? `at${i}`}>
               {windowFrom > 0 && m.idx === windowFrom
-                ? <div className="forgot" title="the conversation ran past the context budget">the model no longer remembers above this</div>
+                ? <div className="forgot" title="the conversation is too long for the model to read in full">Messages above this are no longer sent to the model</div>
                 : null}
               <Turn role={m.role} text={m.text} idx={m.idx} question={qn} feedback={fb} compose={onCompose ? compose : null} />
             </React.Fragment>

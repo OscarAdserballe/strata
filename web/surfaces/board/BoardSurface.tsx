@@ -96,7 +96,7 @@ export default function BoardSurface(p: BoardSurfaceProps) {
     if (!t.rid) return;
     if ((t.sections || 0) > 1) { setResplit(t); return; }
     if (!(await sourceActions.redistil(activeId, t.rid))) return;
-    toast("re-distilling " + (t.label || "that source") + ((t.sections || 0) > 1 ? " — " + t.sections + " sections" : ""));
+    toast("making cards again for " + (t.label || "that source") + ((t.sections || 0) > 1 ? " · " + t.sections + " sections" : ""));
     p.onRedistilled();
   }
   async function asideTile(t: Tile, restore: boolean) {
@@ -118,7 +118,7 @@ export default function BoardSurface(p: BoardSurfaceProps) {
   async function doneTile(t: Tile, isDone: boolean) {
     if (!t.rid) return;
     if (!(await sourceActions.done(activeId, t.rid, !!isDone))) return;
-    toast(isDone ? (t.label || "that source") + " — done" : (t.label || "that source") + " — back in the queue", 1600);
+    toast(isDone ? (t.label || "that source") + " marked done" : (t.label || "that source") + " marked not done", 1600);
   }
   function openTile(t: Tile) {
     if (t.enter) { setBookView({ rid: t.enter }); return; }
@@ -154,7 +154,7 @@ export default function BoardSurface(p: BoardSurfaceProps) {
   ) : null;
 
   function planWrite(w: Parameters<Parameters<typeof planCalls>[0]>[0]) {
-    if (StrataWireDown()) { toast("offline — the plan needs a connection"); return Promise.resolve(null); }
+    if (StrataWireDown()) { toast("you're offline: changing the project needs a connection"); return Promise.resolve(null); }
     const bid = activeId;
     return planOps.write(bid, w).catch((e: { retryable?: boolean } | undefined) => {
       toast(StrataWhy(e, "couldn't save that"));
@@ -170,7 +170,7 @@ export default function BoardSurface(p: BoardSurfaceProps) {
     <ResplitDialog board={activeId} rid={resplit.rid} onClose={() => setResplit(null)} onError={toastWhy}
       onDone={(r) => {
         setResplit(null);
-        toast((r.queued ? "re-distilling " : "re-sectioned ") + (resplit.label || "that source") + " — " + r.sections + " sections"
+        toast((r.queued ? "making cards again for " : "changed the sections of ") + (resplit.label || "that source") + " · " + r.sections + " sections"
           + (r.refiled ? ", " + r.refiled + " kept card" + (r.refiled === 1 ? "" : "s") + " moved with their text" : ""));
         p.onRedistilled();
       }} />

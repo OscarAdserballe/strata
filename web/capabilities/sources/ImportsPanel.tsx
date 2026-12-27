@@ -106,7 +106,7 @@ export function ImportActivity({onOpen,label='Imports'}:{onOpen:(board:string,re
   if(!jobs.length&&!local.length&&!error)return null;
   return <section className="import-activity" aria-label={label}>
     <div className="home-section-head"><h2>Imports</h2><span>{actionable.length+pending.length ? `${actionable.length+pending.length} in progress or needing attention` : 'Recent imports'}</span></div>
-    <p className="import-hint">Uploads resume when you return to this browser. Once saved, preparation continues even when you close the tab.</p>
+    <p className="import-hint">You can close this tab once a file is saved.</p>
     {error&&<p role="alert" className="import-error">{error}</p>}
     {actionError&&<p role="alert" className="import-error">{actionError}</p>}
     <ul>{pending.map(j=><li key={j.id} className={j.error?'import-attention':''}><div className="import-copy"><strong>{j.filename}</strong><span>{j.error?'Upload needs attention':'Waiting to upload'}</span>{j.error&&<p className="import-error">{j.error}</p>}{j.warning&&<p className="import-error">{j.warning}</p>}</div><div className="import-actions">{localActions(j)}<button onClick={()=>void act(j.id,()=>cancelUpload(j.id))}>Cancel import</button></div></li>)}{actionable.map(row)}</ul>

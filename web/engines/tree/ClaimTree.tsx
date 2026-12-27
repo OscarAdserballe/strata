@@ -15,7 +15,7 @@ export function Met({ m }: { m: SessionMet }) {
     <div className={"smcard" + (m.missed ? " miss" : "")}>
       <span className="smv">{m.missed ? "✗" : "✓"}</span>
       <span className="smq"><Line text={m.front} /></span>
-      {m.missed && m.got ? <span className="smthen">then got it</span> : null}
+      {m.missed && m.got ? <span className="smthen">right on a later try</span> : null}
     </div>
   );
 }
@@ -103,7 +103,7 @@ function Synthesis({ c, here, lit }: Pick<ClaimProps, "c" | "here" | "lit">) {
   const isHere = c.id === here;
   return (
     <div className={"smsynth" + (on ? "" : " off") + (isHere ? " here" : "")}>
-      <div className="smsynth-l">the whole</div>
+      <div className="smsynth-l">in one claim</div>
       <div className="smclabel">
         <span className="smcid">{String(c.id).replace(/^n/, "")}</span>
         <span className="smctext"><Line text={c.label} max={PHONE ? 110 : 180} /></span>

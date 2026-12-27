@@ -101,7 +101,7 @@ try {
   await page.goto(`${base}/?board=${board.id}`,{waitUntil:"domcontentloaded"});
   await page.locator(".pp-title").filter({hasText:board.title}).waitFor();
   await page.getByRole("navigation",{name:"Strata"}).getByRole("button",{name:"+ Add",exact:true}).click();
-  await page.locator(".addmenu").getByRole("button",{name:"from a link youtube / article",exact:true}).click();
+  await page.locator(".addmenu").getByRole("button",{name:"Link YouTube or article",exact:true}).click();
   await cap.locator("input").fill(url);
   await cap.getByRole("button",{name:"fetch it",exact:true}).click();
   await cap.getByText(title,{exact:true}).waitFor();

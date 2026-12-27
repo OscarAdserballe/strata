@@ -24,10 +24,10 @@ export default function DistilProgress({ work, compact = false }: { work: Distil
     : phase === "reading" ? [20, 60] : phase === "preparing" ? [3, 18] : [18, 18];
   const section = start + (ceiling - start) * (1 - Math.exp(-seconds / 65));
   const percent = Math.min(99, Math.floor((done * 100 + section) / Math.max(1, total)));
-  const label = phase === "carding" ? "Making cards. Tiny paper factory."
-    : phase === "reading" ? "Reading it. Connecting the dots."
-    : phase === "preparing" ? "Source landed. Warming up the card factory."
-    : "In line. The card factory is busy.";
+  const label = phase === "carding" ? "Writing cards"
+    : phase === "reading" ? "Reading the source"
+    : phase === "preparing" ? "Preparing"
+    : "Waiting to start";
 
   return (
     <div className={"card-progress" + (compact ? " compact" : "")}>
@@ -43,11 +43,11 @@ export default function DistilProgress({ work, compact = false }: { work: Distil
         <div className="card-progress-fill" style={{ width: `${percent}%` }} />
       </div>
       <div className="card-progress-meta">
-        <span>{total > 1 ? `${done} of ${total} sections ready` : "You can keep reading — we’ll put them here."}</span>
+        <span>{total > 1 ? `${done} of ${total} sections ready` : "You can keep reading"}</span>
         <span>~{percent}%</span>
       </div>
       <div className="card-progress-note">
-        {total > 1 && at ? `${at.label} · ` : ""}Estimated progress · keeps going if you leave.
+        {total > 1 && at ? `${at.label} · ` : ""}Estimated · continues if you leave
       </div>
     </div>
   );

@@ -35,11 +35,11 @@ export async function downloadBoard(id: string | null, b: BoardState | null, say
   if (!id || !b || progress) return;
   if (StrataWireDown()) { toast("reconnect before downloading for offline use"); return; }
   const build = StrataConnection().serverBuild;
-  if (build && window.STRATA_BUILD && build !== window.STRATA_BUILD) { toast("reload Strata before downloading, so the saved interface matches"); return; }
-  if (!("serviceWorker" in navigator)) { toast("this browser can't keep boards"); return; }
+  if (build && window.STRATA_BUILD && build !== window.STRATA_BUILD) { toast("reload Strata before downloading"); return; }
+  if (!("serviceWorker" in navigator)) { toast("this browser can't save boards offline"); return; }
   // the worker only intercepts pages it controls, which begins one load after install
   if (!navigator.serviceWorker.controller) {
-    if (!window.confirm("Strata needs to reload once before this device can keep boards. Reload now and download?")) return;
+    if (!window.confirm("Strata needs to reload before it can download boards. Reload and download now?")) return;
     try { sessionStorage.setItem(RESUME, id); } catch { /* the reader presses Download again */ }
     location.reload();
     return;
@@ -50,7 +50,7 @@ export async function downloadBoard(id: string | null, b: BoardState | null, say
     if (!manifest.ok) throw new Error("missing interface manifest");
     assets = (await manifest.json()).assets;
     if (!Array.isArray(assets) || !assets.length) throw new Error("invalid interface manifest");
-  } catch (e) { toastWhy(e, "couldn't download the interface"); return; }
+  } catch (e) { toastWhy(e, "couldn't download Strata"); return; }
   // Safari evicts Cache Storage for sites it thinks you left, unless storage is persistent
   let kept: boolean | null = null;
   try { kept = navigator.storage?.persist ? await navigator.storage.persist() : null; } catch { /* best effort */ }
@@ -91,7 +91,7 @@ export async function downloadBoard(id: string | null, b: BoardState | null, say
   const room = bytes != null ? ` · Strata uses ${StrataMB(bytes)}${free != null ? ` of ${StrataMB(free + bytes)}` : ""}` : "";
   const evictable = kept === false ? " · this browser may clear it: add Strata to your Home Screen to keep it" : "";
   toast(missed.length
-    ? `downloaded, but ${missed.length} ${missed.length === 1 ? "file" : "files"} couldn't be saved — the button lists them${room}`
+    ? `downloaded, but ${missed.length} ${missed.length === 1 ? "file" : "files"} couldn't be saved · hover the button for the list${room}`
     : `downloaded for offline reading${room}${evictable}`, missed.length || evictable ? 8000 : 4200);
 }
 
@@ -105,10 +105,10 @@ export function DownloadButton({ boardId, resources, onDownload }: { boardId: st
     : missing ? `offline · ${missing} missing`
     : fresh ? `offline · ${fresh} new`
     : "offline ✓";
-  const title = !ledger ? "keep this board readable offline"
+  const title = !ledger ? "download this board to read offline"
     : [
       `downloaded ${new Date(ledger.at).toLocaleString()}`,
-      missing ? `not saved:\n${ledger.missed.slice(0, 8).map((m) => `  ${m.url.replace(/^.*\/api\//, "")} — ${m.why}`).join("\n")}${missing > 8 ? `\n  …and ${missing - 8} more` : ""}` : "",
+      missing ? `not saved:\n${ledger.missed.slice(0, 8).map((m) => `  ${m.url.replace(/^.*\/api\//, "")}: ${m.why}`).join("\n")}${missing > 8 ? `\n  …and ${missing - 8} more` : ""}` : "",
       fresh ? `${fresh} ${fresh === 1 ? "source was" : "sources were"} added since` : "",
       ledger.kept === false ? "this browser may clear saved boards" : "",
       "click to download again",

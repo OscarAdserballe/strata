@@ -27,10 +27,10 @@ function CardTrail({ cards, pos, seen, onSeek, keep, onBench, onBenchWarm }: Car
   const benched = !!(keep && keep.benched);
   const kept = keep ? keep.kept || 0 : 0;
   return (
-    <div className="jn" role="group" aria-label="where you are in this deck: the skim, the deeper pass, then the review">
+    <div className="jn" role="group" aria-label="progress through this deck">
       {groups.map((g) => {
         const pct = Math.round((100 * g.n) / Math.max(1, g.items.length));
-        const what = `${g.name} — ${g.n} of ${g.items.length} cards${g.on ? ", you are here" : ""}`;
+        const what = `${g.name}: ${g.n} of ${g.items.length} cards${g.on ? ", you are here" : ""}`;
         return (
           <Fragment key={g.st}>
             <button type="button" tabIndex={-1} className={"jn-st" + (g.on ? " on" : "") + (g.full ? " full" : "")}
@@ -47,7 +47,7 @@ function CardTrail({ cards, pos, seen, onSeek, keep, onBench, onBenchWarm }: Car
         );
       })}
       <button type="button" tabIndex={-1} className={"jn-st jn-rev" + (benched ? " full" : through ? " next" : "")}
-        title={benched ? `reviewed — ${kept} kept of ${keep!.total}` : through ? "both passes are through — choose what to keep (r)" : "after the passes: choose what to keep (r)"}
+        title={benched ? `${kept} of ${keep!.total} kept` : through ? "choose which cards to keep (r)" : "choose which cards to keep (r)"}
         onMouseDown={(e) => e.preventDefault()} onPointerEnter={onBenchWarm || undefined} onPointerDown={onBenchWarm || undefined}
         onClick={onBench || undefined}>
         <span className="jn-head"><span className="jn-name">{REVIEW_NAME}</span>

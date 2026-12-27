@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { PICK_LABELS, PICK_MODES, pickMode, type PickMode } from "./mode.ts";
 import "./pick-modes.css";
 
-const what = (m: PickMode): string => m === "read" ? "selecting text only selects it, to copy"
+const what = (m: PickMode): string => m === "read" ? "selecting text does nothing else"
   : `selecting text ${m === "highlight" ? "highlights it" : m === "note" ? "opens a note on it" : m === "ask" ? "asks about it" : "writes a card on it"}`;
 
 /** The Read / Highlight / Note … switch: one setting the reader and Dispatch share, each offering the modes its pages can act on. */

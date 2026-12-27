@@ -447,7 +447,7 @@ try {
     const { c, p: home } = await freshDoor(`${APP}/`, [`strata.at.${book.id}`, JSON.stringify({ pairId: one.id })], { idle: true });
     // a day with reviews in it opens on "You're clear."; the reading is one click past it
     await home.locator(".td-row, .today.clear").first().waitFor({ timeout: 10000 });
-    if (await home.locator(".today.clear").count()) await home.getByRole("button", { name: "Keep reading anyway", exact: true }).click();
+    if (await home.locator(".today.clear").count()) await home.getByRole("button", { name: "Keep reading", exact: true }).click();
     const first = home.locator(".td-row").first();
     const go = first.getByRole("button", { name: "Resume", exact: true });
     await go.waitFor({ timeout: 10000 });

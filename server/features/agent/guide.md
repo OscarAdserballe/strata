@@ -1,6 +1,6 @@
 ## overview
 
-Strata is a reading room. Each **board** is a project or course: the sources being read, the flashcards grown from them, and what the reader wrote along the way.
+Strata is where the user reads and studies. Each **board** is a project or course: the sources being read, the flashcards grown from them, and what the reader wrote along the way.
 
 What matters most, in order:
 

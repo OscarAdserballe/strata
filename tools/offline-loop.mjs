@@ -49,7 +49,7 @@ try {
     await page.goto(`${app}/?board=${b.id}`);
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
     await page.getByRole("button", { name: "Project menu", exact: true }).click();
-    await page.locator('button[title*="keep this board readable offline"]').click();
+    await page.locator('button[title*="download this board to read offline"]').click();
     const said = page.getByText(/^downloaded/);
     await said.waitFor({ timeout: 90000 });
     assert.match(await said.innerText(), /^downloaded for offline reading/, `${b.title}: ${await said.innerText()}`);

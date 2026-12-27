@@ -23,7 +23,7 @@ export default function CardMeta({ card, from, anchor, editing, canEdit = true, 
       {from ? <span className="from">{from}</span> : null}
       {anchor ? <span className="anchor">{anchor}</span> : null}
       {card.mine
-        ? <span className="mine">{card.mintOpen ? "open — yours to answer" : "yours"}</span>
+        ? <span className="mine">{card.mintOpen ? "no answer yet" : "yours"}</span>
         : <span>{TYPE_LABEL[card.type as string] || card.type}</span>}
       {onEdit && !editing && canEdit && !card.mintOpen ? <EditButton edited={!!card.edited} onClick={() => onEdit(card)} /> : null}
       <FeedbackNote key={card.id}

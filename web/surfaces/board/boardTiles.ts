@@ -63,11 +63,11 @@ export function boardTiles({ board, touchLive, decks, pairs, pairIdx, bookView, 
     const t = sid ? tr[sid] : null;
     if (!t) return null;
     if (t.status === "preparing") return "preparing…";
-    if (t.status === "queued" || t.status === "running" || t.status === "carding") return "distilling…";
+    if (t.status === "queued" || t.status === "running" || t.status === "carding") return "making cards…";
     if (t.status === "error") return "distil failed";
     return null;
   };
-  const busyMeta = (ds: string | null) => ds === "distilling…" || ds === "preparing…";
+  const busyMeta = (ds: string | null) => ds === "making cards…" || ds === "preparing…";
   const marksBy: Record<string, number> = {};
   for (const m of board.marks || []) marksBy[m.resourceId] = (marksBy[m.resourceId] || 0) + 1;
   const whenOf = (r: Resource | null | undefined) => (r ? { addedAt: r.createdAt || 0, readAt: r.lastReadAt || 0, doneAt: r.doneAt || null,
@@ -139,7 +139,7 @@ export function boardTiles({ board, touchLive, decks, pairs, pairIdx, bookView, 
 
   out.push({ key: "home", boardId: activeId, kind: "log", label: "home", meta: "the log",
     cover: "the log", cvTitle: (board.board && board.board.title) || "the board", text: notes, pair: 0,
-    cur: pairIdx === 0 && !qDeck && !solo, title: "the board's running log" });
+    cur: pairIdx === 0 && !qDeck && !solo, title: "the board's log" });
   const srcs: (Tile & { cards: number })[] = [];
   const seenBook = new Set<string>();
   pairs.forEach((p, i) => {
@@ -183,11 +183,11 @@ export function boardTiles({ board, touchLive, decks, pairs, pairIdx, bookView, 
         key: "fold:" + r.id, boardId: activeId, pdf: true, rid: r.id, page: 1, kind: "pdf", keepBoard: true,
         label: name, aside, kp: keepOf(pairs.filter((p2) => p2.resourceId === r.id).map((p2) => p2.deck)),
         busy: !!(busyK || preparing), ...whenOf(r),
-        meta: busyK ? "distilling · " + readyK + "/" + workK
+        meta: busyK ? "making cards · " + readyK + "/" + workK
           : preparing ? kin.length + " sections · preparing…"
-          : errK ? kin.length + " sections · distil failed"
+          : errK ? kin.length + " sections · making cards failed"
           : kin.length + " sections" + asideSaid(aside),
-        title: name + " — " + kin.length + " sections; click to step inside",
+        title: name + " — " + kin.length + " sections · click to open",
         enter: r.id, del: delRes(r), sections: kin.length,
         cards: agg.cards, seen: agg.seen, done: agg.done, last: agg.last, read: r.read, cur: inIt,
       });

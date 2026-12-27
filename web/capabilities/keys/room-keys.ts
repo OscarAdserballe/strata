@@ -61,8 +61,8 @@ export function useRoomKeys(ctx: RoomKeysCtx, sheet: () => RoomSheetView): void 
     const s = sheet(), target = s.board?.budget?.targetTokens || 0;
     return {
       fill: { ui: String(Math.round(s.ui * 100)), pz: String(Math.round((s.pz || 1) * 100)) },
-      foot: (s.cardsOnly ? "cards only is on for this board: every deck on it, shuffled — o puts the pages back. " : "")
-        + (s.src ? `this page costs ${fmtTok(s.src.tokens)} / ${fmtTok(target)} of the context window.` : "drop files anywhere to add sources — several at once is fine."),
+      foot: (s.cardsOnly ? "Showing cards only: press o to go back to the pages. " : "")
+        + (s.src ? `This source uses ${fmtTok(s.src.tokens)} of ${fmtTok(target)} tokens.` : "Drop files anywhere to add sources."),
     };
   } }), []);
 }

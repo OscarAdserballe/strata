@@ -67,36 +67,36 @@ export default function Composer({ front0, anchor, closing, review, onSave, onCa
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (!saveBusy.current) { if (preview) backToEditing(); else onCancel(); } } };
   return (
     <div className="comp" onKeyDown={esc}>
-      <div className="comp-head">{closing ? "close the card" : "new card"}
+      <div className="comp-head">{closing ? "Write the answer" : "New card"}
         <span className="comp-where">→ your cards{anchor ? " · " + anchor : ""}</span></div>
       {preview ? <div ref={previewRef} tabIndex={-1} role="region" aria-label="Formatted card preview">
         <Preview fields={facesOf("flashcard")} draft={preview} label="Formatted preview" />
         {preview.source ? <p className="comp-lbl">Source: {preview.source}</p> : null}
       </div> : <>
-      <div className="comp-lbl">the front — the question you asked; rephrase it</div>
+      <div className="comp-lbl">Front</div>
       <textarea disabled={!!busy} ref={frontRef} className="comp-ta front" value={front} onChange={(e) => setFront(e.target.value)} onKeyDown={esc} {...frontPics.handlers} />
       <FaceStrip refs={frontPics.refs} onRemove={frontPics.remove} />
       {frontPics.status ? <span className="att-status" role="status">{frontPics.status}</span> : null}
-      <div className="comp-lbl">the back — yours to write{review ? "" : "; the chat stays open below"}</div>
+      <div className="comp-lbl">Back</div>
       <textarea disabled={!!busy} ref={backRef} className="comp-ta back" value={back} onChange={(e) => setBack(e.target.value)} onKeyDown={esc}
-        placeholder={closing ? "from the front alone, if you can…" : review ? "the answer you want to remember…" : "talk it out in the thread, then say it in your own words…"} {...backPics.handlers} />
+        placeholder={"the answer, in your own words"} {...backPics.handlers} />
       <FaceStrip refs={backPics.refs} onRemove={backPics.remove} />
       {backPics.status ? <span className="att-status" role="status">{backPics.status}</span> : null}
       <label className="comp-lbl" htmlFor="card-source-location">Source location (optional)</label>
       <input disabled={!!busy} id="card-source-location" className="comp-ta" value={source} onChange={e => setSource(e.target.value)} onKeyDown={esc}
         placeholder='p. 12, #heading, @1:20, or "exact words from the source"' />
-      <p className="comp-lbl">Pasted source text is matched automatically. Otherwise, the place you’re reading is kept.</p>
+      <p className="comp-lbl">Leave this empty to use the place you’re reading.</p>
       </>}
-      <p className="comp-lbl">{preview ? "Review before saving." : "⌘↵ saves your words as typed. Format tidies them first."}</p>
+      <p className="comp-lbl">{preview ? "Review before saving." : "⌘↵ saves as typed. Format tidies the text first."}</p>
       {error ? <p role="alert">{error}</p> : null}
       <div className="comp-row">
         {preview ? <button className="mint-ghost" disabled={!!busy} onClick={backToEditing}>Back to editing</button> : null}
         <button className="mint-go" disabled={!!busy || !front.trim() || !back.trim()}
           onClick={save}>{busy === "saving" ? "Saving…" : preview ? "Confirm save" : "Save"}</button>
         {preview ? null : <button className="mint-ghost comp-format" disabled={!!busy || down || !front.trim() || !back.trim()}
-          title={down ? "formatting asks the model, which needs a connection" : "tidy the wording and preview it before saving"}
+          title={down ? "formatting needs a connection" : "tidy the wording and preview it before saving"}
           onClick={format}>{busy === "tidying" ? "Formatting…" : down ? "Format · needs a connection" : "Format"}</button>}
-        <button className="mint-ghost" disabled={!!busy} onClick={onCancel}>esc</button>
+        <button className="mint-ghost" disabled={!!busy} onClick={onCancel}>Cancel</button>
       </div>
     </div>
   );

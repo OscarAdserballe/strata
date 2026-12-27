@@ -80,7 +80,7 @@ function CardFrame({ card, cards, pos, revealed, picked, src, onPick, solo, onMi
             ...(!card.mintOpen && done && onGrade ? gradeActions(onGrade) : []),
             !card.mintOpen && !done && card.type !== "mcq" && onSpace
               ? { id: "reveal", label: "reveal", kbd: "space", live: true, on: () => onSpace() } : null,
-            onRestore ? { id: "restore", label: "put it back", title: "back into its deck, exactly where it stood", on: onRestore } : null,
+            onRestore ? { id: "restore", label: "put it back", title: "return it to its deck", on: onRestore } : null,
             done && (solo || at) && onJump ? { id: "jump", label: jump, kbd: "↵", on: () => onJump() } : null,
           ]}
           hints={[

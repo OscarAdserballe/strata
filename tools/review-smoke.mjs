@@ -125,13 +125,13 @@ try {
     await ended.page.keyboard.press("Space");
     await ended.page.keyboard.press("2");
     await ended.review.locator(".q").filter({ hasText: "Question remaining" }).waitFor();
-    await ended.review.getByRole("button", { name: "end here — see the day" }).click();
+    await ended.review.getByRole("button", { name: "end review" }).click();
     await ended.review.getByRole("status").filter({ hasText: "Finishing review" }).waitFor();
     await ended.page.keyboard.press("Escape");
     assert.equal(ended.maps, 0);
     assert.ok(await ended.review.isVisible());
     (await ended.attempt(1)).reply();
-    await ended.review.locator(".smleft").filter({ hasText: "1 left in this sitting" }).waitFor();
+    await ended.review.locator(".smleft").filter({ hasText: "1 left in this review" }).waitFor();
     console.log("✓ ending a session waits for its pending grades before loading the day's map");
   } finally { await ended.close(); }
 

@@ -34,14 +34,14 @@ export function useSourceActions(options: SourceActionOptions = {}) {
         return sources.rename(board, rid, next).then(landed(board, "rename"), said("couldn't rename that"));
       },
       done(board: string, rid: string, done: boolean) {
-        return sources.done(board, rid, done).then(landed(board, "done"), said(done ? "couldn't mark that done" : "couldn't take that back"));
+        return sources.done(board, rid, done).then(landed(board, "done"), said(done ? "couldn't mark that done" : "couldn't mark that not done"));
       },
       /** Gone at once; sent once the Undo in the toast has had UNDO_MS. Resolves null when undone or refused. */
       remove(board: string, rid: string, name?: string) {
         latest.current.onLeaving?.(board, rid);
         const { done, undo } = sources.removeLater(board, rid, UNDO_MS);
         const what = name ? `“${name}”` : "the source";
-        toast(`Deleted ${what}`, UNDO_MS, { label: "Undo", run: () => toast(undo() ? `${what} is back` : `too late: ${what} is already deleted`, 2400) });
+        toast(`Deleted ${what}`, UNDO_MS, { label: "Undo", run: () => toast(undo() ? `${what} is back` : `${what} was already deleted`, 2400) });
         return done.then(landed(board, "delete"), (e: SaveError) => (e?.withdrawn ? null : said("couldn't delete that")(e)));
       },
       removePair(board: string, pid: string) {

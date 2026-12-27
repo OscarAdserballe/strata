@@ -38,6 +38,7 @@
 .rbar-home{display:flex;align-items:center;color:var(--ink-soft) !important;}
 .rbar-board{color:var(--accent-deep) !important;max-width:22vw;overflow:hidden;text-overflow:ellipsis;}
 .rbar-board:hover{text-decoration:underline;}
+.rbar-unit{max-width:16vw;}
 .rbar-file{color:var(--ink-soft);max-width:30vw;overflow:hidden;text-overflow:ellipsis;}
 .rbar-added{color:var(--ink-faint);white-space:nowrap;}
 .rbar-grow{flex:1;}
