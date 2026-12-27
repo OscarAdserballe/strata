@@ -24,6 +24,7 @@ import type { HeldPlace, SourceRoom } from "./useSourceColumn.ts";
 import { useReaderHere } from "./here.ts";
 import HtmlSource from "../../capabilities/live/HtmlSource.tsx";
 import { ROOM } from "../../engines/zoom/zoom.ts";
+import { floats } from "../../capabilities/fold/floats.ts";
 import { switches } from "../../capabilities/fold/switches.ts";
 import { handSlot } from "../../capabilities/fold/hand.ts";
 import { turned } from "../../capabilities/fold/turned.ts";
@@ -188,6 +189,8 @@ export default function ReaderSurface(props: ReaderSurfaceProps) {
       {overlays(column, { qDeck, qGroups, solo, decks, emptyColumn: !card && !deckError && !solo })}
       {besideUp && activeId ? <PrimerBeside key={primerSrc!.id} board={activeId} primer={primerSrc!} width={splitW} scale={props.ui * ROOM} /> : null}
       {!solo && (!bare || besideUp) ? <div className="split" onPointerDown={startSplit} title="drag to resize"><i /></div> : null}
+
+      <div className="float-plane" ref={floats.attach} style={onHome || showTree || solo ? { display: "none" } : undefined} />
 
       <div className="pagewrap" style={solo ? { display: "none" } : undefined}>
         {/* zoom sits on the scroll container so scrollTop, offsetTop and clientWidth share one coordinate space */}

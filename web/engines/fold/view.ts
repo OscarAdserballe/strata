@@ -188,7 +188,7 @@ function noteItem(doc: Document, it: FoldNote, on: FoldIntents): HTMLElement {
   bar.append(el(doc, "em", "", "esc saves"), rm);
   box.append(ta, bar);
   let left = false;
-  const leave = () => { if (left) return; left = true; on.leave(it.id, ta.value); };
+  const leave = () => { if (left || ta.closest<HTMLElement>("[data-gone]")) return; left = true; on.leave(it.id, ta.value); };
   ta.addEventListener("blur", leave);
   ta.addEventListener("keydown", (e) => {
     if (e.key === "Escape" || (e.key === "Enter" && (e.metaKey || e.ctrlKey))) { e.preventDefault(); e.stopPropagation(); leave(); }

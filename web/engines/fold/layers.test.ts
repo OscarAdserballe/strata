@@ -140,3 +140,9 @@ test("without storage, sheets are remembered for the visit", () => {
   m.mini("w:x", true);
   assert.equal(m.isMini("w:x"), true);
 });
+
+test("a sheet dragged over the pane to the left hangs from its near side", () => {
+  const th = threadOf(place({ passage: { top: 100, bottom: 180, left: 640, right: 1200 }, column: { left: 640, right: 1200 } }), { x: 40, y: 300, w: 400 });
+  assert.match(th.bracket, /^M631 /);
+  assert.deepEqual(th.to, [440, 313]);
+});

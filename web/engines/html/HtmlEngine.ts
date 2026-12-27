@@ -1,5 +1,6 @@
-import { STRATA, type Box, type FromPage, type LiveMark, type ToPage } from "./protocol.ts";
+import { STRATA, type Box, type Floated, type FromPage, type LiveMark, type ToPage } from "./protocol.ts";
 import type { LayerIntents, LayerItem } from "../fold/layers.ts";
+import type { At, FloatDoor, Floating, FloatPlane, Tie, Typed } from "../fold/float.ts";
 
 export interface HtmlHooks {
   /** a selection of words, or a labelled box picked whole (`box` names it) */
@@ -32,8 +33,25 @@ export class HtmlEngine {
   /** the last paint of each kind, which a frame that replaces this one must also get */
   private drawn: { marks?: ToPage; layers?: ToPage } = {};
 
-  constructor(hooks: HtmlHooks) {
+  private items: readonly LayerItem[] = [];
+  private floats: FloatPlane | null;
+  private door: FloatDoor | null;
+
+  /** `floats`: the plane over the panes, for sheets dragged out of the page */
+  constructor(hooks: HtmlHooks, floats: FloatPlane | null = null) {
     this.hooks = hooks;
+    this.floats = floats;
+    const tell = (key: string, did: Floated) => this.post({ t: "float", key, did });
+    const inside = (at: At): At => { const r = this.frame?.getBoundingClientRect(); return r ? { ...at, x: at.x - r.left, y: at.y - r.top } : at; };
+    this.door = floats?.door({
+      pane: () => this.frame?.getBoundingClientRect() ?? null,
+      act: (key, act, args) => tell(key, { act, args }),
+      shut: (key, typed) => tell(key, { act: "shut", typed }),
+      mini: (key, on) => tell(key, { act: "mini", on }),
+      size: (key, size) => tell(key, { act: "size", size }),
+      home: (key) => tell(key, { act: "home" }),
+      land: (key, at, typed) => tell(key, { act: "land", at: inside(at), typed }),
+    }) ?? null;
     addEventListener("message", this.hear);
   }
 
@@ -74,6 +92,7 @@ export class HtmlEngine {
     this.leaving?.remove(); this.leaving = null;
     this.frame?.remove();
     this.frame = null; this.url = ""; this.ready = false; this.queued = [];
+    this.door?.set([], []);
     for (const done of this.asks.values()) done(false);
     this.asks.clear();
   }
@@ -89,8 +108,9 @@ export class HtmlEngine {
   /** the page draws these layers itself; what the reader does in them comes back through `on` */
   layers(items: readonly LayerItem[], on: LayerIntents, scale: number, fresh = false): void {
     this.layerOn = on;
+    this.items = items;
     this.queued = this.queued.filter((m) => m.t !== "layers");
-    this.post(this.drawn.layers = { t: "layers", items: [...items], scale, fresh });
+    this.post(this.drawn.layers = { t: "layers", items: [...items], scale, fresh, floats: !!this.floats?.element() });
   }
 
   reveal(quote: string | null, slug: string | null, box: string | null = null): Promise<boolean> {
@@ -142,6 +162,15 @@ export class HtmlEngine {
         else on[m.intent](m.id, String(m.text ?? ""));
         break;
       }
+      case "lift": {
+        const r = f.getBoundingClientRect(), a = m.at;
+        if ([a?.x, a?.y, a?.w].every(Number.isFinite)) this.door?.lift(String(m.key), { x: a.x + r.left, y: a.y + r.top, w: a.w }, typedOf(m.typed));
+        break;
+      }
+      case "drag": { const r = f.getBoundingClientRect(); if (Number.isFinite(m.x) && Number.isFinite(m.y)) this.door?.drag(String(m.key), m.x + r.left, m.y + r.top); break; }
+      case "drop": this.door?.drop(String(m.key)); break;
+      case "ties": { const r = f.getBoundingClientRect(); this.door?.tie(tiesOf(m.list, r.left, r.top)); break; }
+      case "floats": this.door?.set(listOf(m.list), this.items); break;
       case "revealed": { const done = this.asks.get(m.n); this.asks.delete(m.n); done?.(m.found); break; }
       case "press": this.hooks.onPress(); break;
       case "height": this.hooks.onHeight?.(m.h); break;
@@ -153,4 +182,16 @@ export class HtmlEngine {
   };
 }
 
+// a page can say anything: only plain values of the right shape reach the room's own sheets
+const typedOf = (t: unknown): Typed => (Array.isArray(t) ? t : []).map((x: Typed[number]) => ({ id: String(x?.id), v: Array.isArray(x?.v) ? x.v.map(String) : [], on: Number(x?.on) }));
+const listOf = (l: unknown): Floating[] => (Array.isArray(l) ? l : []).map((x: Floating) => ({
+  key: String(x?.key), ids: Array.isArray(x?.ids) ? x.ids.map(String) : [], scale: Math.min(8, Math.max(0.2, Number(x?.scale) || 1)), mini: !!x?.mini,
+  size: Number.isFinite(x?.size?.w) && Number.isFinite(x?.size?.h) ? { w: x.size!.w, h: x.size!.h } : null,
+}));
+const tiesOf = (l: unknown, x: number, y: number): Tie[] => (Array.isArray(l) ? l : []).map((t: Tie) => {
+  const p = t?.place, b = p?.passage, c = p?.column, h = p?.hang;
+  if (!p || ![b?.left, b?.right, b?.top, b?.bottom, c?.left, c?.right, p.unit, h?.x ?? 0, h?.y ?? 0].every(Number.isFinite)) return { key: String(t?.key), place: null };
+  return { key: String(t.key), place: { unit: p.unit, passage: { left: b!.left + x, right: b!.right + x, top: b!.top + y, bottom: b!.bottom + y },
+    column: { left: c!.left + x, right: c!.right + x }, ...(h ? { hang: { x: h.x + x, y: h.y + y } } : {}) } };
+});
 const reason = (e: unknown): string => (e instanceof Error ? e.message : String(e ?? "it couldn't be saved")).slice(0, 300);
