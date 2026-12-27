@@ -15,3 +15,7 @@
 .pp-where{color:var(--ink-faint);font-size:12px;}
 .pp-watch{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;}
 .pp-watch span{background:var(--accent-soft);border-radius:6px;padding:1px 6px;}
+
+/* the primer beside its paper: the page itself, edge to edge */
+.rbar-primer.beside.on{color:var(--accent-deep) !important;background:var(--accent-soft) !important;border-color:transparent !important;}
+.primer-beside{flex:0 0 auto;min-height:0;overflow:hidden;}

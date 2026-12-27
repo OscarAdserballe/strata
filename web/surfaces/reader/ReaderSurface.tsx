@@ -31,6 +31,8 @@ import { answered } from "../../capabilities/fold/answered.ts";
 import { barSlot } from "./barSlot.ts";
 import FoldSays from "../../capabilities/fold/FoldSays.tsx";
 import CardFace from "../../capabilities/card/CardFace.tsx";
+import PrimerBeside from "../../capabilities/primer/PrimerBeside.tsx";
+import { useBeside } from "../../capabilities/primer/beside.ts";
 
 type Ref<T> = MutableRefObject<T>;
 
@@ -146,6 +148,10 @@ export default function ReaderSurface(props: ReaderSurfaceProps) {
   const mode = useSyncExternalStore(pickMode.subscribe, pickMode.getSnapshot);
   const columnUp = solo || !!composer || (!!card && editing === card.id) || !!deckError || (!src && !onHome) || onHome;
   const bare = !columnUp;
+  const besideOn = useBeside();
+  const primerId = src?.kind === "pdf" ? src.primer?.id : null;
+  const primerSrc = primerId ? board?.resources?.find((r: ResourceMeta) => r.id === primerId) ?? null : null;
+  const besideUp = !!primerSrc && besideOn && bare && !showTree;
   return (
     <>
       {/* minWidth comes along so the stylesheet's 380px floor yields exactly when the clamp does */}
@@ -180,7 +186,8 @@ export default function ReaderSurface(props: ReaderSurfaceProps) {
       {solo ? null : <FoldSays />}
 
       {overlays(column, { qDeck, qGroups, solo, decks, emptyColumn: !card && !deckError && !solo })}
-      {!solo && !bare ? <div className="split" onPointerDown={startSplit} title="drag to resize"><i /></div> : null}
+      {besideUp && activeId ? <PrimerBeside board={activeId} primer={primerSrc!} width={splitW} scale={props.ui * ROOM} /> : null}
+      {!solo && (!bare || besideUp) ? <div className="split" onPointerDown={startSplit} title="drag to resize"><i /></div> : null}
 
       <div className="pagewrap" style={solo ? { display: "none" } : undefined}>
         {/* zoom sits on the scroll container so scrollTop, offsetTop and clientWidth share one coordinate space */}

@@ -20,6 +20,7 @@ export const ROOM: readonly KeyGroup[] = [
     ["f", "find in the source (↵ next · ⇧↵ back · esc leaves)"],
     ["o", "only the cards — the whole board, shuffled"],
     ["x", "cram — the sources you choose, drilled in rounds, off the review schedule"],
+    ["g", "the primer beside the paper, or put away (on a PDF with a primer)"],
     ["i", "the primer's plan — what the routine drew it from (on a source with a primer, or the primer)"],
   ]],
   ["marking", [

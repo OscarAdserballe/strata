@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { registerKeys, typing } from "./registry.ts";
 import { PICK_MODES, pickMode } from "../annotate/mode.ts";
+import { toggleBeside } from "../primer/beside.ts";
 
 // the handler reads through handles, not values: it is bound once and must read the present
 
@@ -105,6 +106,7 @@ export function makeKeyHandler(ctx: RoomKeysCtx): (e: KeyboardEvent) => void {
     const modeKey = /^Digit([1-5])$/.exec(e.code || "");
     if (modeKey && e.altKey && !e.metaKey && !e.ctrlKey) { e.preventDefault(); pickMode.set(PICK_MODES[+modeKey[1] - 1]); return; }
     if (k === "i" && b.src && !e.metaKey && !e.ctrlKey) { e.preventDefault(); a.togglePrimerPlan(); return; }
+    if (k === "g" && b.src && !b.onHome && !e.metaKey && !e.ctrlKey) { e.preventDefault(); toggleBeside(); return; }
     if (e.key === "-" || e.key === "_") { e.preventDefault(); a.stepUi(-1); return; }
     if (e.key === "=" || e.key === "+") { e.preventDefault(); a.stepUi(1); return; }
     if (k === "t" && !b.onHome && b.src && !r.cardsOnly) { e.preventDefault(); a.panelOpen("tree", !r.treeOpen); a.setTreeOpen((v: boolean) => !v); return; }
