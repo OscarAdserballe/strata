@@ -313,6 +313,7 @@ const MIGRATIONS: [name: string, run: () => void][] = [
   }],
   // A starred thread sorts first in its Dispatch group; null = not starred.
   ["dispatch-star", () => addColumn("dashboard_tasks", "starred_at", "INTEGER")],
+  ["primer-places", primerPlaces],
 ];
 
 // The inbox is gone: each item still waiting becomes a thread sent to Dispatch, as a new item now is, so a run writes its first page.
@@ -365,6 +366,20 @@ function commentsToNotes(): void {
     db.exec("DROP TABLE IF EXISTS comment_messages; DROP TABLE IF EXISTS comments;");
     db.exec("RELEASE comments_to_notes");
   } catch (e) { db.exec("ROLLBACK TO comments_to_notes; RELEASE comments_to_notes"); throw e; }
+}
+
+// A primer linked before set_primer gave it a place on the board has no pair, so a card written on it had no deck.
+function primerPlaces(): void {
+  if (db.prepare("SELECT 1 FROM settings WHERE key = 'primer-places'").get()) return;
+  const rows = db.prepare(`SELECT s.id AS section_id, r.id AS resource_id, r.board_id, r.filename FROM primers p
+    JOIN resources r ON r.id = p.primer_id JOIN sections s ON s.resource_id = r.id
+    WHERE NOT EXISTS (SELECT 1 FROM pairs x WHERE x.board_id = r.board_id AND x.resource_id = r.id)
+    ORDER BY r.board_id, r.id, s.ord`).all() as { section_id: string; resource_id: string; board_id: string; filename: string | null }[];
+  const ord = db.prepare("SELECT COALESCE(MAX(ord), -1) + 1 n FROM pairs WHERE board_id = ?");
+  const ins = db.prepare("INSERT INTO pairs (id,board_id,label,resource_id,deck,ord,section_id) VALUES (?,?,?,?,NULL,?,?)");
+  for (const r of rows) ins.run("pr-" + randomUUID().replace(/-/g, "").slice(0, 8), r.board_id, (r.filename ?? "Primer").replace(/\.[^.]+$/, "").slice(0, 160), r.resource_id, (ord.get(r.board_id) as { n: number }).n, r.section_id);
+  db.prepare("INSERT INTO settings (key,value) VALUES ('primer-places','1')").run();
+  if (rows.length) console.log(`  primers: ${rows.length} given a place on the board`);
 }
 
 export function migrate(on: DatabaseSync): void {
