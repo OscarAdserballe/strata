@@ -84,7 +84,7 @@ try {
   await shot("4-bar");
   const before = await tops();
   await away();
-  assert.ok(!(await shown()), "left alone, the bar goes, with the mouse not yet moved");
+  assert.ok(!(await shown()), "left alone, the bar goes");
   assert.deepEqual(await tops(), before, "the page doesn't move when it goes");
   assert.deepEqual(before, [0, 0], "the page has the whole window");
   await shot("5-quiet");
@@ -103,6 +103,12 @@ try {
   await page.mouse.click(1000, 500);
   await away();
   assert.ok(!(await shown()), "and goes once the menu is shut");
+  // a new tab reports a pointer at 0,0 until the mouse first moves: that is not a hover
+  const fresh = await ctx.newPage();
+  await fresh.goto(open, { waitUntil: "networkidle" });
+  await fresh.waitForSelector(".rbar-top");
+  assert.ok(await fresh.waitForSelector(".rbar-top.away", { state: "attached", timeout: 6000 }).then(() => true, () => false), "the bar goes before the mouse has ever moved");
+  await fresh.close();
   // the offline banner takes the window's top, and the strip that calls the bar starts under it
   await page.evaluate(() => document.documentElement.style.setProperty("--connection-height", "44px"));
   assert.equal(Math.round(await page.locator(".rbar-top").evaluate((el) => el.getBoundingClientRect().top)), 44, "the strip sits under the offline banner");
