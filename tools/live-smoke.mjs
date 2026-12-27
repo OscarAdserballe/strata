@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { callBar } from "./settled.mjs";
 
 const base = process.argv[2] || "http://127.0.0.1:8804";
 const api = async (path, method = "GET", body) => {
@@ -108,6 +109,7 @@ try {
   const bf = page.frameLocator("iframe.html-frame");
   await bf.locator("#asked").waitFor({ timeout: 15000 });
   // Ask mode: letting go of picked words opens a question under them
+  await callBar(page);
   await page.locator(".rbar .pick-modes").getByRole("radio", { name: "Ask", exact: true }).click();
   await bf.locator("#asked").selectText();
   await bf.locator("#asked").dispatchEvent("mouseup");

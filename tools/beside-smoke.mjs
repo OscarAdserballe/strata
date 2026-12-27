@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { callBar, still } from "./settled.mjs";
 import { book } from "./fixture-pdf.mjs";
 
 // node tools/beside-smoke.mjs [base] [--shots dir]: a primer's own page beside its PDF, the bar that resizes it, and
@@ -135,8 +136,44 @@ try {
   await page.keyboard.press("g");
   await page.waitForSelector(".primer-beside", { state: "detached" });
   await shot("3-away");
+  await callBar(page);
   await page.locator(".rbar-primer.beside").click();
   await page.waitForSelector(".primer-beside iframe.html-frame");
-  assert.deepEqual(errors, []);
   console.log("✓ g puts the primer away, and the bar's button brings it back");
+
+  // left alone the reader's bar goes; the page under it never moves; hovering the top edge, over a primer's frame too, brings it back
+  const shown = () => page.locator(".rbar").evaluate((el) => el.getBoundingClientRect().bottom > 1);
+  const away = async () => { await page.waitForSelector(".rbar-top.away", { state: "attached", timeout: 6000 }); await still(page); };
+  const tops = () => page.evaluate(() => [".page", ".primer-beside"].map((s) => document.querySelector(s).getBoundingClientRect().top));
+  await page.reload({ waitUntil: "networkidle" });
+  await page.waitForSelector(".primer-beside iframe.html-frame");
+  assert.ok(await shown(), "a source opens with its bar up");
+  await shot("4-bar");
+  const before = await tops();
+  await page.mouse.move(300, 500);
+  await away();
+  assert.ok(!(await shown()), "left alone, the bar goes");
+  assert.deepEqual(await tops(), before, "the page doesn't move when it goes");
+  assert.deepEqual(before, [0, 0], "the page has the whole window");
+  await shot("5-quiet");
+  await page.mouse.move(300, 60);
+  await page.waitForTimeout(400);
+  assert.ok(!(await shown()), "a pointer near the top, on the page, doesn't call it");
+  await page.mouse.move(300, 3);
+  await page.waitForSelector(".rbar-top:not(.away)");
+  await still(page);
+  await page.waitForTimeout(4000);
+  assert.ok(await shown(), "it stays while the pointer is on it");
+  await page.locator(".rbar-dots").click();
+  await page.mouse.move(300, 500);
+  await page.waitForTimeout(1500);
+  assert.ok(await shown(), "it stays while its menu is open");
+  await page.mouse.click(1000, 500);
+  await away();
+  assert.ok(!(await shown()), "and goes once the menu is shut");
+  await page.keyboard.press("Alt+2");
+  await page.waitForSelector(".rbar-top:not(.away)");
+  await away();
+  assert.deepEqual(errors, []);
+  console.log("✓ the bar leaves the page alone, and hovering the top edge brings it back");
 } finally { await browser.close(); }
