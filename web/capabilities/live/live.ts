@@ -4,6 +4,7 @@ import { pageState } from "../../data/entities/pagestate.ts";
 import { HtmlEngine } from "../../engines/html/HtmlEngine.ts";
 import { marksOn, type LiveSelection, type OpenMark } from "../annotate/useMarks.ts";
 import type { FoldHost } from "../fold/folds.ts";
+import type { FloatPlane } from "../../engines/fold/float.ts";
 
 /** The page open now: its board and source, read fresh on every call because the engine outlives renders. */
 export interface LiveAt { bid: string | null; src: { id: string; kind: string; generation?: number } | null }
@@ -24,7 +25,7 @@ export const liveUrlOf = (at: LiveAt): string | null =>
   at.bid && at.src && at.src.kind === "html" ? StrataAPI.resourceLiveUrl(at.bid, at.src.id, at.src.generation) : null;
 
 /** The sandboxed page's engine, its selections and saved state routed to the source still open when they arrive. */
-export function liveEngine(at: () => LiveAt, marks: () => LiveMarks | null, onHeight?: (h: number) => void): HtmlEngine {
+export function liveEngine(at: () => LiveAt, marks: () => LiveMarks | null, onHeight?: (h: number) => void, floats?: FloatPlane): HtmlEngine {
   // the source whose frame asked, only while it is still the one open: a frame left over from the last source gets nothing
   const page = (url: string): { bid: string; rid: string } | null => {
     const a = at();
@@ -46,7 +47,7 @@ export function liveEngine(at: () => LiveAt, marks: () => LiveMarks | null, onHe
     onLoad: (url) => { const p = page(url); return p ? pageState.load(p.bid, p.rid) : Promise.reject(new Error("the page was closed")); },
     onSave: (url, value) => { const p = page(url); return p ? pageState.save(p.bid, p.rid, value) : Promise.reject(new Error("the page was closed")); },
     onHeight,
-  });
+  }, floats);
 }
 
 /** Hands the open page its marks, and which one is open. */

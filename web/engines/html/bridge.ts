@@ -1,7 +1,8 @@
 // Runs inside the sandboxed page. Marks are CSS highlights; layers lie over the page, outside its body, and draw
 // inside shadow roots, so the page's styles never reach them and its text walk never reads them.
 
-import { STRATA, type Box, type FromPage, type LiveMark, type ToPage } from "./protocol.ts";
+import type { FloatDoor } from "../fold/float.ts";
+import { STRATA, type Box, type Floated, type FromPage, type LiveMark, type ToPage } from "./protocol.ts";
 import { slugOf } from "../../../shared/reading/prose-slugs.ts";
 import { findQuote } from "../../../shared/reading/quote.ts";
 import { pageApi } from "./page-state.ts";
@@ -455,7 +456,27 @@ const pageDom: LayerDom = {
   },
   clearTicks() { ticked = []; if (overlay) { clearTicks(overlay.root); overlay.root.replaceChildren(); } },
   surface: () => document,
+  float: () => (floats ? door : null),
+  view: () => ({ left: 0, top: 0, right: innerWidth, bottom: innerHeight, toClient: (x, y) => [x - scrollX, y - scrollY], toPlane: (x, y) => [x + scrollX, y + scrollY] }),
 };
+// the page can't draw outside its frame: a sheet dragged out of it is drawn by the room
+let floats = false;
+const door: FloatDoor = {
+  lift: (key, at, typed) => send({ t: "lift", key, at, typed }),
+  drag: (key, x, y) => send({ t: "drag", key, x, y }),
+  drop: (key) => send({ t: "drop", key }),
+  set: (list) => send({ t: "floats", list }),
+  tie: (list) => send({ t: "ties", list }),
+};
+function floated(key: string, d: Floated): void {
+  const b = drawer.back;
+  if (d.act === "shut") b.shut(key, d.typed);
+  else if (d.act === "mini") b.mini(key, d.on);
+  else if (d.act === "size") b.size(key, d.size);
+  else if (d.act === "home") b.home(key, d.typed);
+  else if (d.act === "land") b.land(key, d.at, d.typed);
+  else b.act(key, d.act, d.args);
+}
 const drawer = layerDrawer(pageDom);
 let layerItems: LayerItem[] = [];
 const intents = {
@@ -503,7 +524,8 @@ addEventListener("message", (e: MessageEvent) => {
   if (!m) return;
   if (state.hear(m)) return;
   if (m.t === "marks") { marks = m.marks; open = m.open; paint(); drawLayers(); }
-  else if (m.t === "layers") { layerItems = m.items; scale = m.scale || 1; if (m.fresh) drawer.forget(); drawLayers(); }
+  else if (m.t === "layers") { layerItems = m.items; scale = m.scale || 1; floats = !!m.floats; if (m.fresh) drawer.forget(); drawLayers(); }
+  else if (m.t === "float") { redrawing = true; try { floated(m.key, m.did); } finally { queueMicrotask(() => { redrawing = false; }); } }
   else if (m.t === "reveal") reveal(m.n, m.quote, m.slug, m.box ?? null);
   else if (m.t === "clear") getSelection()?.removeAllRanges();
   else if (m.t === "here") hereNow();

@@ -1,4 +1,5 @@
-import { drawFold, type FoldAsk, type FoldCard, type FoldDraft, type FoldIntents, type FoldNote, type TickMark } from "./view.ts";
+import { drawFold, type FoldAsk, type FoldCard, type FoldDraft, type FoldIntents, type FoldModel, type FoldNote, type TickMark } from "./view.ts";
+import { typedIn, typeIn, type At, type FloatBack, type FloatDoor, type Floating, type Typed } from "./float.ts";
 import type { Anchor } from "../../../shared/reading/anchors.ts";
 
 // One drawer for every kind of source: a card lives on its own words and opens from them, like a reader's highlight;
@@ -56,7 +57,14 @@ export interface LayerDom {
   clearTicks(): void;
   /** where a click on a card's words is heard: the scroller, or a live page's document */
   surface?(): HTMLElement | Document | null;
+  /** the plane over every pane, for a sheet dragged out of this one; null where there is none */
+  float?(): FloatDoor | null;
+  /** this pane on screen, and the way between the screen and the sheets' plane */
+  view?(): PaneView | null;
 }
+export interface PaneView { left: number; top: number; right: number; bottom: number; toClient(x: number, y: number): [number, number]; toPlane(x: number, y: number): [number, number] }
+/** The words a thread runs from. */
+export type Tied = Pick<Place, "passage" | "column" | "unit" | "hang">;
 export type LayerIntents = Omit<FoldIntents, "shut"> & {
   /** every draw, the host's own or one the reader made in a sheet: the faces the host draws into may have moved */
   drawn?(): void;
@@ -71,6 +79,8 @@ export interface LayerDrawer {
   /** opens the sheets of these items as soon as their passages can show them */
   openFor(ids: readonly string[]): void;
   forget(): void;
+  /** what is done in a sheet of this page that lies over the panes */
+  back: Omit<FloatBack, "pane">;
 }
 
 /** The key of the sheet the threads are drawn on, under every other sheet. */
@@ -89,7 +99,7 @@ const asking_ = (it: LayerItem) => it.kind === "ask" && (!it.turns.length || it.
 const peekOf = (it: LayerItem): { kind: string; text: string } =>
   it.kind === "note" ? { kind: "note", text: it.text } : it.kind === "card" ? { kind: "card", text: it.q }
   : it.kind === "ask" ? { kind: "ask", text: it.turns[0]?.text ?? it.quote } : { kind: "card", text: it.quote };
-const colourOf = (items: readonly LayerItem[]) =>
+export const colourOf = (items: readonly LayerItem[]) =>
   items.some((it) => it.kind === "card" || it.kind === "draft") ? "var(--accent,#41678a)" : items.every((it) => it.kind === "ask") ? "var(--ink-soft,#58514c)" : "var(--warn,#bd7138)";
 
 /** The free space right of a passage's column, where its sheet lies level with its words; null when too narrow. */
@@ -119,13 +129,23 @@ export function roomOf(p: Place, most: number): number {
 
 /** A bracket beside the passage on the side nearer its sheet, and a thread from it to the sheet's corner; a card's sheet
  *  under its words points at them with a caret instead, and is tied to them by a thread only once moved away. */
-export function threadOf(p: Place, at: { x: number; y: number; w: number }): { bracket: string; thread: string; from: [number, number]; to: [number, number]; caret: string } {
+export function threadOf(p: Tied, at: { x: number; y: number; w: number }): { bracket: string; thread: string; from: [number, number]; to: [number, number]; caret: string } {
   const u = p.unit;
   if (at.x >= p.column.right + 4 * u) {
     const bx = p.column.right + BRACKET * u, top = p.passage.top + 2 * u, bot = Math.max(top + 6 * u, p.passage.bottom - 2 * u);
     const tx = at.x, ty = at.y + 13 * u, fy = Math.min(bot, Math.max(top, ty)), dx = tx - bx;
     return {
       bracket: `M${bx - 4 * u} ${top} H${bx} V${bot} H${bx - 4 * u}`,
+      thread: `M${bx} ${fy} C${bx + dx * 0.5} ${fy} ${tx - dx * 0.5} ${ty} ${tx} ${ty}`,
+      from: [bx, fy], to: [tx, ty], caret: "",
+    };
+  }
+  // a sheet dragged over the pane to the left hangs from its near side
+  if (at.x + at.w <= p.column.left - 24 * u) {
+    const bx = p.column.left - BRACKET * u, top = p.passage.top + 2 * u, bot = Math.max(top + 6 * u, p.passage.bottom - 2 * u);
+    const tx = at.x + at.w, ty = at.y + 13 * u, fy = Math.min(bot, Math.max(top, ty)), dx = tx - bx;
+    return {
+      bracket: `M${bx + 4 * u} ${top} H${bx} V${bot} H${bx + 4 * u}`,
       thread: `M${bx} ${fy} C${bx + dx * 0.5} ${fy} ${tx - dx * 0.5} ${ty} ${tx} ${ty}`,
       from: [bx, fy], to: [tx, ty], caret: "",
     };
@@ -165,7 +185,7 @@ export function onWords(rects: ArrayLike<{ left: number; right: number; top: num
   return false;
 }
 
-const SVG = "http://www.w3.org/2000/svg";
+export const SVG = "http://www.w3.org/2000/svg";
 
 /** What a shrunk sheet's tab says: a card's question, a note's first words, a conversation's first question. */
 export function tabOf(items: readonly (FoldNote | FoldCard | FoldDraft | FoldAsk | LayerItem)[]): string {
@@ -175,6 +195,19 @@ export function tabOf(items: readonly (FoldNote | FoldCard | FoldDraft | FoldAsk
   const s = !it ? "" : it.kind === "card" ? it.q : it.kind === "note" ? it.text || it.quote : it.kind === "ask" ? it.turns.find((t) => t.who === "you")?.text ?? it.quote : it.quote;
   const one = s.replace(/\s+/g, " ").trim();
   return one.length > 34 ? one.slice(0, 33).trimEnd() + "…" : one;
+}
+
+/** What a sheet holding these items shows. */
+export function modelOf(vis: readonly LayerItem[]): FoldModel {
+  const n = vis.filter(said).length, cards = vis.filter((it) => it.kind === "card");
+  const next = cards.findIndex(asking), talks = vis.filter((it) => it.kind === "ask" && it.turns.length).length;
+  return {
+    // each item names itself; the strip says only what a single item can't
+    where: "",
+    count: cards.length > 1 ? `${next >= 0 ? next + 1 : cards.length} of ${cards.length}` : n > 1 ? `${n} notes` : talks > 1 ? `${talks} conversations` : "",
+    items: vis.map(({ anchor: _a, ...it }) => it as FoldNote | FoldCard | FoldDraft | FoldAsk),
+    tab: tabOf(vis),
+  };
 }
 
 const MEMORY = "strata.sheets", MEMORY_MAX = 600;
@@ -223,11 +256,17 @@ export function layerDrawer(dom: LayerDom): LayerDrawer {
   let targets: { key: string; range: Range; ids: string[] }[] = [];
   let hover: string | null = null, tints: Tints = { card: [], ask: [] };
   // the card in hand: when the drill's keys move it, it opens; when a sheet's own buttons moved it, nothing opens by itself
-  let hand: string | null = null, bySheet = 0;
+  let hand: string | null = null, bySheet = 0, scale = 1;
   const heard = new WeakSet<object>();
   // where the reader dropped a sheet, kept while this source is open; and which sheet is on top
   const moved = new Map<string, { x: number; y: number }>();
   const kept = sheetMemory();
+  // the sheets over the panes, by the words they came from: a page scrolled far away doesn't take them with it
+  const away = new Map<string, { spot: Spot; ids: Set<string> }>();
+  interface Flown { key: string; spot: Spot; place: Place | null; acts: FoldIntents; redo(typed: Typed): void }
+  let flown: Flown[] = [];
+  // a sheet being dragged keeps its element here, unseen, until it is let go: it holds the pointer
+  let holding: string | null = null;
   let order: string[] = [];
   let shown: { key: string; spot: Spot; place: Place; dock: number; at: { x: number; y: number; w: number }; colour: string; host: HTMLElement; margin: boolean; off: boolean }[] = [];
   let last: { items: readonly LayerItem[]; on: LayerIntents } | null = null;
@@ -318,19 +357,39 @@ export function layerDrawer(dom: LayerDom): LayerDrawer {
       const per = s.place.perClient, from = { cx: e.clientX, cy: e.clientY, x: s.at.x, y: s.at.y };
       hd.setPointerCapture(e.pointerId);
       root.classList.add("lifted");
+      const door = dom.float?.() ?? null, view = dom.view?.() ?? null;
+      let up_ = false;
       const move = (m: PointerEvent) => {
         const x = from.x + (m.clientX - from.cx) * per, y = from.y + (m.clientY - from.cy) * per;
+        if (door && view) {
+          const [cx, cy] = view.toClient(x, y), w = s.at.w / per;
+          if (up_) { door.drag(key, cx, cy); return; }
+          if (cx < view.left - 1 || cx + w > view.right + 1) { up_ = true; lift(key, host, root, door, { x: cx, y: cy, w }); return; }
+        }
         const at = { x: Math.max(0, Math.min(x, s.place.width - s.at.w)), y: Math.max(0, y) };
         moved.set(key, at);
         s.at = { ...s.at, ...at };
         host.style.left = at.x + "px"; host.style.top = at.y + "px";
         threads();
       };
-      const up = () => { root.classList.remove("lifted"); hd.removeEventListener("pointermove", move); hd.removeEventListener("pointerup", up); hd.removeEventListener("pointercancel", up); };
+      const up = () => { root.classList.remove("lifted"); if (up_) { holding = null; door!.drop(key); redraw(); } hd.removeEventListener("pointermove", move); hd.removeEventListener("pointerup", up); hd.removeEventListener("pointercancel", up); };
       hd.addEventListener("pointermove", move); hd.addEventListener("pointerup", up); hd.addEventListener("pointercancel", up);
     });
     hd.addEventListener("dblclick", (e) => { if (e.target instanceof Element && e.target.closest("button")) return; moved.delete(key); redraw(); });
     host.addEventListener("pointerdown", () => raise(key), true);
+  }
+
+  function lift(key: string, host: HTMLElement, root: HTMLElement, door: FloatDoor, at: At): void {
+    const s = shown.find((x) => x.key === key);
+    if (!s || !last) return;
+    holding = key;
+    away.set(key, { spot: s.spot, ids: new Set([...root.querySelectorAll<HTMLElement>(".fi[data-id]")].map((f) => f.dataset.id!)) });
+    moved.delete(key);
+    door.lift(key, at, typedIn(root));
+    host.style.opacity = "0"; host.style.pointerEvents = "none";
+    root.dataset.gone = "1";
+    root.querySelectorAll(".fi").forEach((f) => f.remove());
+    redraw();
   }
 
   function sizer(key: string, root: HTMLElement): void {
@@ -376,7 +435,8 @@ export function layerDrawer(dom: LayerDom): LayerDrawer {
     const open = new Set<string>(), shows = new Set<string>(), was = new Set(shown.map((s) => s.key));
     const wash: Tints = { card: [], ask: [], "card-done": [], "card-on": [] };
     for (const it of items) {
-      const spot = dom.spotOf(it);
+      const far = away.size ? [...away.values()].find((a) => a.ids.has(it.id)) : undefined;
+      const spot = dom.spotOf(it) ?? far?.spot;
       if (!spot) continue;
       if (spot.tint && it.kind === "ask") wash.ask.push(spot.tint);
       if (spot.tint && it.kind === "card") (it.state === "done" ? wash["card-done"]! : wash.card).push(spot.tint);
@@ -411,15 +471,30 @@ export function layerDrawer(dom: LayerDom): LayerDrawer {
         if (it.kind === "ask" && it.writing !== null && !shut.has(it.id) && !g.spot.hidden) pinned.add(it.id);
         const writing = (it.kind === "note" && it.editing) || it.kind === "draft" || (asking_(it) && !shut.has(it.id));
         if (!g.spot.hidden && wanted.has(it.id)) { opened(it); wanted.delete(it.id); }
-        if (!g.spot.hidden && (turned || writing || pinned.has(it.id) || byDefault(key, g, it))) { open.add(key); shows.add(it.id); }
+        const flying = !!away.get(key)?.ids.has(it.id) && !kept.closed(key) && !shut.has(it.id) && it.kind !== "card";
+        if (flying || ((!g.spot.hidden || away.has(key)) && (turned || writing || pinned.has(it.id) || byDefault(key, g, it)))) { open.add(key); shows.add(it.id); }
       }
     }
     for (const [key, g] of groups) if (open.has(key) && g.spot.words && g.spot.tint && g.items.some((it) => it.kind === "card")) wash["card-on"]!.push(g.spot.tint);
     // read every place before anything is drawn, so drawing one sheet never makes the next read wait on layout
     for (const [key, g] of groups) if (open.has(key) && !g.spot.hidden && !places.has(key)) places.set(key, dom.place(g.spot));
     dom.clearTicks();
-    const now: typeof shown = [];
+    const now: typeof shown = [], out: Flown[] = [], list: Floating[] = [];
+    for (const k of [...away.keys()]) if (!open.has(k)) away.delete(k);
     for (const [key, g] of groups) {
+      const far = away.get(key);
+      if (far) {
+        const vis = g.items.filter((it) => shows.has(it.id));
+        markHidden(key, g.spot, g.items.filter((it) => !shows.has(it.id)));
+        far.spot = g.spot; far.ids = new Set(vis.map((it) => it.id));
+        let typed: Typed = [];
+        out.push({ key, spot: g.spot, place: places.get(key) ?? null,
+          acts: actsOf(key, g.items, () => typed), redo: (t) => { typed = t; } });
+        const place = places.get(key) ?? null;
+        if (place) scale = place.unit / place.perClient;
+        list.push({ key, ids: vis.map((it) => it.id), scale, mini: kept.isMini(key), size: kept.sizeOf(key) });
+        continue;
+      }
       const place = open.has(key) ? places.get(key) ?? null : null;
       const sheet = place ? dom.sheet(key) : null;
       if (!place || !sheet) {
@@ -436,40 +511,11 @@ export function layerDrawer(dom: LayerDom): LayerDrawer {
         continue;
       }
       const vis = g.items.filter((it) => shows.has(it.id)), hid = g.items.filter((it) => !shows.has(it.id));
-      // what the open sheet doesn't hold is still marked beside its passage, and opens into the sheet
-      if (hid.length && !g.spot.words) dom.tick(g.spot, hid.map(markOf), peekOf(hid[0]), () => { for (const it of hid) { shut.delete(it.id); opened(it); } raise(key); draw(items, on); });
-      const n = vis.filter(said).length, cards = vis.filter((it) => it.kind === "card");
-      const next = cards.findIndex(asking);
-      const asks = vis.filter((it) => it.kind === "ask");
-      const talks = asks.filter((it) => it.kind === "ask" && it.turns.length).length;
+      markHidden(key, g.spot, hid);
       sheet.host.dataset.fold = key;
-      drawFold(sheet.root, {
-        // each item names itself; the strip says only what a single item can't
-        where: "",
-        count: cards.length > 1 ? `${next >= 0 ? next + 1 : cards.length} of ${cards.length}` : n > 1 ? `${n} notes` : talks > 1 ? `${talks} conversations` : "",
-        items: vis.map(({ anchor: _a, ...it }) => it as FoldNote | FoldCard | FoldDraft | FoldAsk),
-        tab: tabOf(vis),
-      }, {
-        ...on,
-        mini: (to) => { kept.mini(key, to); raise(key); redraw(); },
-        // an item's buttons outlive this draw: they redraw whatever was drawn last
-        later: (id) => { bySheet = Date.now(); shut.add(id); pinned.delete(id); on.later(id); redraw(); },
-        grade: (id, got) => { bySheet = Date.now(); on.grade(id, got); },
-        show: (id) => { bySheet = Date.now(); on.show(id); },
-        shut: () => {
-          kept.close(key, true);
-          for (const it of g.items) pinned.delete(it.id);
-          for (const it of g.items) if (it.kind === "card" || it.kind === "ask") shut.add(it.id);
-          const mine = g.items.find((it) => it.kind === "note" && it.editing) as FoldNote | undefined;
-          const draft = g.items.find((it) => it.kind === "draft");
-          // words picked to ask about and never asked are let go with their sheet
-          for (const it of g.items) if (it.kind === "ask" && !it.turns.length && it.writing === null) on.discard(it.id);
-          // a card being written keeps its sheet open unless nothing was written yet
-          if (draft) { const f = [...sheet.root.querySelectorAll<HTMLTextAreaElement>(".fi.draft textarea")]; if (f.every((t) => !t.value.trim())) on.discard(draft.id); else { pinned.add(draft.id); draw(items, on); } }
-          else if (mine) on.leave(mine.id, sheet.root.querySelector<HTMLTextAreaElement>(".fi-edit")?.value ?? mine.text);
-          else draw(items, on);
-        },
-      });
+      delete sheet.root.dataset.gone;
+      sheet.host.style.opacity = ""; sheet.host.style.pointerEvents = "";
+      drawFold(sheet.root, modelOf(vis), actsOf(key, g.items, () => typedIn(sheet.root)));
       grip(key, sheet.host, sheet.root);
       sizer(key, sheet.root);
       const size = kept.sizeOf(key), small = kept.isMini(key), margin = !!marginOf(place), at = atOf(key, place), off = !!place.clipped;
@@ -485,17 +531,68 @@ export function layerDrawer(dom: LayerDom): LayerDrawer {
       now.push({ key, spot: g.spot, place, dock: at.y, at, colour: colourOf(vis), host: sheet.host, margin, off });
     }
     shown = now;
+    const had = flown.length > 0;
+    flown = out;
+    if (had || list.length) dom.float?.()?.set(list, items);
+    tie();
     settle();
     order = order.filter((k) => shown.some((s) => s.key === k));
     stack();
     const keep = new Set(shown.map((s) => s.key));
     if (shown.length) keep.add(THREADS);
+    if (holding) keep.add(holding);
     dom.closeExcept(keep);
     tints = wash;
     paintTints();
     threads();
     on.drawn?.();
   }
+  function markHidden(key: string, spot: Spot, hid: LayerItem[]): void {
+    // what the open sheet doesn't hold is still marked beside its passage, and opens into the sheet
+    if (hid.length && !spot.words) dom.tick(spot, hid.map(markOf), peekOf(hid[0]), () => { for (const it of hid) { shut.delete(it.id); opened(it); } raise(key); redraw(); });
+  }
+  function actsOf(key: string, of: LayerItem[], typed: () => Typed): FoldIntents {
+    const on = last!.on;
+    return {
+      ...on,
+      mini: (to) => { kept.mini(key, to); raise(key); redraw(); },
+      // an item's buttons outlive this draw: they redraw whatever was drawn last
+      later: (id) => { bySheet = Date.now(); shut.add(id); pinned.delete(id); on.later(id); redraw(); },
+      grade: (id, got) => { bySheet = Date.now(); on.grade(id, got); },
+      show: (id) => { bySheet = Date.now(); on.show(id); },
+      shut: () => {
+        const items = last?.items ?? [], now = of.map((it) => items.find((x) => x.id === it.id) ?? it), text = typed();
+        kept.close(key, true);
+        for (const it of now) pinned.delete(it.id);
+        for (const it of now) if (it.kind === "card" || it.kind === "ask") shut.add(it.id);
+        const mine = now.find((it) => it.kind === "note" && it.editing) as FoldNote | undefined;
+        const draft = now.find((it) => it.kind === "draft");
+        // words picked to ask about and never asked are let go with their sheet
+        for (const it of now) if (it.kind === "ask" && !it.turns.length && it.writing === null) on.discard(it.id);
+        // a card being written keeps its sheet open unless nothing was written yet
+        if (draft) { if (text.find((t) => t.id === draft.id)?.v.some((v) => v.trim())) { pinned.add(draft.id); redraw(); } else on.discard(draft.id); }
+        else if (mine) on.leave(mine.id, text.find((t) => t.id === mine.id)?.v[0] ?? mine.text);
+        else redraw();
+      },
+    };
+  }
+  function redrawWith(key: string, typed: Typed): void {
+    redraw();
+    if (shown.some((s) => s.key === key)) typeIn(dom.sheet(key)!.root, typed);
+  }
+  const back: LayerDrawer["back"] = {
+    act: (key, act, args) => { const f = flown.find((x) => x.key === key)?.acts[act] as ((...a: (string | boolean)[]) => void) | undefined; f?.(...args); },
+    shut: (key, typed) => { const f = flown.find((x) => x.key === key); f?.redo(typed); f?.acts.shut(); },
+    mini: (key, on) => { kept.mini(key, on); redraw(); },
+    size: (key, s) => { kept.size(key, s); redraw(); },
+    home: (key, typed) => { if (away.delete(key)) redrawWith(key, typed); },
+    land: (key, at, typed) => {
+      const p = dom.view?.()?.toPlane(at.x, at.y);
+      if (!p || !away.delete(key)) return;
+      moved.set(key, { x: p[0], y: p[1] });
+      redrawWith(key, typed);
+    },
+  };
   function atOf(key: string, place: Place): { x: number; y: number; w: number } {
     const size = kept.sizeOf(key), margin = !!marginOf(place);
     const at = { ...dockOf(place), ...(moved.get(key) ?? {}) };
@@ -507,6 +604,7 @@ export function layerDrawer(dom: LayerDom): LayerDrawer {
     return at;
   }
   function follow(): void {
+    trail();
     if (!shown.length) return;
     // every place is read before any sheet moves, so moving one never makes the next read wait on layout
     const places = shown.map((s) => dom.place(s.spot));
@@ -523,6 +621,25 @@ export function layerDrawer(dom: LayerDom): LayerDrawer {
       s.place = place; s.at = at; s.dock = at.y; s.margin = !!marginOf(place);
     });
     if (settle() || any) threads();
+  }
+  // where the words of the windows over the panes are on screen, for the threads the plane draws to them
+  function tie(): void {
+    const v = flown.length ? dom.view?.() : null;
+    if (!v) return;
+    dom.float?.()?.tie(flown.map(({ key, place: p }) => {
+      if (!p || p.clipped) return { key, place: null };
+      const box = (b: Box): Box => { const [left, top] = v.toClient(b.left, b.top), [right, bottom] = v.toClient(b.right, b.bottom); return { left, top, right, bottom }; };
+      const passage = box(p.passage), column = box({ ...p.column, top: 0, bottom: 0 }), at = p.hang ? v.toClient(p.hang.x, p.hang.y) : null;
+      // the bracket is beside the words, inside their pane
+      const unit = p.unit / p.perClient, edge = (BRACKET + 3) * unit;
+      if (passage.bottom < v.top || passage.top > v.bottom) return { key, place: null };
+      return { key, place: { passage, column: { left: Math.max(column.left, v.left + edge), right: Math.min(column.right, v.right - edge) }, unit, ...(at ? { hang: { x: at[0], y: at[1] } } : {}) } };
+    }));
+  }
+  function trail(): void {
+    if (!flown.length) return;
+    for (const f of flown) f.place = f.spot.hidden ? null : dom.place(f.spot);
+    tie();
   }
   function opened(it: LayerItem): void {
     pinned.add(it.id);
@@ -573,6 +690,11 @@ export function layerDrawer(dom: LayerDom): LayerDrawer {
         paintTints();
       });
     });
+    // a window over the panes stays put as its page scrolls, so only the thread to its words moves
+    let trailing = 0;
+    doc.addEventListener("scroll", () => {
+      if (flown.length && !trailing) trailing = requestAnimationFrame(() => { trailing = 0; trail(); });
+    }, { capture: true, passive: true });
     doc.addEventListener("keydown", (e) => { if (e.key === "Escape" && last && shutWords()) draw(last.items, last.on); });
   }
   function shutWords(): boolean {
@@ -587,8 +709,11 @@ export function layerDrawer(dom: LayerDom): LayerDrawer {
     draw,
     redraw,
     follow,
+    back,
     openFor: (ids) => { for (const id of ids) { wanted.add(id); shut.delete(id); } redraw(); },
     forget: () => {
+      if (flown.length) dom.float?.()?.set([], []);
+      away.clear(); flown = []; holding = null;
       pinned.clear(); wanted.clear(); shut.clear(); asked.clear(); moved.clear(); tall.clear(); kept.forget(); order = []; shown = []; last = null;
       targets = []; hover = null; tints = { card: [], ask: [] }; hand = null; bySheet = 0;
       watcher?.disconnect(); watcher = null;
