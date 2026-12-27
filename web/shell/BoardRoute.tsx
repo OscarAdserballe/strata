@@ -278,7 +278,7 @@ export default function BoardRoute() {
         <ReaderSurface live={stateRef} nav={nav} boardId={activeId} board={board} src={src} pair={pair} ui={ui}
           inDrill={inDrill} qGroups={qGroups} deckRef={deckRef}
           composer={roomComposer} cardWork={cardWork ?? null} onGenerate={onGenerate}
-          onMintOpen={mintOpenCard} onBench={toggleKeeps} onBenchWarm={warmChoosing} choosing={choosing}
+          onMintOpen={mintOpenCard} onBench={toggleKeeps} onBenchWarm={warmChoosing} onKeepsOf={(keep, label) => keepTile({ keep, label })} choosing={choosing}
           source={sourceRoom} held={reader} room={drillRoom} onHome={onHome} openSection={openSection}
           overlays={(col, d) => <>
         <BoardSurface boardId={activeId} board={board} title={boardTitle} decks={d.decks} pairs={pairs} pairIdx={pairIdx}

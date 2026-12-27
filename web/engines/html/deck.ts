@@ -204,14 +204,13 @@ export function deckOf(door: DeckDoor, at: number, end: string | null): Deck | n
     root.style.paddingTop = `${Math.max(0, want[0] - was[0])}px`;
     // margins collapse differently page by page, so each start is put where it belongs and looked at again
     for (let pass = 0; pass < 3; pass++) {
-      const now = parts.map((p) => topOf(p.el));
+      const now = parts.map((p) => topOf(p.el)), margin = parts.map((p) => parseFloat(getComputedStyle(p.el).marginTop) || 0);
       let moved = 0, off = 0;
       parts.forEach((p, i) => {
         const by = want[i] - now[i] - moved;
         if (i === 0 || Math.abs(by) < 1) return;
         off = Math.max(off, Math.abs(by));
-        const el = p.el as HTMLElement;
-        el.style.setProperty("margin-top", `${(parseFloat(getComputedStyle(el).marginTop) || 0) + by}px`, "important");
+        (p.el as HTMLElement).style.setProperty("margin-top", `${margin[i] + by}px`, "important");
         moved += by;
       });
       if (!off) break;

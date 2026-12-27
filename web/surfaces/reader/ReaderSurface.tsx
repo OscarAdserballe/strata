@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import type { CSSProperties, MutableRefObject, ReactNode } from "react";
 import { StrataWhy, StrataWireDown } from "../../data/api.ts";
 import { grades } from "../../data/entities/grades.ts";
@@ -69,6 +69,8 @@ export interface ReaderSurfaceProps {
   onMintOpen: (c: FaceCard) => void;
   onBench: () => void;
   onBenchWarm: () => void;
+  /** opens another source of this board with its cards to choose from */
+  onKeepsOf: (deck: string, title: string) => void;
   /** the keeps are being chosen one at a time, beside this source or on their own */
   choosing: boolean;
   overlays: (column: ReturnType<typeof useSourceColumn>, drill: ReaderOverlaid) => ReactNode;
@@ -109,7 +111,7 @@ function KeepDoor({ keep, done, total, onBench, onBenchWarm }: { keep: { kept?: 
 
 export default function ReaderSurface(props: ReaderSurfaceProps) {
   const { deckRef, boardId: activeId, board, src, pair, inDrill, composer, cardWork, onGenerate, onMintOpen,
-    onBench, onBenchWarm, choosing, overlays, source, held, onHome, openSection } = props;
+    onBench, onBenchWarm, onKeepsOf, choosing, overlays, source, held, onHome, openSection } = props;
   const drillRoom = useRef({} as DrillRoom).current;
   Object.assign(drillRoom, props.room);
   const drill = useDrill(drillRoom, { stateRef: props.live, nav: props.nav, activeId, board });
@@ -160,6 +162,11 @@ export default function ReaderSurface(props: ReaderSurfaceProps) {
   // two panes while Beside is on: the cards lie over the primer, which stays drawn at the place it was read to
   const chooseBeside = choosing && besideOn && !!src && !PHONE;
   const ownCards = cardKeep?.total ? { total: cardKeep.total, chosen: cardKeep.benched } : null;
+  // a primer on its own leads to the cards of the source it is for
+  const paperPair = src?.primerOf ? board?.pairs.find((p) => p.resourceId === src.primerOf && p.deck) : null;
+  const paperDeck = paperPair ? decks.find((d) => d.slug === paperPair.deck) : null;
+  // called from the frame's message, where the cards would otherwise draw before the source they stand beside is open
+  const paperCards = () => { if (paperDeck) flushSync(() => onKeepsOf(paperDeck.slug, paperPair?.label || paperDeck.title)); };
   const leftPane = { width: splitW, minWidth: Math.min(380, splitW) };
   return (
     <>
@@ -217,7 +224,8 @@ export default function ReaderSurface(props: ReaderSurfaceProps) {
             ? <div className="page-col prose marked" ref={proseRef} />
             : null}
           {!onHome && !showTree && src && column.live.url
-            ? <HtmlSource engine={column.live.engine} url={column.live.url} scale={props.ui * ROOM * pz} deck={src.primerOf ? parts.deck(src.id, ownCards, onBench) : null} />
+            ? <HtmlSource engine={column.live.engine} url={column.live.url} scale={props.ui * ROOM * pz} 
+                deck={src.primerOf ? parts.deck(src.id, paperDeck ? { total: paperDeck.total, chosen: paperDeck.benched } : null, paperCards) : null} />
             : null}
           {/* React never renders children here, so pdf.js canvases survive re-renders */}
           <div ref={pdfHostRef} style={{ display: !onHome && !showTree && src && src.kind === "pdf" ? "block" : "none" }} />

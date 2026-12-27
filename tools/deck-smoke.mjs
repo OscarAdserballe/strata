@@ -138,6 +138,7 @@ try {
   await page.locator(".rbar-primer.on", { hasText: /^primer$/ }).click();
   const alone = await frame(".pagewrap");
   await at(alone, 6, "opened on its own, the primer goes on from the same part");
+  assert.equal(await ui(alone, (s) => s.querySelector(".end").textContent), "Choose which of the 3 cards to keep", "its last part names the paper's cards, not its own");
   await page.keyboard.press("ArrowLeft");
   await at(alone, 5, "and steps the same way");
   await callBar(page);
@@ -145,6 +146,19 @@ try {
   f = await frame();
   await at(f, 5, "back beside its paper, at the part it was left at");
   console.log("✓ the last part opens the cards in the primer's place, and the primer keeps its part");
+
+  await callBar(page);
+  await page.locator(".rbar-primer.on", { hasText: /^primer$/ }).click();
+  const again = await frame(".pagewrap");
+  await at(again, 5, "on its own once more");
+  await ui(again, (s) => s.querySelector(".end").click());
+  await page.locator(".choose-at .ch-one").waitFor();
+  await page.waitForSelector(".slide canvas");
+  await page.keyboard.press("Escape");
+  await page.waitForSelector(".choose-at", { state: "detached" });
+  f = await frame();
+  await at(f, 5, "beside its paper again, at the same part");
+  console.log("✓ on its own, a primer's last part opens its paper with the paper's cards");
 
   const full = () => page.evaluate(() => !!document.fullscreenElement);
   await page.mouse.click(1000, 500);
