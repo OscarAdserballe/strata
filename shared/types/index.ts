@@ -415,6 +415,8 @@ export interface RegisterResponse {
   daysBefore: number;
   /** the page a daily digest is pushed to, when this room has one */
   digest: { boardId: string; resourceId: string } | null;
+  /** the reader has set up their lake, so Dashboard opens it */
+  lake: boolean;
 }
 
 /** A board as a project: its plan without milestones, for Today and the projects list. */

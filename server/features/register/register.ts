@@ -1,5 +1,6 @@
 // Every query here is unscoped and asked once; never loop over boards per row.
 
+import { lakeSet } from "../lake/lake.ts";
 import { q } from "../repo.ts";
 import { kindOf } from "../sources/blobs.ts";
 import { deckTotals } from "../decks/decks.ts";
@@ -130,7 +131,7 @@ export function registerOf(): RegisterResponse {
   }
   const daysBefore = [...older.values()].filter((d) => d.cards > 0 || d.ms >= ACTIVE_READ_MS).length;
 
-  return { entries, overview, keptRecent, projects: [...projects.values()], hours, daysBefore, digest: q.digestPage.get() ?? null };
+  return { entries, overview, keptRecent, projects: [...projects.values()], hours, daysBefore, digest: q.digestPage.get() ?? null, lake: lakeSet() };
 }
 
 function lastTouch(

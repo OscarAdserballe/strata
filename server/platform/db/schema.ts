@@ -461,4 +461,21 @@ CREATE TABLE IF NOT EXISTS dashboard_pad (
 CREATE TABLE IF NOT EXISTS dashboard_order (
   id INTEGER PRIMARY KEY CHECK (id = 1), topics TEXT NOT NULL, rev INTEGER NOT NULL, updated_at INTEGER NOT NULL
 );
+-- THE LAKE (features/lake): the reader's own new-tab page, hosted like the dashboard. A day is the reader's, YYYY-MM-DD, turning at four in the morning.
+CREATE TABLE IF NOT EXISTS lake_items (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, line TEXT NOT NULL DEFAULT '',
+  period TEXT NOT NULL,                   -- day | week | month
+  shape TEXT NOT NULL,                    -- the building it is, one of LAKE_SHAPES
+  ord REAL NOT NULL, stage TEXT,          -- stage: the blog post's idea | draft | out
+  gone INTEGER NOT NULL DEFAULT 0,        -- 1: taken off the lake; its entries stay
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS lake_entries (
+  id TEXT PRIMARY KEY, item TEXT NOT NULL, day TEXT NOT NULL, at INTEGER NOT NULL,
+  text TEXT NOT NULL DEFAULT '', gone INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_lake_entries_day ON lake_entries(day, at);
+CREATE TABLE IF NOT EXISTS lake_hours (day TEXT PRIMARY KEY, hours REAL NOT NULL, updated_at INTEGER NOT NULL);
+-- What was written: for a day (day-YYYY-MM-DD), or a list kept until cleared (notes | gifts | words). Written whole, with a rev for If-Match.
+CREATE TABLE IF NOT EXISTS lake_texts (key TEXT PRIMARY KEY, text TEXT NOT NULL, rev INTEGER NOT NULL, updated_at INTEGER NOT NULL);
 `;

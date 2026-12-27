@@ -20,6 +20,7 @@ import { guideTopics } from "./guide.ts";
 import { checkOps, OP_SCHEMAS, OPS, opLine, runOps } from "./ops.ts";
 import { publicOrigin, uploadUrl, type Caller, type Scope } from "./tokens.ts";
 import { DashError, STAGES as DASH_STAGES } from "../dashboard/dashboard.ts";
+import { renderLake } from "../lake/render.ts";
 import { renderDashboard } from "../dashboard/render.ts";
 import { board as dispatchBoard, checkSession, claim, open as openThread, preparePost, seen } from "../dashboard/dispatch.ts";
 import { checkDashOps, DASH_OP_SCHEMAS, prepareDashOps } from "../dashboard/ops.ts";
@@ -295,15 +296,16 @@ export const TOOLS: Tool[] = [
       stages: { type: "array", items: { type: "string", enum: [...DASH_STAGES] }, description: "Only these stages. Default: every open one." },
       done_since: { type: "string", description: "A date, e.g. 2026-10-20: also show threads done or dropped since then." },
       area: { type: "string", enum: ["work", "personal"], description: "Only that area's threads. Default: both." },
+      lake: { type: "boolean", description: "Read the lake instead, the reader's new-tab page: their goals with ids, what they wrote for each day, and what they did." },
       cursor: CURSOR, max_tokens: MAX, session: SESSION_ARG,
     }),
     claims: (x) => x.as === "json" && typeof x.task === "string",
-    read: (x, env) => x.as === "json" ? (typeof x.task === "string" ? openOne(x.task, env.run, x.session) : JSON.stringify(dispatchBoard(env.run), null, 1))
+    read: (x, env) => x.lake === true ? renderLake(x.cursor, budgetOf(x.max_tokens)) : x.as === "json" ? (typeof x.task === "string" ? openOne(x.task, env.run, x.session) : JSON.stringify(dispatchBoard(env.run), null, 1))
       : x.task !== undefined ? ((md) => withImages(md, md))(renderDashboard(x, budgetOf(x.max_tokens))) : renderDashboard(x, budgetOf(x.max_tokens)),
   },
   {
     name: "dashboard_apply", title: "Change the dashboard", scope: "write",
-    description: "Does what the reader does on the dashboard, all together or not at all: add a task (straight to Dispatch, or to to-do or thinking, with the topic Dispatch groups it under), edit (topic and tags too), move (dropped is delete, undone from the archive), send a thread to Dispatch, post a thread's next page with replies, add a line to the notepad. Each op is one of the shapes in ops. Moving to decide, implementing or finish happens only through send and post; agents never press Send for the reader, write notes as them, or delete for good. Each thing done to a thread shows on it as a line from Claude, with because.",
+    description: "Does what the reader does on the dashboard, all together or not at all: add a task (straight to Dispatch, or to to-do or thinking, with the topic Dispatch groups it under), edit (topic and tags too), move (dropped is delete, undone from the archive), send a thread to Dispatch, post a thread's next page with replies, add a line to the notepad, and on the lake add or change a goal, light one the reader did, or add a line to a list. Each op is one of the shapes in ops. Moving to decide, implementing or finish happens only through send and post; agents never press Send for the reader, write notes as them, or delete for good. Each thing done to a thread shows on it as a line from Claude, with because.",
     inputSchema: schema({ key: KEY, ops: { type: "array", minItems: 1, maxItems: 50, items: { anyOf: DASH_OP_SCHEMAS } }, session: SESSION_ARG }, ["key", "ops"]),
     write: (x, { run }) => dashAsync(async () => {
       const ops = dash(() => checkDashOps(x.ops)), session = dash(() => checkSession(x.session));

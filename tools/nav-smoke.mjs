@@ -44,9 +44,9 @@ try {
   await page.waitForSelector(".dh", { timeout: 10000 });
   const modes = page.getByRole("navigation", { name: "Mode" });
   const readerLink = modes.getByRole("link", { name: "Strata", exact: true });
-  check("…which opens the dashboard on Dispatch, and its switch reads Strata | Focus | Dispatch",
+  check("…which opens the dashboard on Dispatch, and its switch reads Strata | Lake | Focus | Dispatch",
     new URL(page.url()).pathname === "/dispatch" && await readerLink.getAttribute("href") === "/"
-      && (await modes.locator(":scope > *").allTextContents()).join(" | ") === "Strata | Focus | Dispatch"
+      && (await modes.locator(":scope > *").allTextContents()).join(" | ") === "Strata | Lake | Focus | Dispatch"
       && await modes.getByRole("button", { name: "Dispatch", exact: true }).getAttribute("aria-current") === "page", page.url());
   await readerLink.click();
   check("…and Strata lands on Today", await shown(".launcher") && new URL(page.url()).pathname === "/" && await page.locator('.tn-tab[aria-current="page"]').textContent() === "Today", page.url());

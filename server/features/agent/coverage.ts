@@ -37,6 +37,9 @@ export const AGENT_WAY: Record<string, Way | Way[]> = {
   "PATCH /api/dashboard/tasks/:id": [{ dash: "edit" }, { dash: "move" }, { dash: "star" }],
   "PUT /api/dashboard/pad": { dash: "pad" },
   "PUT /api/dashboard/order": { dash: "order" },
+  "PUT /api/lake/items/:id": { dash: "lake_goal" },
+  "POST /api/lake/entries": { dash: "lake_light" },
+  "PUT /api/lake/texts/:id": { dash: "lake_note" },
   "POST /api/dashboard/tasks/:id/send": { dash: "send" },
 };
 
@@ -73,6 +76,8 @@ export const HUMAN_ONLY: Record<string, string> = {
   "POST /api/boards/:id/resources/:id/share": "a share link opens a source outside the room, the reader's choice alone",
   "DELETE /api/boards/:id/resources/:id/share": "taking back a link is the reader's, like making it",
   "POST /api/dashboard/tasks/:id/press": "Send and Reopen on a page are the reader's voice",
+  "DELETE /api/lake/entries/:id": "only the reader takes back something they did",
+  "PUT /api/lake/hours/:id": "hours of deep work are the reader's own count",
   "PUT /api/dashboard/routine": "the routine can't reconnect or repoint itself",
   "POST /api/dashboard/routine/run": "the routine can't wake itself",
 };
