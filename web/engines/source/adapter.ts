@@ -19,6 +19,8 @@ export interface SourceAdapter {
   reveal(a: Anchor): Promise<boolean>;
   /** brings a card's own words into view, unless they already are; `alive` turns false when another card is wanted */
   follow(at: { quote: string; page: number | null }, alive: () => boolean): Promise<boolean>;
+  /** a source that scrolls itself: remembers where it is being read, or goes back there */
+  hold?(on: boolean): void;
   /** ticks on shut passages and sheets over open ones, wherever this source keeps its passages */
   drawLayers(items: readonly LayerItem[], on: LayerIntents): void;
   /** a new source starts with every sheet shut */
@@ -35,6 +37,7 @@ export interface AdapterHost {
   ensureDrawn(): void;
   /** a live page answers from inside its sandbox */
   revealLive(quote: string | null, slug: string | null): Promise<boolean>;
+  holdLive?(on: boolean): void;
   /** a live page draws its own layers; what is done in them comes back through `on`. `fresh`: a new page, nothing kept */
   layersLive(items: readonly LayerItem[], on: LayerIntents, fresh?: boolean): void;
   /** the prose shown: its source text, which cards' quotes compile against, and where each block's words came from */
@@ -292,6 +295,7 @@ function liveAdapter(host: AdapterHost): SourceAdapter {
     forgetLayers: () => host.layersLive([], { edit() {}, leave() {}, remove() {}, reply() {}, show() {}, later() {}, grade() {}, format() {}, keep() {}, discard() {}, ask() {} }, true),
     blockOf: () => null,
     reveal: (a) => host.revealLive(a.quote, a.slug),
+    hold: (on) => host.holdLive?.(on),
     async follow({ quote }, alive) {
       // asked again for a while: the page may still be loading
       for (let i = 0; i < 10 && alive(); i++) { if (await host.revealLive(quote, null)) return true; await wait(300); }

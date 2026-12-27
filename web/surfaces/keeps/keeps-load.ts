@@ -10,7 +10,7 @@ import CardFace from "../../capabilities/card/CardFace.tsx";
 import CardForm, { EditButton, Preview } from "../../capabilities/card/CardForm.tsx";
 import CardHistory from "../../capabilities/card/CardHistory.tsx";
 import CardDeleted from "../../capabilities/card/CardDeleted.tsx";
-import { deckOf, saveAuthored } from "../../capabilities/card/saveCard.ts";
+import { cardKey, deckOf, saveAuthored } from "../../capabilities/card/saveCard.ts";
 import FeedbackNote from "../../capabilities/feedback/FeedbackNote.tsx";
 import { useProvideHere } from "../../shell/here.ts";
 import { useEntity } from "../../data/store.ts";
@@ -32,7 +32,7 @@ export function loadKeeps(): Promise<KeepsChunk> {
     (m) => {
       m.bind({ React, registerKeys, StrataAPI, StrataWhy, cardPrompt, facesOf, ago, nest, Line, liftSynthesis, CardForm, EditButton, Preview,
         CardHistory, CardDeleted, deckOf, saveAuthored, FeedbackNote, useProvideHere, useEntity, holdKeeps, keeps, keepsKey,
-        CardFace, BesideToggle, placesOf, pageOrder, chosenAt });
+        CardFace, cardKey, BesideToggle, placesOf, pageOrder, chosenAt });
       loaded = m;
       return m;
     },

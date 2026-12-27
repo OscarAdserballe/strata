@@ -126,6 +126,18 @@ try {
   assert.equal((await kept()).length, 2);
   console.log("✓ a reload comes back to the card, and the end lists what was kept");
 
+  // a kept set slow to arrive: a card already kept is still let go by x
+  const slow = (route) => route.request().method() === "GET" ? new Promise((ok) => setTimeout(ok, 2500)).then(() => route.continue()) : route.continue();
+  const dash = await page.locator(".ch-dashes button").evaluateAll((all) => all.findIndex((b) => b.classList.contains("kept")));
+  await page.route("**/api/decks/*/keeps", slow);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator(".ch-dashes button").nth(dash).click();
+  await page.keyboard.press("x");
+  for (let k = 0; k < 40 && (await kept()).length !== 1; k++) await page.waitForTimeout(100);
+  assert.equal((await kept()).length, 1, "x lets a kept card go before the kept set has been read");
+  await page.unroute("**/api/decks/*/keeps", slow);
+  console.log("✓ a card is let go even while the kept set is still on its way");
+
   // the whole list is a step in, and Done a step out
   await page.getByRole("button", { name: "All cards", exact: true }).click();
   await page.waitForSelector(".bench-at .bench-deck .kpcard");
@@ -164,7 +176,7 @@ try {
   // a source with no primer, drawn as prose and as a live page
   for (const [name, text, frame] of [
     ["notes.md", `# Notes\n\n${"Filler comes first here. ".repeat(80)}\n\nThe second line sits further down the page.\n\n${"More filler follows it. ".repeat(120)}\n\nThe last line closes the whole page.\n`, false],
-    ["live.html", `<!doctype html><title>Live</title><script>window.x=1</script><h1>Live</h1><p>${"Filler comes first here. ".repeat(80)}</p><p>The second line sits further down the page.</p><p>${"More filler follows it. ".repeat(200)}</p><p>The last line closes the whole page.</p>`, true]]) {
+    ["live.html", `<!doctype html><title>Live</title><script>window.x=1</script><h1>Live</h1><p>${"Filler comes first here. ".repeat(80)}</p><p>The second line sits further down the page.</p><p>${"More filler follows it. ".repeat(900)}</p><p>The last line closes the whole page.</p>`, true]]) {
     const r = await api(`/api/boards/${board.id}/resources`, "POST", { filename: name, base64: b64(text), pair: true });
     const quote = (q) => `quote: ${JSON.stringify(q)}`;
     await api(`/api/boards/${board.id}/resources/${r.id}/tree`, "PUT", { ...tree([
@@ -174,6 +186,10 @@ try {
     const p2 = (await api(`/api/boards/${board.id}`)).pairs.find((p) => p.resourceId === r.id);
     await page.goto(`${base}/?board=${board.id}&pair=${p2.id}`, { waitUntil: "networkidle" });
     const on = frame ? await (await page.waitForSelector("iframe.html-frame")).contentFrame() : page;
+    const at = () => frame ? on.evaluate(() => scrollY) : page.locator(".page").evaluate((el) => el.scrollTop);
+    if (frame) await on.evaluate(() => scrollTo(0, 120)); else await page.locator(".page").evaluate((el) => { el.scrollTop = 120; });
+    await page.waitForTimeout(300);
+    const before = await at();
     await page.keyboard.press("r");
     const seen = (q) => on.waitForFunction((q) => { const w = [...(CSS.highlights.get("strata-pick") ?? [])][0], b = w?.getBoundingClientRect(); return !!b && w.toString().startsWith(q) && b.top > 0 && b.bottom < innerHeight; }, q);
     await page.locator(".ch-one .q", { hasText: "The second one?" }).waitFor(); await seen("The second line");
@@ -184,6 +200,8 @@ try {
     await page.keyboard.press("Escape");
     await page.waitForSelector(".choose-at", { state: "detached" });
     assert.deepEqual(await panes().then((x) => x.source), [0, 1440], `${name}: the page has the window back`);
+    await page.waitForTimeout(400);
+    assert.ok(before > 0 && Math.abs(await at() - before) < 60, `${name}: the page is where it was being read: ${before} → ${await at()}`);
   }
   assert.deepEqual(errors, []);
   console.log("✓ a source with no primer makes room for the cards, as Markdown and as a live page");

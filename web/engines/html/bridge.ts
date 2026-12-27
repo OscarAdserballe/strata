@@ -94,6 +94,17 @@ function paint() {
   reg.set("strata-open", new H(...on));
 }
 
+let held: Map<Element, { top: number; tall: number }> | null = null;
+function hold(on: boolean) {
+  if (on) { held ??= new Map(); return; }
+  const back = held;
+  held = null;
+  // two frames on: the pane beside us has just closed, and this window takes its new width with the next one
+  if (back) requestAnimationFrame(() => requestAnimationFrame(() => {
+    for (const [el, was] of back) el.scrollTo({ top: was.top * (el.scrollHeight / was.tall), behavior: "instant" });
+  }));
+}
+
 let litTimer: ReturnType<typeof setTimeout> | undefined;
 function reveal(n: number, quote: string | null, slug: string | null, box: string | null) {
   const wk = walk();
@@ -109,6 +120,9 @@ function reveal(n: number, quote: string | null, slug: string | null, box: strin
   send({ t: "revealed", n, found: !!r });
   if (!r) return;
   for (let el = r.startContainer.parentElement; el; el = el.parentElement) if (el instanceof HTMLDetailsElement) el.open = true;
+  if (held) for (let el: Element | null = r.startContainer.parentElement; el; el = el.parentElement) {
+    if (!held.has(el) && el.scrollHeight > el.clientHeight) held.set(el, { top: el.scrollTop, tall: el.scrollHeight });
+  }
   const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
   // the element, not the window: many pages scroll an inner container
   r.startContainer.parentElement?.scrollIntoView({ block: "center", behavior: smooth ? "smooth" : "auto" });
@@ -528,6 +542,7 @@ addEventListener("message", (e: MessageEvent) => {
   else if (m.t === "layers") { layerItems = m.items; scale = m.scale || 1; floats = !!m.floats; if (m.fresh) drawer.forget(); drawLayers(); }
   else if (m.t === "float") { redrawing = true; try { floated(m.key, m.did); } finally { queueMicrotask(() => { redrawing = false; }); } }
   else if (m.t === "reveal") reveal(m.n, m.quote, m.slug, m.box ?? null);
+  else if (m.t === "hold") hold(m.on);
   else if (m.t === "clear") getSelection()?.removeAllRanges();
   else if (m.t === "here") hereNow();
 });

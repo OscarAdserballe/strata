@@ -28,21 +28,30 @@ export interface ChooseOneProps extends KeepsCommon {
   onList: () => void;
 }
 
+/** The card as the store has it, once a save has landed there: one can finish after its form was closed. */
+function useSaved(card: KeepCard | null): KeepCard | null {
+  const held = host.useEntity<KeepCard>(host.cardKey(card?.id ?? ""));
+  return card && held && Number(held.rev) > Number(card.rev ?? 0) ? { ...card, ...held } : card;
+}
+function KeptLine({ card }: { card: KeepCard }) { const { Line, cardPrompt } = host; return <Line text={cardPrompt(useSaved(card)!)} />; }
+
 /** A deck's cards one at a time, in the order they come in the source: keep it or leave it. */
 export default function ChooseOne({ slug, board, src, onBoardState, onDeckChanged, editing, setEditing, onEditSave, composing, deckCards, onPick, onList, onClose }: ChooseOneProps) {
   const { useState, useEffect, useRef } = React;
-  const { StrataAPI, StrataWhy, CardFace, CardForm, facesOf, cardPrompt, Line, BesideToggle, keeps, chosenAt } = host;
+  const { StrataAPI, StrataWhy, CardFace, CardForm, facesOf, BesideToggle, keeps, chosenAt } = host;
   const [cards, setCards] = useState<KeepCard[] | null>(null);
   const [i, setI] = useState(0);
   const [left, setLeft] = useState<ReadonlySet<string>>(() => new Set(chosenAt.read(slug).left));
   const [err, setErr] = useState<string | null>(null);
   const keptIds = host.useEntity<KeptSet, string[]>(host.keepsKey(slug), (v) => (v && v.ids) || NO_IDS);
   const kept = new Set(keptIds);
+  // until the kept set has been read, a card that doesn't look kept may still be
+  const known = useRef(false);
   host.useProvideHere(() => ({ surface: "keeps", board, source: src?.id ?? null }));
 
   useEffect(() => {
     let live = true;
-    const read = StrataAPI.deckKeeps(slug).then((r) => { host.holdKeeps(slug, r); return r.ids ?? NO_IDS; }).catch(() => null);
+    const read = StrataAPI.deckKeeps(slug).then((r) => { host.holdKeeps(slug, r); known.current = true; return r.ids ?? NO_IDS; }).catch(() => null);
     void Promise.all([deckCards(slug), src ? soon(host.placesOf(board, src)) : null, soon(read)]).then(([all, text, ids]) => {
       if (!live) return;
       // your own questions are kept from the list; here only what the source's deck offers
@@ -56,7 +65,7 @@ export default function ChooseOne({ slug, board, src, onBoardState, onDeckChange
     return () => { live = false; };
   }, [slug]);
 
-  const n = cards?.length ?? 0, card = cards?.[i] ?? null;
+  const n = cards?.length ?? 0, card = useSaved(cards?.[i] ?? null);
   useEffect(() => { if (card) { onPick(card); chosenAt.write(slug, { at: card.id, left: [...left] }); } }, [card && card.id]);
   useEffect(() => () => onPick(null), []);
 
@@ -76,7 +85,7 @@ export default function ChooseOne({ slug, board, src, onBoardState, onDeckChange
     if (keep) next.delete(c.id); else next.add(c.id);
     setLeft(next);
     chosenAt.write(slug, { at: c.id, left: [...next] });
-    if (keep !== kept.has(c.id)) post(c.id, keep);
+    if (keep !== kept.has(c.id) || !known.current) post(c.id, keep);
   }
   const go = (to: number) => { setEditing(null); setI(Math.max(0, Math.min(n, to))); };
   const choose = (keep: boolean) => { if (card) { mark(card, keep); go(i + 1); } };
@@ -145,7 +154,7 @@ export default function ChooseOne({ slug, board, src, onBoardState, onDeckChange
               <p className="ch-quiet">Only these cards come back in Review.</p>
               {cards.filter((c) => kept.has(c.id)).map((c) => <div key={c.id} className="ch-kept">
                 <button title="let this card go" aria-label="let this card go" onMouseDown={press} onClick={() => mark(c, false)}>●</button>
-                <span className="ch-q"><Line text={cardPrompt(c)} /></span></div>)}
+                <span className="ch-q"><KeptLine card={c} /></span></div>)}
               <div className="ch-foot">
                 <button onMouseDown={press} onClick={() => go(n - 1)}>Back to the last card</button>
                 {undecided >= 0 ? <button onMouseDown={press} onClick={() => go(undecided)}>Choose the ones you skipped</button> : null}

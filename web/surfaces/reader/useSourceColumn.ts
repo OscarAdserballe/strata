@@ -143,7 +143,7 @@ export function useSourceColumn(room: SourceRoom, v: SourceColumnView, { pageRef
   useEffect(() => () => live.dispose(), []);
   const adapterRef = useRef<ReturnType<typeof sourceAdapters> | null>(null);
   adapterRef.current ??= sourceAdapters({
-    floats, scroller: () => pageRef.current, ensureDrawn, revealLive: (q, slug) => live.reveal(q, slug),
+    floats, scroller: () => pageRef.current, ensureDrawn, revealLive: (q, slug) => live.reveal(q, slug), holdLive: (on) => live.hold(on),
     proseDoc: () => (docRef.current.text ? { text: docRef.current.text, maps: docRef.current.maps } : null),
     pdfText: (n) => engine().text?.get(n) ?? null,
     // the page draws at the browser's own scale, so its folds are scaled back up to the room's
@@ -575,6 +575,7 @@ export function useSourceColumn(room: SourceRoom, v: SourceColumnView, { pageRef
     if (!c) {
       const from = cameFrom.current;
       picking.current = cameFrom.current = null;
+      if (s) adapterOf(s.kind).hold?.(false);
       if (sc && from) {
         stopGlide(sc);
         // by share, not pixels: the pane may have been dragged to another width since
@@ -588,6 +589,7 @@ export function useSourceColumn(room: SourceRoom, v: SourceColumnView, { pageRef
       cameFrom.current = page ? { page } : want !== null ? { top: want, tall: 0 } : { top: sc.scrollTop, tall: sc.scrollHeight };
       // a page still loading would go back to its old place over the card's words
       pendingScroll.current = null;
+      if (s) adapterOf(s.kind).hold?.(true);
     }
     const mine = picking.current = { id: c.id, at: quoteOfAnchor(c.source) };
     paintLayer();

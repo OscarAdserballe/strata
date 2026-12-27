@@ -39,7 +39,7 @@ export interface KeepsHost {
   CardHistory: typeof CardHistoryT; CardDeleted: typeof CardDeletedT; deckOf: typeof DeckOf; saveAuthored: typeof SaveAuthored;
   FeedbackNote: typeof FeedbackNoteT; useProvideHere: typeof UseProvideHere;
   useEntity: typeof UseEntity; holdKeeps: typeof HoldKeeps; keeps: typeof Keeps; keepsKey: typeof KeepsKey;
-  CardFace: typeof CardFaceT; BesideToggle: typeof BesideToggleT; placesOf: typeof PlacesOf; pageOrder: typeof PageOrder; chosenAt: typeof ChosenAt;
+  CardFace: typeof CardFaceT; cardKey: (id: string) => string; BesideToggle: typeof BesideToggleT; placesOf: typeof PlacesOf; pageOrder: typeof PageOrder; chosenAt: typeof ChosenAt;
 }
 let React: typeof ReactNS, Fragment: typeof ReactNS.Fragment;
 let useState: typeof ReactNS.useState, useEffect: typeof ReactNS.useEffect, useRef: typeof ReactNS.useRef;
