@@ -71,6 +71,8 @@ board, that the reader opens before page 1. The reader asks for one with the Pri
 which records the ask in `primers` and wakes the routine; `whoami` lists every ask under **Primers asked for**,
 and the routine uploads the page it draws (`get_guide({ topic: "primer" })`) and links it with the `set_primer` op, together with the plan it was drawn from (the reader opens it with `i`),
 which clears the ask. How the page looks is left to the model, source by source.
+Everywhere else a primer is a source: `primers` holds only the link, and its highlights, notes, asks, cards and deck
+are rows under its own id. Beside its paper it is drawn by `web/capabilities/live/LivePage.tsx` with `study`.
 
 The dashboard (`server/features/dashboard`, page at `<room>/dashboard`) is a separate app the room only
 hosts: no board owns it, so it has its own two tools, `dashboard_read` and `dashboard_apply`, instead of `apply` ops. A thread moves by the reader's

@@ -145,7 +145,7 @@ export const chatRoutes: Route[] = [
       const onCard = forModel(whereRaw);
       const question = forModel(userMsg, onCard.files?.length ?? 0);
       const images = [...(onCard.files ?? []), ...(question.files ?? [])];
-      const { files, sources } = sourceForTurn(boardId, here.sectionId ?? null, b.focus ?? null);
+      const { files, sources } = sourceForTurn(boardId, here.sectionId ?? null, b.focus ?? (ask ? rid : null));
       const where = onCard.text;
       const finish = (reply: string, turn: Record<string, unknown>) => close(() => {
         if (!sourceCurrent() || (revision.get(boardId,rid ?? "")?.revision ?? 0) !== startedRevision) return { status: 409, body: { error: CHANGED } };

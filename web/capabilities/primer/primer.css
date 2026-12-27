@@ -18,4 +18,4 @@
 
 /* the primer beside its paper: the page itself, edge to edge */
 .rbar-primer.beside.on{color:var(--accent-deep) !important;background:var(--accent-soft) !important;border-color:transparent !important;}
-.primer-beside{flex:0 0 auto;min-height:0;overflow:hidden;}
+.primer-beside{display:flex;flex:0 0 auto;min-height:0;overflow:hidden;}
