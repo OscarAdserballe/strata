@@ -31,7 +31,7 @@ export interface FloatBack {
   mini(key: string, on: boolean): void;
   size(key: string, s: Size): void;
   /** back to its words */
-  home(key: string): void;
+  home(key: string, typed: Typed): void;
   land(key: string, at: At, typed: Typed): void;
 }
 
@@ -48,7 +48,7 @@ export function typeIn(root: ParentNode, typed: Typed): void {
   for (const t of typed) {
     const all = [...root.querySelectorAll<HTMLElement>(".fi[data-id]")].find((f) => f.dataset.id === t.id)?.querySelectorAll("textarea");
     if (!all) continue;
-    t.v.forEach((v, i) => { if (all[i] && v) all[i].value = v; });
+    t.v.forEach((v, i) => { if (all[i]) all[i].value = v; });
     const ta = all[t.on];
     // after the item's own first focus, which waits for a microtask
     if (ta) queueMicrotask(() => { ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length); });
@@ -134,7 +134,7 @@ export function floatPlane(): FloatPlane {
         el.classList.add("lifted");
         hold(hd, e, (dx, dy) => move(key, from.x + dx, from.y + dy), () => drop(key));
       });
-      hd.addEventListener("dblclick", (e) => { if (!onButton(e)) back.home(key); });
+      hd.addEventListener("dblclick", (e) => { if (onButton(e)) return; const typed = typedIn(el); el.dataset.gone = "1"; back.home(key, typed); });
       corner.addEventListener("pointerdown", (e) => {
         const s = sheets.get(key), inner = el.querySelector<HTMLElement>(":scope > .fold-in");
         if (e.button !== 0 || !s || !inner) return;

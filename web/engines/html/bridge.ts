@@ -473,7 +473,7 @@ function floated(key: string, d: Floated): void {
   if (d.act === "shut") b.shut(key, d.typed);
   else if (d.act === "mini") b.mini(key, d.on);
   else if (d.act === "size") b.size(key, d.size);
-  else if (d.act === "home") b.home(key);
+  else if (d.act === "home") b.home(key, d.typed);
   else if (d.act === "land") b.land(key, d.at, d.typed);
   else b.act(key, d.act, d.args);
 }

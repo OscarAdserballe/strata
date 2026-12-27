@@ -576,18 +576,21 @@ export function layerDrawer(dom: LayerDom): LayerDrawer {
       },
     };
   }
+  function redrawWith(key: string, typed: Typed): void {
+    redraw();
+    if (shown.some((s) => s.key === key)) typeIn(dom.sheet(key)!.root, typed);
+  }
   const back: LayerDrawer["back"] = {
     act: (key, act, args) => { const f = flown.find((x) => x.key === key)?.acts[act] as ((...a: (string | boolean)[]) => void) | undefined; f?.(...args); },
     shut: (key, typed) => { const f = flown.find((x) => x.key === key); f?.redo(typed); f?.acts.shut(); },
     mini: (key, on) => { kept.mini(key, on); redraw(); },
     size: (key, s) => { kept.size(key, s); redraw(); },
-    home: (key) => { away.delete(key); redraw(); },
+    home: (key, typed) => { if (away.delete(key)) redrawWith(key, typed); },
     land: (key, at, typed) => {
       const p = dom.view?.()?.toPlane(at.x, at.y);
       if (!p || !away.delete(key)) return;
       moved.set(key, { x: p[0], y: p[1] });
-      redraw();
-      if (shown.some((s) => s.key === key)) typeIn(dom.sheet(key)!.root, typed);
+      redrawWith(key, typed);
     },
   };
   function atOf(key: string, place: Place): { x: number; y: number; w: number } {

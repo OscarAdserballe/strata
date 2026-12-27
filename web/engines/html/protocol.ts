@@ -13,7 +13,7 @@ export type Floated =
   | { act: "shut"; typed: Typed }
   | { act: "mini"; on: boolean }
   | { act: "size"; size: Size }
-  | { act: "home" }
+  | { act: "home"; typed: Typed }
   | { act: "land"; at: At; typed: Typed };
 
 export type ToPage =

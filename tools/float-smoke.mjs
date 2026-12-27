@@ -65,6 +65,7 @@ try {
   const asked = pf.locator(".fold", { has: page.locator(".fi-q") });
   await asked.locator(".fi-q").fill("Why is");
   await shot("1-asked");
+  await page.waitForTimeout(250); // the sheet has landed at its full size
   const wide = (await asked.boundingBox()).width;
   await drag(asked, edge + 240, 200, () => shot("2-dragging"));
   assert.equal(await floats.count(), 1, "a sheet dragged past its pane lies over the panes");
@@ -109,8 +110,10 @@ try {
   await until(async () => (await floats.count()) === 0, "dropped wholly on the primer, it is the primer's again");
   await near(asked, 20, 420, "where it was dropped");
   await drag(asked, edge + 100, 300);
+  await floats.locator(".fi-q").fill("not sent yet");
   await floats.locator(".fold-hd").dblclick({ position: { x: 60, y: 10 }, force: true });
   await until(async () => (await floats.count()) === 0, "a double-click puts it back at its words");
+  assert.equal(await asked.locator(".fi-q").inputValue(), "not sent yet", "with what was typed");
   await drag(asked, edge + 100, 300);
   await floats.getByRole("button", { name: "close", exact: true }).click();
   await until(async () => (await floats.count()) === 0, "closed there, it closes");

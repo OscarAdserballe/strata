@@ -49,7 +49,7 @@ export class HtmlEngine {
       shut: (key, typed) => tell(key, { act: "shut", typed }),
       mini: (key, on) => tell(key, { act: "mini", on }),
       size: (key, size) => tell(key, { act: "size", size }),
-      home: (key) => tell(key, { act: "home" }),
+      home: (key, typed) => tell(key, { act: "home", typed }),
       land: (key, at, typed) => tell(key, { act: "land", at: inside(at), typed }),
     }) ?? null;
     addEventListener("message", this.hear);
