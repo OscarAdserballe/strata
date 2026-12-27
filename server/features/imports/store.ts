@@ -11,8 +11,21 @@ export function importStore(db: DatabaseSync) {
   const get = (id: string) => db.prepare('SELECT * FROM imports WHERE id=?').get(id) as unknown as ImportRow | undefined;
   const transition = (id: string, from: ImportStage, to: ImportStage, error: string | null = null) =>
     db.prepare('UPDATE imports SET stage=?,error=?,updated_at=? WHERE id=? AND stage=?').run(to,error,Date.now(),id,from).changes > 0;
+  const stuck = db.prepare("SELECT id FROM imports WHERE stage='uploading' AND updated_at<?");
+  const dropChunks = db.prepare('DELETE FROM import_chunks WHERE import_id=?');
+  const touched = db.prepare("UPDATE imports SET updated_at=? WHERE id=? AND stage='uploading'");
   return {
     get, transition,
+    /** A fresh upload link restarts the wait for its bytes. */
+    touch(id: string): void { touched.run(Date.now(),id); },
+    /** Ends uploads no byte has reached since `before`. The error tells the browser still holding the file to send it again. */
+    endStuck(before: number): string[] {
+      const ids = (stuck.all(before) as {id: string}[]).map(r => r.id);
+      if (ids.length) transaction(db, () => {
+        for (const id of ids) { transition(id,'uploading','cancelled','No more of the file arrived for 30 minutes.'); dropChunks.run(id); }
+      });
+      return ids;
+    },
     create(id: string, board: string, filename: string, size: number, study = true): ImportRow {
       const old = get(id);
       if (old) {

@@ -33,7 +33,7 @@ export const agentPublicRoutes: Route[] = [
     }
     const row = a.importOne.get(id);
     if (!row) { sendJson(res, 404, { error: "No such upload." }); return; }
-    if (row.stage !== "uploading") { sendJson(res, 409, { error: `This file was already received (${row.stage}). Check get_import.`, import: idOf("import", id) }); return; }
+    if (row.stage !== "uploading") { sendJson(res, 409, { error: row.stage === "cancelled" ? "This upload was ended. Call request_upload again for a fresh one." : `This file was already received (${row.stage}). Check get_import.`, import: idOf("import", id) }); return; }
     const parts: Buffer[] = []; let size = 0;
     try {
       for await (const chunk of req) {

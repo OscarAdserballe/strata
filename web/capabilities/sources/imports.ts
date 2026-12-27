@@ -1,17 +1,19 @@
-import { api, StrataPath } from '../../data/api.ts';
+import { api, StrataPath, StrataWireDown } from '../../data/api.ts';
 import { mintKey, release } from '../../data/mutate.ts';
-import type { ImportStatus } from '../../../shared/imports/import-status.ts';
+import { STUCK_MS, type ImportStatus } from '../../../shared/imports/import-status.ts';
 import type { PlanSource } from './ImportPlan.tsx';
 
 export interface LocalImport {
   id: string; board: string; filename: string; size: number; error?: string;
   attempts: number; retryAt: number; warning?: string; verify?: boolean; study?: boolean;
+  gaveUpAt?: number; lastTry?: boolean;
 }
 const listeners = new Set<()=>void>();
 const memory = new Map<string,LocalImport>();
 const files = new Map<string,File>();
 const active = new Set<string>();
 const saving = new Set<string>();
+const cancelling = new Set<string>();
 let database: Promise<IDBDatabase> | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 const prefix = () => `strata-import:${StrataPath('/')}:`;
@@ -84,10 +86,26 @@ export async function addImports(selected: File[],board:string,study=true): Prom
   }
 }
 
+/** The room ended this upload while the browser was away: send the file again as a new import. */
+async function sendAgain(job:LocalImport): Promise<void> {
+  const file=files.get(job.id)??await fileStore(job.id,'get');
+  if(file) {
+    // derived, not minted: two tabs holding this upload must land on one import
+    const fresh:LocalImport={id:`${job.id}r`,board:job.board,filename:job.filename,size:job.size,attempts:0,retryAt:0,...(job.study===false?{study:false}:{})};
+    files.set(fresh.id,file);
+    await fileStore(fresh.id,'put',file).catch(()=>{ fresh.warning='Cannot retain this file in browser storage. Keep this tab open until upload finishes.'; });
+    // cancelled while the file was being copied
+    if(cancelling.has(job.id)||!memory.has(job.id)) { await forget(fresh.id);return; }
+    save(fresh);
+  }
+  await forget(job.id);
+}
+
 async function transfer(job:LocalImport): Promise<void> {
   try {
     const response=await api<{import:ImportStatus;chunkBytes:number}>('/api/imports',{method:'POST',body:JSON.stringify(job)});
     let row=response.import;
+    if(row.stage==='cancelled'&&row.error) { await sendAgain(job);return; }
     if(row.stage!=='uploading') { await forget(job.id);return; }
     const file=files.get(job.id)??await fileStore(job.id,'get');
     if(!file) throw new Error('The original file is no longer on this browser. Select it again to resume.');
@@ -99,17 +117,19 @@ async function transfer(job:LocalImport): Promise<void> {
       const result=await api<{import:ImportStatus}>(`/api/imports/${job.id}/bytes?offset=${offset}`,{
         method:'PUT',headers:{'Content-Type':'application/octet-stream'},body:file.slice(offset,end),signal:AbortSignal.timeout(60_000),
       });
-      row=result.import;offset=end;changed();
+      row=result.import;offset=end;job.lastTry=undefined;changed();
     }
     await api(`/api/imports/${job.id}/complete`,{method:'POST'});
     await forget(job.id);
   } catch(error) {
     if(!memory.has(job.id)) return;
+    if(job.lastTry) { await forget(job.id);return; }
     const status=(error as {status?:number}).status;
     job.attempts++;
     job.error=(error as Error).message;
     const permanent=(status!==undefined&&status>=400&&status<500&&![408,409,429].includes(status))||job.error.includes('Select it again');
     job.retryAt=permanent||job.attempts>=5 ? Number.MAX_SAFE_INTEGER : Date.now()+Math.min(60_000,2000*2**job.attempts);
+    job.gaveUpAt=job.retryAt===Number.MAX_SAFE_INTEGER?Date.now():undefined;
     save(job);
   }
 }
@@ -117,6 +137,11 @@ function schedule(): void {
   clearTimeout(timer);
   for(const job of localImports()) {
     if(active.size>=2) break;
+    // an upload that gave up gets one last try after half an hour, then leaves the list
+    if(job.retryAt===Number.MAX_SAFE_INTEGER&&!active.has(job.id)) {
+      if(!job.gaveUpAt) { job.gaveUpAt=Date.now();save(job); }
+      else if(Date.now()-job.gaveUpAt>STUCK_MS&&!StrataWireDown()) { job.lastTry=true;job.retryAt=0;save(job); }
+    }
     if(active.has(job.id)||saving.has(job.id)||job.retryAt>Date.now()) continue;
     active.add(job.id);
     const run=async()=>{await transfer(job);};
@@ -132,17 +157,20 @@ export function resumeImport(id:string,file?:File): void {
     if(file.name!==job.filename||file.size!==job.size) { job.error='Choose the original file with the same name and size.';save(job);return; }
     files.set(id,file);job.verify=true;job.error=undefined;void fileStore(id,'put',file).catch(()=>{});
   }
-  job.attempts=0;job.retryAt=0;save(job);schedule();
+  job.attempts=0;job.retryAt=0;job.lastTry=undefined;save(job);schedule();
 }
 export async function cancelUpload(id:string): Promise<void> {
-  // Create the receipt first so cancellation cannot race an in-flight create request.
-  const job=memory.get(id);
-  if(job) {
-    try { await api('/api/imports',{method:'POST',body:JSON.stringify(job)}); }
-    catch(error) { const status=(error as {status?:number}).status;if(status===400||status===413||status===404){await forget(id);return;}throw error; }
-  }
-  try { await ImportAPI.cancel(id); } catch(error) { if((error as {status?:number}).status!==404)throw error; }
-  await forget(id);
+  cancelling.add(id);
+  try {
+    // Create the receipt first so cancellation cannot race an in-flight create request.
+    const job=memory.get(id);
+    if(job) {
+      try { await api('/api/imports',{method:'POST',body:JSON.stringify(job)}); }
+      catch(error) { const status=(error as {status?:number}).status;if(status===400||status===413||status===404){await forget(id);return;}throw error; }
+    }
+    try { await ImportAPI.cancel(id); } catch(error) { if((error as {status?:number}).status!==404)throw error; }
+    await forget(id);
+  } finally { cancelling.delete(id); }
 }
 if(typeof window!=='undefined') window.addEventListener('online',()=>{
   for(const job of localImports()) if(job.retryAt!==Number.MAX_SAFE_INTEGER) {job.retryAt=0;save(job);}
