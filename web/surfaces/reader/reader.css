@@ -34,6 +34,16 @@
 
 /* the reader's own bar: one row, where you are and which layers are on; sizes are the room's units (×1.4 on screen) */
 .rbar{display:flex;align-items:center;gap:10px;height:30px;flex:0 0 auto;padding:0 14px;border-bottom:1px solid var(--line-soft);font:500 8.5px/1 var(--mono);color:var(--ink-faint);white-space:nowrap;}
+.rbar-top{flex:0 0 auto;}
+/* under a mouse the bar lies over the page, so its coming and going never moves a word; a finger has no hover, so there it stays in the column */
+@media (hover: hover) and (pointer: fine){
+  .rbar-top{position:absolute;top:0;left:0;right:0;height:31px;z-index:var(--layer-menu);}
+  .rbar-top .rbar{background:var(--paper);transition:translate .18s ease-out;}
+  .rbar-top.away:not(:has([aria-expanded="true"],.primer-plan,:focus-visible)){height:6px;}
+  .rbar-top.away:not(:has([aria-expanded="true"],.primer-plan,:focus-visible)) .rbar{translate:0 -101%;}
+  .rbar-top:not(.away) ~ .panes :is(.gen-cards,.gen-progress,.findbar){margin-top:30px;}
+}
+@media (prefers-reduced-motion: reduce){.rbar-top .rbar{transition:none;}}
 .rbar button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;}
 .rbar-home{display:flex;align-items:center;color:var(--ink-soft) !important;}
 .rbar-board{color:var(--accent-deep) !important;max-width:22vw;overflow:hidden;text-overflow:ellipsis;}
