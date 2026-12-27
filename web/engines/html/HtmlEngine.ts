@@ -123,6 +123,9 @@ export class HtmlEngine {
     });
   }
 
+  /** on: remember where the page is being read, whatever is revealed next; off: go back there */
+  hold(on: boolean): void { this.post({ t: "hold", on }); }
+
   clearSelection(): void { this.post({ t: "clear" }); }
   /** asks the page for the words to ask at; the answer comes back through onHere */
   here(): void { this.post({ t: "here" }); }

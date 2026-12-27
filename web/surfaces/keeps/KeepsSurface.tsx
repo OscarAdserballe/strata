@@ -21,6 +21,13 @@ import type { default as FeedbackNoteT } from "../../capabilities/feedback/Feedb
 import type { useProvideHere as UseProvideHere } from "../../shell/here.ts";
 import type { useEntity as UseEntity } from "../../data/store.ts";
 import type { holdKeeps as HoldKeeps, keeps as Keeps, keepsKey as KeepsKey, KeptSet } from "../../data/entities/keeps.ts";
+import type { default as CardFaceT } from "../../capabilities/card/CardFace.tsx";
+import type { BesideToggle as BesideToggleT } from "../../capabilities/primer/PrimerButton.tsx";
+import type { pageOrder as PageOrder, placesOf as PlacesOf } from "./page-order.ts";
+import type { chosenAt as ChosenAt } from "./chosen-at.ts";
+import { bindChoose } from "./ChooseOne.tsx";
+
+export { default as ChooseOne } from "./ChooseOne.tsx";
 
 // lazy chunk: import only types, or esbuild hoists shared code into the boot bundle; deps come via bind()
 export interface KeepsHost {
@@ -32,6 +39,7 @@ export interface KeepsHost {
   CardHistory: typeof CardHistoryT; CardDeleted: typeof CardDeletedT; deckOf: typeof DeckOf; saveAuthored: typeof SaveAuthored;
   FeedbackNote: typeof FeedbackNoteT; useProvideHere: typeof UseProvideHere;
   useEntity: typeof UseEntity; holdKeeps: typeof HoldKeeps; keeps: typeof Keeps; keepsKey: typeof KeepsKey;
+  CardFace: typeof CardFaceT; cardKey: (id: string) => string; BesideToggle: typeof BesideToggleT; placesOf: typeof PlacesOf; pageOrder: typeof PageOrder; chosenAt: typeof ChosenAt;
 }
 let React: typeof ReactNS, Fragment: typeof ReactNS.Fragment;
 let useState: typeof ReactNS.useState, useEffect: typeof ReactNS.useEffect, useRef: typeof ReactNS.useRef;
@@ -47,6 +55,7 @@ export function bind(host: KeepsHost) {
     CardHistory, CardDeleted, deckOf, saveAuthored, FeedbackNote, useProvideHere, useEntity, holdKeeps, keeps, keepsKey } = host);
   // the host's React, so hooks share one instance
   ({ Fragment, useState, useEffect, useRef } = React);
+  bindChoose(host);
 }
 
 const NO_IDS: string[] = [];

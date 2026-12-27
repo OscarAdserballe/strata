@@ -19,7 +19,7 @@ const PANE = "beside";
 const NO_CARDS: Card[] = [];
 
 /** scale: the zoom the room paints at; the page undoes it to draw at the browser's own scale */
-export default function PrimerBeside({ board, primer, width, scale }: { board: string; primer: ResourceMeta; width: number; scale: number }) {
+export default function PrimerBeside({ board, primer, width, scale, covered = false }: { board: string; primer: ResourceMeta; width: number; scale: number; covered?: boolean }) {
   const view = useBoardView(board);
   const slug = view?.pairs.find((p) => p.resourceId === primer.id && p.deck)?.deck ?? null;
   const read = useDeck(slug);
@@ -68,7 +68,7 @@ export default function PrimerBeside({ board, primer, width, scale }: { board: s
     },
   };
 
-  return <aside className="primer-beside" style={{ width, minWidth: Math.min(380, width) }} aria-label="primer">
+  return <aside className="primer-beside" style={{ width, minWidth: Math.min(380, width), visibility: covered ? "hidden" : undefined }} aria-label="primer">
     <LivePage board={board} resource={primer.id} scale={scale} study={study.current} />
   </aside>;
 }

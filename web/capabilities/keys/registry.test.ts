@@ -108,7 +108,7 @@ test("the dispatch order: the sheet, then the screens laid over the room, then t
     onKey: (e) => { got.push("keeps:" + e.key); if (e.key === "s") e.stopPropagation(); } });
   press("s"); press("r");
   assert.deepEqual(got.splice(0), ["keeps:s", "keeps:r", "room:r"]);
-  assert.deepEqual(reg.sheetNow(SHEETS, EVERYWHERE).groups.map(([t]) => t).slice(0, 2), ["kept cards", ROOM[0][0]], "the keeps' sheet, then the room's");
+  assert.deepEqual(reg.sheetNow(SHEETS, EVERYWHERE).groups.map(([t]) => t).slice(0, 3), ["choosing one at a time", "all the cards", ROOM[0][0]], "the keeps' sheet, then the room's");
   offKeeps(); offRoom();
   assert.equal(reg.layoutsNow().length, 0);
 });

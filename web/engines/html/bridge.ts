@@ -94,6 +94,17 @@ function paint() {
   reg.set("strata-open", new H(...on));
 }
 
+let held: Map<Element, { top: number; tall: number }> | null = null;
+function hold(on: boolean) {
+  if (on) { held ??= new Map(); return; }
+  const back = held;
+  held = null;
+  // two frames on: the pane beside us has just closed, and this window takes its new width with the next one
+  if (back) requestAnimationFrame(() => requestAnimationFrame(() => {
+    for (const [el, was] of back) el.scrollTo({ top: was.top * (el.scrollHeight / was.tall), behavior: "instant" });
+  }));
+}
+
 let litTimer: ReturnType<typeof setTimeout> | undefined;
 function reveal(n: number, quote: string | null, slug: string | null, box: string | null) {
   const wk = walk();
@@ -109,6 +120,9 @@ function reveal(n: number, quote: string | null, slug: string | null, box: strin
   send({ t: "revealed", n, found: !!r });
   if (!r) return;
   for (let el = r.startContainer.parentElement; el; el = el.parentElement) if (el instanceof HTMLDetailsElement) el.open = true;
+  if (held) for (let el: Element | null = r.startContainer.parentElement; el; el = el.parentElement) {
+    if (!held.has(el) && el.scrollHeight > el.clientHeight) held.set(el, { top: el.scrollTop, tall: el.scrollHeight });
+  }
   const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
   // the element, not the window: many pages scroll an inner container
   r.startContainer.parentElement?.scrollIntoView({ block: "center", behavior: smooth ? "smooth" : "auto" });
@@ -506,6 +520,7 @@ style.textContent = `::highlight(strata-mark){background-color:rgba(255,214,64,.
 ::highlight(strata-card){background-color:rgba(64,120,200,.13);text-decoration:underline dotted 2px rgba(65,103,138,.75)}
 ::highlight(strata-card-done){text-decoration:underline solid 2px rgba(88,124,95,.6)}
 ::highlight(strata-card-on){background-color:rgba(64,120,200,.26);text-decoration:underline solid 2px rgba(43,80,114,.95)}
+::highlight(strata-pick){background-color:rgb(255,231,140)}
 ::highlight(strata-ask){background-color:rgba(42,36,31,.09)}
 ::highlight(strata-noted){background-color:rgba(255,224,110,.45);text-decoration:underline 2px rgba(214,170,40,.8)}
 ::highlight(strata-open){background-color:rgba(255,206,60,.62);text-decoration:underline 2px rgba(170,120,20,.95)}
@@ -527,6 +542,7 @@ addEventListener("message", (e: MessageEvent) => {
   else if (m.t === "layers") { layerItems = m.items; scale = m.scale || 1; floats = !!m.floats; if (m.fresh) drawer.forget(); drawLayers(); }
   else if (m.t === "float") { redrawing = true; try { floated(m.key, m.did); } finally { queueMicrotask(() => { redrawing = false; }); } }
   else if (m.t === "reveal") reveal(m.n, m.quote, m.slug, m.box ?? null);
+  else if (m.t === "hold") hold(m.on);
   else if (m.t === "clear") getSelection()?.removeAllRanges();
   else if (m.t === "here") hereNow();
 });

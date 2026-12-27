@@ -20,7 +20,7 @@ export const ROOM: readonly KeyGroup[] = [
     ["f", "find in the source (↵ next · ⇧↵ previous · esc closes)"],
     ["o", "show only cards, shuffled across the board"],
     ["x", "cram the sources you choose"],
-    ["g", "show or hide the primer beside a PDF"],
+    ["g", "show or hide the primer beside a PDF, or the source beside the cards you are choosing"],
     ["i", "show the primer's plan"],
   ]],
   ["marking", [
@@ -71,7 +71,15 @@ export const CRAM: readonly KeyGroup[] = [
 ];
 
 export const KEEPS: readonly KeyGroup[] = [
-  ["kept cards", [
+  ["choosing one at a time", [
+    ["s", "keep the card"],
+    ["x", "leave it"],
+    ["↑ / ↓", "back one / on one, without choosing"],
+    ["e", "edit the card"],
+    ["g", "with the source beside the cards, or the cards on their own"],
+    ["esc", "done"],
+  ]],
+  ["all the cards", [
     ["↓ / ↑ · j / k", "move through the deck"],
     ["↵", "open or close the card"],
     ["s", "keep or remove the card"],

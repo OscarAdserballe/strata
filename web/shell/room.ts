@@ -12,6 +12,8 @@ export interface RoomHandle {
   deleteCard(card: any): unknown;
   restoreCard(card: any): unknown;
   goToCardSource(card: any): void;
+  /** the words of the card being chosen, washed in the open source; null when choosing is over */
+  pickCard(card: { id: string; source?: unknown } | null): void;
   deckCards(slug: string): Promise<any[]>;
   boardActions: BoardActions;
   panesDrag: { onDragOver(e: DragEvent): void; onDragLeave(e: DragEvent): void; onDrop(e: DragEvent): void };
@@ -49,7 +51,7 @@ const heldIdNow = () => held.id;
 export const useHeld = (): Held => useSyncExternalStore(subscribe, heldNow, heldNow);
 export const useHeldId = (): string | null => useSyncExternalStore(subscribe, heldIdNow, heldIdNow);
 
-export type RoomHostName = "library" | "veil" | "bench-lib" | "panes";
+export type RoomHostName = "library" | "veil" | "bench-lib" | "panes" | "choose";
 const hosts: Partial<Record<RoomHostName, HTMLElement>> = {};
 const refs: Partial<Record<RoomHostName, (el: HTMLElement | null) => void>> = {};
 /** One function per host, so React calls it only when the element itself comes or goes. */

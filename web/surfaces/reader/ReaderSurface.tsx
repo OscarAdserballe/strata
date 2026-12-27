@@ -18,11 +18,12 @@ import { drillView, useCardInHand, useDrill } from "./useDrill.ts";
 import type { DrillCard, DrillLive, DrillRoom, HeldPair } from "./useDrill.ts";
 import { useSplit } from "./split.ts";
 import { bindDrill, drillMounted, holdReaderHand, publishShown } from "./handle.ts";
-import { holdDecks } from "../../shell/room.ts";
+import { holdDecks, roomHost } from "../../shell/room.ts";
 import { useSourceColumn } from "./useSourceColumn.ts";
 import type { HeldPlace, SourceRoom } from "./useSourceColumn.ts";
 import { useReaderHere } from "./here.ts";
 import HtmlSource from "../../capabilities/live/HtmlSource.tsx";
+import { PHONE } from "../../platform/device.js";
 import { ROOM } from "../../engines/zoom/zoom.ts";
 import { floats } from "../../capabilities/fold/floats.ts";
 import { switches } from "../../capabilities/fold/switches.ts";
@@ -67,6 +68,8 @@ export interface ReaderSurfaceProps {
   onMintOpen: (c: FaceCard) => void;
   onBench: () => void;
   onBenchWarm: () => void;
+  /** the keeps are being chosen one at a time, beside this source or on their own */
+  choosing: boolean;
   overlays: (column: ReturnType<typeof useSourceColumn>, drill: ReaderOverlaid) => ReactNode;
   source: SourceRoom;
   held: HeldPlace & { col?: ReturnType<typeof useSourceColumn>; acts: Record<string, unknown> };
@@ -105,7 +108,7 @@ function KeepDoor({ keep, done, total, onBench, onBenchWarm }: { keep: { kept?: 
 
 export default function ReaderSurface(props: ReaderSurfaceProps) {
   const { deckRef, boardId: activeId, board, src, pair, inDrill, composer, cardWork, onGenerate, onMintOpen,
-    onBench, onBenchWarm, overlays, source, held, onHome, openSection } = props;
+    onBench, onBenchWarm, choosing, overlays, source, held, onHome, openSection } = props;
   const drillRoom = useRef({} as DrillRoom).current;
   Object.assign(drillRoom, props.room);
   const drill = useDrill(drillRoom, { stateRef: props.live, nav: props.nav, activeId, board });
@@ -153,10 +156,13 @@ export default function ReaderSurface(props: ReaderSurfaceProps) {
   const primerId = src?.kind === "pdf" ? src.primer?.id : null;
   const primerSrc = primerId ? board?.resources?.find((r: ResourceMeta) => r.id === primerId) ?? null : null;
   const besideUp = !!primerSrc && besideOn && bare && !showTree;
+  // two panes while Beside is on: the cards lie over the primer, which stays drawn at the place it was read to
+  const chooseBeside = choosing && besideOn && !!src && !PHONE;
+  const leftPane = { width: splitW, minWidth: Math.min(380, splitW) };
   return (
     <>
       {/* minWidth comes along so the stylesheet's 380px floor yields exactly when the clamp does */}
-      <div className={"deck" + (solo ? " solo" : "")} style={solo ? undefined : bare ? { display: "none" } : { width: splitW, minWidth: Math.min(380, splitW) }}
+      <div className={"deck" + (solo ? " solo" : "")} style={solo ? undefined : bare ? { display: "none" } : leftPane}
         ref={deckRef} onTouchStart={deckTouchStart} onTouchEnd={deckTouchEnd}>
         {composer
           ? composer
@@ -187,8 +193,10 @@ export default function ReaderSurface(props: ReaderSurfaceProps) {
       {solo ? null : <FoldSays />}
 
       {overlays(column, { qDeck, qGroups, solo, decks, emptyColumn: !card && !deckError && !solo })}
-      {besideUp && activeId ? <PrimerBeside key={primerSrc!.id} board={activeId} primer={primerSrc!} width={splitW} scale={props.ui * ROOM} /> : null}
-      {!solo && (!bare || besideUp) ? <div className="split" onPointerDown={startSplit} title="drag to resize"><i /></div> : null}
+      {besideUp && activeId ? <PrimerBeside key={primerSrc!.id} board={activeId} primer={primerSrc!} width={splitW} scale={props.ui * ROOM} covered={choosing} /> : null}
+      {chooseBeside && bare && !besideUp ? <div className="choose-room" style={leftPane} /> : null}
+      {choosing ? <div className={"choose-at" + (chooseBeside ? "" : " alone")} style={chooseBeside ? leftPane : undefined} ref={roomHost("choose")} /> : null}
+      {!solo && (!bare || besideUp || chooseBeside) ? <div className="split" onPointerDown={startSplit} title="drag to resize"><i /></div> : null}
 
       <div className="float-plane" ref={floats.attach} style={onHome || showTree || solo ? { display: "none" } : undefined} />
 

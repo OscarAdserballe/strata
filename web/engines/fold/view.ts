@@ -11,6 +11,8 @@ export interface FoldCard {
   face: boolean;
   /** the card in hand: the drill's keys act on it */
   held: boolean;
+  /** a card being chosen beside the page: its words are washed, and it has no sheet */
+  pick?: boolean;
   /** the answer as text, shown when turned over on a page with no slot for the face */
   a?: string;
   state: "asking" | "revealed" | "done"; got: boolean | null; mcq: boolean;

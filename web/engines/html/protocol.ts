@@ -22,6 +22,8 @@ export type ToPage =
   /** what was done in a sheet of this page while it lay over the panes */
   | { t: "float"; key: string; did: Floated }
   | { t: "reveal"; n: number; quote: string | null; slug: string | null; box?: string | null }
+  /** remembers where the page is being read, and goes back there */
+  | { t: "hold"; on: boolean }
   | { t: "clear" }
   /** the words to ask at: the selection, else the sentence at the top of the view */
   | { t: "here" }

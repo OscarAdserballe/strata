@@ -704,6 +704,7 @@ const keepsToggle = {
     await page.locator(".q").first().waitFor();
     await t.net.idle(400);
     await page.keyboard.press("r");
+    await page.getByRole("button", { name: "All cards", exact: true }).click();
     const row = page.locator(`.bench-deck [data-row="${target.id}"]`);
     await row.waitFor();
     await t.net.idle(400);

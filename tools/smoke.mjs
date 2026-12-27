@@ -102,6 +102,9 @@ try {
   };
   // the page lies quiet until the drill's keys are used: n brings the next card in hand up on its words
   await page.keyboard.press("n");
+  // from the last card that is the end of the deck, and its keeps come up over the drill: put them by
+  await page.waitForTimeout(100);
+  if (await page.$(".choose-at")) { await page.keyboard.press("Escape"); await page.waitForSelector(".choose-at", { state: "detached" }); }
   const q = await handQ();
   await page.keyboard.press("n");
   await page.waitForFunction((q) => document.querySelector(".fi-face[data-hand] .q")?.textContent !== q, q, { timeout: 5000 }).catch(() => {});
@@ -347,7 +350,7 @@ try {
     await station.hover();
     const keepsWarm = await keepsAsked;
     await station.click();
-    check("a pointer over the keeps' station fetches their chunk before the click, and the keeps draw from it", !keepsEarly && keepsWarm && await drawn(doors, ".bench"));
+    check("a pointer over the keeps' station fetches their chunk before the click, and the keeps draw from it", !keepsEarly && keepsWarm && await drawn(doors, ".choose .ch-dashes"));
     await c.close();
   }
   {
@@ -373,7 +376,7 @@ try {
     await chapter.locator(".tl-more").click();
     const keepsWarm = await keepsAsked;
     await chapter.getByRole("button", { name: "choose what to keep", exact: true }).click();
-    check("opening a chapter's ⋯ fetches the keeps' chunk before its 'choose what to keep' is clicked, and the keeps draw", !keepsEarly && keepsWarm && await drawn(doors, ".bench"));
+    check("opening a chapter's ⋯ fetches the keeps' chunk before its 'choose what to keep' is clicked, and the keeps draw", !keepsEarly && keepsWarm && await drawn(doors, ".choose .ch-dashes"));
     await c.close();
   }
   {
@@ -383,7 +386,7 @@ try {
     await doors.locator(".jn-rev").waitFor({ timeout: 15000 });
     const keepsWarm = asked.some(keepsChunk) || await askedFor(doors, keepsChunk);
     await doors.keyboard.press("n");
-    check("a real deck stood on its last card has fetched the keeps' chunk before the n that drains it, and the keeps draw", deckCards.length > 2 && keepsWarm && await drawn(doors, ".bench"));
+    check("a real deck stood on its last card has fetched the keeps' chunk before the n that drains it, and the keeps draw", deckCards.length > 2 && keepsWarm && await drawn(doors, ".choose .ch-dashes"));
     await c.close();
   }
   {
