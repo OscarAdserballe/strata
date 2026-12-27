@@ -27,7 +27,7 @@ async function hold(page,path) {
 // Today lists the project; a day already reviewed opens on "You're clear." with the page one click past it
 async function todayShows(page,title) {
   await page.locator(".td-proj, .today.clear").first().waitFor();
-  if (await page.locator(".today.clear").count()) await page.getByRole("button",{name:"Keep reading anyway",exact:true}).click();
+  if (await page.locator(".today.clear").count()) await page.getByRole("button",{name:"Keep reading",exact:true}).click();
   await page.locator(".td-proj").filter({hasText:title}).first().waitFor();
 }
 try {

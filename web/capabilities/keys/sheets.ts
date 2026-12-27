@@ -3,88 +3,88 @@ export type KeyGroup = readonly [title: string, rows: readonly KeyRow[]];
 
 export const ROOM: readonly KeyGroup[] = [
   ["the deck", [
-    ["space", "reveal — the grade is what moves you on"],
+    ["space", "show the answer"],
     ["⇧space", "back"],
     ["n / p", "next / previous card"],
-    ["1–4", "answer a multiple choice (then 1/2 judge it, like any card)"],
-    ["1 / 2", "missed / got it — the grade is what moves you on (unrevealed, they reveal)"],
-    ["↵", "the card in hand, opened on its words (shuffled: its page, once answered)"],
-    ["e", "rewrite this card in your own words (⌘↵ formats · esc leaves)"],
-    ["r", "the keeps — choose what to keep of this deck (on home: the whole board; in the library: every board · r or esc leaves)"],
+    ["1–4", "answer a multiple choice question"],
+    ["1 / 2", "missed / got it"],
+    ["↵", "open the card in its source"],
+    ["e", "edit this card (⌘↵ saves · esc cancels)"],
+    ["r", "choose which cards to keep"],
   ]],
   ["the page", [
     ["j / k", "scroll"],
     ["^d / ^u", "half a page"],
-    ["pinch", "zoom the page alone — now {pz}%"],
-    ["t", "the source ⇄ its concept tree"],
-    ["f", "find in the source (↵ next · ⇧↵ back · esc leaves)"],
-    ["o", "only the cards — the whole board, shuffled"],
-    ["x", "cram — the sources you choose, drilled in rounds, off the review schedule"],
-    ["g", "the primer beside the paper, or put away (on a PDF with a primer)"],
-    ["i", "the primer's plan — what the routine drew it from (on a source with a primer, or the primer)"],
+    ["pinch", "zoom the page (now {pz}%)"],
+    ["t", "switch between the source and its concept tree"],
+    ["f", "find in the source (↵ next · ⇧↵ previous · esc closes)"],
+    ["o", "show only cards, shuffled across the board"],
+    ["x", "cram the sources you choose"],
+    ["g", "show or hide the primer beside a PDF"],
+    ["i", "show the primer's plan"],
   ]],
   ["marking", [
-    ["⌥1–⌥5", "the bar's mode: Read · Highlight · Note · Ask · Card"],
-    ["select", "drag over a passage — the bar's mode decides: Read leaves it selected, Highlight · Note · Ask · Card act at once"],
-    ["click", "a highlight — in Ask or Card mode, ask or make a card there; otherwise open its note, with remove; a note — open it; a card's words — open the card"],
-    ["esc", "close the note (it saves)"],
-    ["⌘Z / ⌘Y", "take back the last mark / put it back (⇧⌘Z too)"],
-    ["remove", "in the open note, to take the mark back"],
+    ["⌥1–⌥5", "switch mode: Read · Highlight · Note · Ask · Card"],
+    ["select", "highlight, note, ask or make a card, depending on the mode"],
+    ["click", "open a highlight, note or card"],
+    ["esc", "save and close the note"],
+    ["⌘Z / ⌘Y", "undo / redo the last mark"],
+    ["remove", "delete the mark, from its open note"],
   ]],
   ["moving", [
-    ["h", "the board page — everything on this board under your own groups, its purpose and milestones"],
-    ["esc", "back to the card (the desk never keeps it); in the library, back to the board"],
-    ["click a book", "step inside it — ‹ steps back out"],
+    ["h", "the project page"],
+    ["esc", "back"],
+    ["click a book", "open its chapters"],
     ["click a row", "open it"],
     ["b", "all boards"],
   ]],
-  ["the room", [
-    ["⌥N / Alt+N", "the notepad — jot a stray friction and stay where you are (esc closes it)"],
-    ["-  /  =", "smaller / larger — now {ui}%"],
-    ["↓ / ↑", "in the board picker: move (j / k too) — ↵ picks, esc leaves"],
-    ["← / →", "in the tour: the previous / next scene"],
+  ["Strata", [
+    ["⌥N / Alt+N", "open the notepad (esc closes it)"],
+    ["-  /  =", "smaller / larger text (now {ui}%)"],
+    ["↓ / ↑", "move in the board picker (↵ picks · esc closes)"],
+    ["← / →", "previous / next step in the tour"],
   ]],
 ];
 
 export const REVIEW: readonly KeyGroup[] = [
   ["the review", [
-    ["space", "reveal — the grade is what moves you on"],
+    ["space", "show the answer"],
     ["1–4", "answer a multiple choice"],
-    ["1 / 2", "missed / got it (unrevealed, they reveal)"],
-    ["↵", "show me where this card lives, once answered"],
-    ["e", "rewrite this card (⌘↵ formats · esc leaves)"],
-    ["esc", "the editor, then the sitting: once into the map, once out of it"],
+    ["1 / 2", "missed / got it"],
+    ["↵", "open the card in its source, once answered"],
+    ["e", "edit this card (⌘↵ saves · esc cancels)"],
+    ["esc", "close the editor, then end the review"],
   ]],
 ];
 
 export const CRAM: readonly KeyGroup[] = [
   ["the cram", [
-    ["↵ / space", "on the chooser: start the round"],
+    ["↵ / space", "start the round"],
     ["space", "reveal"],
     ["1–4", "answer a multiple choice"],
-    ["1 / 2", "missed / got it — off the review schedule (unrevealed, they reveal); at a round's end, again with the missed / with all"],
-    ["d", "drop the card from this cram — not on the exam (the card itself stays)"],
-    ["e", "rewrite this card (⌘↵ formats · esc leaves)"],
-    ["↵", "show me where this card lives, once answered"],
-    ["esc", "the editor, the thread, then the round → the chooser → the board"],
+    ["1 / 2", "missed / got it; after a round, repeat the missed cards / all cards"],
+    ["d", "leave this card out of the cram"],
+    ["e", "edit this card (⌘↵ saves · esc cancels)"],
+    ["↵", "open the card in its source, once answered"],
+    ["esc", "back one step"],
   ]],
 ];
 
 export const KEEPS: readonly KeyGroup[] = [
-  ["the keeps", [
+  ["kept cards", [
     ["↓ / ↑ · j / k", "move through the deck"],
-    ["↵", "read the card under the cursor — again folds it"],
-    ["s", "keep it / let it go — the ○ at a row's left does the same by hand"],
-    ["e", "rewrite the card under the cursor (its editor deletes it too)"],
-    ["click a row", "reads it"],
-    ["esc", "one level back up: the deck → its board → the library"],
+    ["↵", "open or close the card"],
+    ["s", "keep or remove the card"],
+    ["e", "edit or delete the card"],
+    ["click a row", "open the card"],
+    ["esc", "back one level"],
   ]],
 ];
 
 export const EVERYWHERE: readonly KeyGroup[] = [
   ["everywhere", [
-    ["/", "ask — on a page, at the words picked or the sentence in view"],
-    ["esc", "close the top thing: this sheet, the thread, the screen laid over the room"],
+    ["/", "ask a question"],
+    ["esc", "close what’s on top"],
     ["?", "this sheet"],
   ]],
 ];

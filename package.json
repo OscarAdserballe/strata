@@ -25,7 +25,7 @@
   "name": "strata",
   "private": true,
   "version": "1.0.0",
-  "description": "The reading room — course decks beside the source you are reading",
+  "description": "Read sources, take notes and review flashcards",
   "license": "MIT",
   "repository": {
     "type": "git",

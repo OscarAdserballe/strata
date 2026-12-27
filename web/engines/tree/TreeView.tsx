@@ -34,7 +34,7 @@ export function TreeNodeRow<C extends TreeCard>({ node, cardsByNode, onAnchor, o
         <div className="tmarks">
           {mine.length
             ? <button className="tcards" onClick={() => onCards(mine[0])}
-                title={mine.length + " card" + (mine.length > 1 ? "s" : "") + " from this claim — go to the first"}>
+                title={mine.length + " card" + (mine.length > 1 ? "s" : "") + " from this claim · go to the first"}>
                 {mine.length}&thinsp;×</button>
             : <span className="tcards none" title="no card came from this claim">—</span>}
           {node.anchor
@@ -104,7 +104,7 @@ export function TreeView<C extends TreeCard>({ state, src, cards, onAnchor, onCa
         {status === "ready" && nodes.length
           ? <button className="tclose" onClick={openAll}>{anyOpen ? "collapse all" : "expand all"}</button>
           : null}
-        <button className="tclose" onClick={onClose} title="back to the source (t)">t · source</button>
+        <button className="tclose" onClick={onClose} title="back to the source (t)">back to source</button>
       </div>
 
       {status === "ready" && t?.question ? <p className="tq">{t.question}</p> : null}
@@ -113,7 +113,7 @@ export function TreeView<C extends TreeCard>({ state, src, cards, onAnchor, onCa
         ? <div className="tgloss">
             <div className="tglosshead" onClick={() => setGloss((g) => !g)}>
               <span className={"ttw" + (gloss ? "" : " leaf")}>{gloss ? "▾" : "▸"}</span>
-              {glossary.length} terms · the vocabulary the deck teaches first
+              {glossary.length} terms · introduced first
             </div>
             {gloss
               ? <ul className="tglossl">{glossary.map((g, i) =>
@@ -128,7 +128,7 @@ export function TreeView<C extends TreeCard>({ state, src, cards, onAnchor, onCa
 
       {status === "ready" && synth
         ? <div className="tsynth">
-            <div className="tsynth-l">the whole</div>
+            <div className="tsynth-l">in one claim</div>
             <ul className="ttree"><TreeNodeRow node={{ ...synth, children: [] }} cardsByNode={cardsByNode}
               onAnchor={onAnchor} onCards={onCards} open={open} onToggle={toggle} /></ul>
           </div>
@@ -140,18 +140,17 @@ export function TreeView<C extends TreeCard>({ state, src, cards, onAnchor, onCa
 
       {status === "running" || status === "carding" || status === "pending"
         ? <p className="tnote"><span className="kg-pulse">◆</span>{" "}
-            {status === "carding" ? "the tree is built — writing the deck now." : "reading the source and laying out its claims."}{" "}
-            This takes a minute or two; it keeps going if you leave.</p>
+            {status === "carding" ? "Writing the cards." : "Reading the source."}{" "}
+            This takes a minute or two and continues if you leave.</p>
         : null}
 
       {status === "error"
-        ? <p className="tnote err">That didn’t work: {t?.error || "unknown error"}
-            {onDistil ? <> — <button className="tlink" onClick={onDistil}>try again</button></> : null}</p>
+        ? <p className="tnote err">Couldn’t build the concept tree: {t?.error || "unknown error"}
+            {onDistil ? <> · <button className="tlink" onClick={onDistil}>try again</button></> : null}</p>
         : null}
 
       {status === "none"
-        ? <p className="tnote">No tree for this source yet. Sources distil themselves when they arrive, so this
-            one predates that{onDistil ? <> — <button className="tlink" onClick={onDistil}>build it now</button></> : null}.</p>
+        ? <p className="tnote">No concept tree for this source yet.{onDistil ? <> <button className="tlink" onClick={onDistil}>Build it now</button></> : null}</p>
         : null}
     </div>
   );

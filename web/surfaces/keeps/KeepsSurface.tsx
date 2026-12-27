@@ -66,7 +66,7 @@ export interface KeepsCommon {
 
 const Reading = ({ what, line }: { what: string; line: string }) => (
   <div className="bench">
-    <div className="sh-head"><span className="sh-what">keeps — {what}</span></div>
+    <div className="sh-head"><span className="sh-what">Kept cards · {what}</span></div>
     <div className="bench-body"><div className="kp-quiet" style={{ padding: "14px 20px" }}>{line}</div></div>
   </div>
 );
@@ -124,7 +124,7 @@ function useGone({ onDeleteCard, onRestoreCard, setEditing, reread, onGone }: Go
 
 function ReadButton({ open, onClick }: { open: boolean; onClick: (e: MouseEvent<HTMLButtonElement>) => void }) {
   return <button type="button" className={"ced-b rd" + (open ? " on" : "")}
-    title={open ? "fold the card away" : "read the whole card — both faces, as the drill draws them"}
+    title={open ? "close the card" : "read the whole card"}
     onMouseDown={(e) => e.preventDefault()} onClick={onClick}>{open ? "close" : "read"}</button>;
 }
 const CardRead = ({ card }: { card: KeepCard }) => (
@@ -153,7 +153,7 @@ function KeptRow({ card, side, editing, setEditing, reading, setReading, onSave,
   const open = !!(reading && reading.id === card.id && reading.side === side);
   return (
     <>
-      <div className="kpcard on" title="kept — click to hand it back"
+      <div className="kpcard on" title="kept · click to remove it"
         onClick={(e) => { e.stopPropagation(); onTakeBack(); }}>
         <span className="kppin">●</span>
         <span className="kpq"><Line text={cardPrompt(card)} /></span>
@@ -178,14 +178,14 @@ interface CoverageRowProps {
 function CoverageRow({ label, kept, total, middle, benched, lastKeepAt, what, onOpen }: CoverageRowProps) {
   return (
     <div className={"bcov" + (benched ? "" : " dark")}
-      title={benched ? `open this ${what}'s keeps` : `never curated — open this ${what}'s keeps and decide`}
+      title={benched ? `choose which of this ${what}'s cards to keep` : `nothing chosen yet · open this ${what} to choose`}
       onClick={onOpen}>
       <span className="bcov-label"><Line text={label} /></span>
       <span className="bcov-stats">
         {"★" + kept + "/" + total}
         {middle}
         {" · "}
-        {!benched ? "never curated" : lastKeepAt ? "last curated " + ago(lastKeepAt) : "curated — nothing kept"}
+        {!benched ? "nothing chosen yet" : lastKeepAt ? "last changed " + ago(lastKeepAt) : "nothing kept"}
       </span>
     </div>
   );
@@ -214,7 +214,7 @@ function useKeepOps({ onBoardState, onDeckChanged, refetch, setErr }: KeepOpsOpt
         }
         settle();
       })
-      .catch((e) => { setErr(StrataWhy(e, "that take-back didn't land")); refetch(); });
+      .catch((e) => { setErr(StrataWhy(e, "couldn't remove that card")); refetch(); });
   }
   return { unkeep };
 }
@@ -327,7 +327,7 @@ function DeckKeeps({ slug, title, minted, pairs, boardId, onBoardState, onDeckCh
         }
       })
       .catch((e) => {
-        setErr(StrataWhy(e, "that keep didn't land"));
+        setErr(StrataWhy(e, "couldn't keep that card"));
         StrataAPI.deckKeeps(slug).then((r) => holdKeeps(slug, r)).catch(() => {});
       });
   }
@@ -343,7 +343,7 @@ function DeckKeeps({ slug, title, minted, pairs, boardId, onBoardState, onDeckCh
         if (r.state && onBoardState) onBoardState(r.state);
         if (onDeckChanged) onDeckChanged(slug);
       })
-      .catch((e) => setErr(StrataWhy(e, "that keep didn't land")));
+      .catch((e) => setErr(StrataWhy(e, "couldn't keep that card")));
   }
 
   const saveEdit = makeSaveEdit(onEditSave, setEditing, (id, merged) =>
@@ -356,7 +356,7 @@ function DeckKeeps({ slug, title, minted, pairs, boardId, onBoardState, onDeckCh
     });
   }
 
-  if (cards === null) return <Reading what={title || slug} line="reading the deck…" />;
+  if (cards === null) return <Reading what={title || slug} line="Loading…" />;
 
   const kept = new Set(keptIds);
   const byId = new Map(cards.map((c) => [c.id, c]));
@@ -402,7 +402,7 @@ function DeckKeeps({ slug, title, minted, pairs, boardId, onBoardState, onDeckCh
     const keep = () => {
       if (foreign) return;
       if (isKept) { post(m.cardId!, false); return; }
-      if (open) { setErr("that one is still open — close it in the drill first (a card closes on your sentence)"); return; }
+      if (open) { setErr("That question has no answer yet. Write one before you keep it."); return; }
       keepQuestion(m);
     };
     noteRow(pseudo.id, keep, !isKept && !foreign ? () => setEditing({ id: pseudo.id, side: "band" }) : null);
@@ -410,18 +410,18 @@ function DeckKeeps({ slug, title, minted, pairs, boardId, onBoardState, onDeckCh
       <Fragment key={m.id}>
       <div className={"kpcard" + (isKept || foreign ? " on held" : open ? " kpopen" : "") + (cur === pseudo.id ? " cur" : "")}
         data-row={pseudo.id}
-        title={rd ? "click to fold the card away" : "click to read the whole question — the ○ at its left keeps it"}
+        title={rd ? "click to close" : "click to read the whole question; the ○ keeps it"}
         onClick={(e) => { e.stopPropagation(); setCur(pseudo.id); setReading(rd ? null : { id: pseudo.id, side: "deck" }); }}>
         <button type="button" className="kppin"
-          title={isKept ? "kept — it is a real card of this deck now; click to make it a question again"
-            : foreign ? `kept into ${home} — a question has one home; take it back from that bench`
-            : open ? "still open — close it in the drill first (a card closes on your sentence)"
-            : "keep this question — it becomes a real card of this deck, and the ladder can finally hold it (s)"}
+          title={isKept ? "kept in this deck · click to turn it back into a question"
+            : foreign ? `already kept in ${home} · remove it there first`
+            : open ? "no answer yet · write one before you keep it"
+            : "keep this question as a card in this deck (s)"}
           disabled={foreign}
           onClick={(e) => { e.stopPropagation(); setCur(pseudo.id); keep(); }}>{isKept || foreign ? "●" : open ? "…" : "○"}</button>
         <span className="kpq"><Line text={m.front} /></span>
         {foreign ? <span className="kpfrom" title="its card lives in another deck">kept · {home}</span> : null}
-        {m.deck ? <span className="kpfrom" title={"filed under “" + m.deck + "” — a way of looking, not a home; kept, it lives here"}>{m.deck}</span> : null}
+        {m.deck ? <span className="kpfrom" title={"filed under “" + m.deck + "”"}>{m.deck}</span> : null}
         {open ? <span className="kpfrom">open</span> : null}
         <ReadButton open={rd} onClick={readToggle(pseudo.id, "deck")} />
         {!isKept && !foreign
@@ -446,11 +446,11 @@ function DeckKeeps({ slug, title, minted, pairs, boardId, onBoardState, onDeckCh
       <Fragment key={c.id}>
       <div className={"kpcard" + (on ? " on held" : "") + (cur === c.id ? " cur" : "")}
         data-row={c.id}
-        title={rd ? "click to fold the card away" : "click to read the whole card — the ○ at its left keeps it"}
+        title={rd ? "click to close" : "click to read the whole card; the ○ keeps it"}
         draggable={!on}
         onDragStart={(e) => { try { e.dataTransfer.setData("text/plain", c.id); e.dataTransfer.effectAllowed = "copy"; } catch (x) { /* not a browser that drags */ } }}
         onClick={(e) => { e.stopPropagation(); setCur(c.id); setReading(rd ? null : { id: c.id, side: "deck" }); }}>
-        <button type="button" className="kppin" title={on ? "kept — spoken for; click to let it go (s)" : "keep this card (s)"}
+        <button type="button" className="kppin" title={on ? "kept · click to remove it (s)" : "keep this card (s)"}
           onClick={(e) => { e.stopPropagation(); setCur(c.id); tapCard(c); }}>{on ? "●" : "○"}</button>
         <span className="kpq"><Line text={cardPrompt(c)} /></span>
         <ReadButton open={rd} onClick={readToggle(c.id, "deck")} />
@@ -494,12 +494,12 @@ function DeckKeeps({ slug, title, minted, pairs, boardId, onBoardState, onDeckCh
   return (
     <div className="bench">
       <div className="sh-head">
-        <span className="sh-what">keeps — {(tree && tree.label) || title || slug}</span>
+        <span className="sh-what">Kept cards · {(tree && tree.label) || title || slug}</span>
         <span className="grow" />
         <span className="sh-note">
           {claims ? `${ideas} idea${ideas === 1 ? "" : "s"} · ` : ""}{keptN} kept of {cards.length}
         </span>
-        <button className="sh-back" onClick={onClose} title="back to the card (esc, or r again)">done ›</button>
+        <button className="sh-back" onClick={onClose} title="back to the card (esc or r)">done ›</button>
       </div>
       {err ? <div className="kp-err" style={{ padding: "8px 20px 0" }}>{err}</div> : null}
       <div className="bench-body">
@@ -509,18 +509,18 @@ function DeckKeeps({ slug, title, minted, pairs, boardId, onBoardState, onDeckCh
           onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragOn(false); }}
           onDrop={dropKeep}>
           <div className="bn-h">
-            keeping {keptN}{claims ? ` · ${ideas} idea${ideas === 1 ? "" : "s"}` : ""}
+            {keptN} kept{claims ? ` · ${ideas} idea${ideas === 1 ? "" : "s"}` : ""}
           </div>
-          <div className="kp-why">what lands here is what the review will owe — the rest was processing</div>
+          <div className="kp-why">Only these cards come back in Review.</div>
           {keptIds.map((id) => {
             const c = byId.get(id);
             if (!c) return null;
             return <KeptRow key={id} card={c} side="keep" editing={editing} setEditing={setEditing}
               reading={reading} setReading={setReading} board={boardId} gone={gone}
-              onSave={saveEdit} onTakeBack={() => post(id, false)} backTitle="back to the deck — not kept after all" />;
+              onSave={saveEdit} onTakeBack={() => post(id, false)} backTitle="remove from kept cards" />;
           })}
           {!keptN
-            ? <div className="kp-quiet">nothing kept yet — click a card on the right (or drag it over) and it lands here</div>
+            ? <div className="kp-quiet">Nothing kept yet. Click a card on the right, or drag it here.</div>
             : null}
         </div>
         <div className="bench-deck">
@@ -531,39 +531,39 @@ function DeckKeeps({ slug, title, minted, pairs, boardId, onBoardState, onDeckCh
           {claims && tree!.tree!.question ? <div className="smq-root"><Line text={tree!.tree!.question} max={150} /></div> : null}
           {questions.length ? (
             <div className="kp-band">
-              <div className="kp-bandl">your cards — asked {deckRids.size ? "over this deck’s source" : "on this board"}; keeping one makes it a card of this deck</div>
+              <div className="kp-bandl">your questions {deckRids.size ? "on this source" : "on this board"} · keep one to add it to this deck</div>
               {questions.map(questionRow)}
             </div>
           ) : null}
           {terms.length ? (
             <div className="kp-band">
-              <div className="kp-bandl">terms — not claims, kept one by one</div>
+              <div className="kp-bandl">terms</div>
               {terms.map(cardRow)}
             </div>
           ) : null}
           {claims && synth ? (
             <div className="kp-band kp-synth">
-              <div className="kp-bandl">the whole — the source in one claim</div>
+              <div className="kp-bandl">the source in one claim</div>
               <ul className="smtree kptree">{claimNode(synth, true)}</ul>
             </div>
           ) : null}
           {claims
             ? <ul className="smtree kptree">{pillars.map((c) => claimNode(c))}</ul>
             : <>
-                <div className="kp-quiet">{treeClaims ? "the tree never met these cards — cards only" : "no tree here — cards only"}</div>
+                <div className="kp-quiet">{treeClaims ? "These cards aren’t linked to the concept tree." : "This deck has no concept tree."}</div>
                 {cards.filter((c) => !c.introduces && !c.authored).map(cardRow)}
               </>}
           {claims && loose.length ? (
             <div className="kp-band">
-              <div className="kp-bandl">loose — no claim holds these</div>
+              <div className="kp-bandl">not under a claim</div>
               {loose.map(cardRow)}
             </div>
           ) : null}
-          {!cards.length ? <div className="kp-quiet">nothing in this deck to keep</div> : null}
+          {!cards.length ? <div className="kp-quiet">This deck has no cards.</div> : null}
         </div>
       </div>
       <KeepsHere boardId={boardId} />
-      <div className="sh-foot"><kbd>↓</kbd><kbd>↑</kbd> through the deck · <kbd>↵</kbd> read · <kbd>s</kbd> keep · <kbd>e</kbd> rewrite · <kbd>esc</kbd> done — only kept cards return for review</div>
+      <div className="sh-foot"><kbd>↓</kbd><kbd>↑</kbd> through the deck · <kbd>↵</kbd> read · <kbd>s</kbd> keep · <kbd>e</kbd> rewrite · <kbd>esc</kbd> done</div>
     </div>
   );
 }
@@ -600,7 +600,7 @@ export function BoardKeeps({ boardId, title, onOpenDeck, onBoardState, onDeckCha
   const saveEdit = makeSaveEdit(onEditSave, setEditing, (id, merged) =>
     setGroups((gs) => gs!.map((g) => ({ ...g, cards: g.cards.map((x) => (x.id === id ? { ...x, ...merged } : x)) }))));
 
-  if (groups === null) return <Reading what={title || "the board"} line="reading the board…" />;
+  if (groups === null) return <Reading what={title || "the board"} line="Loading…" />;
 
   const keptN = groups.reduce((n, g) => n + g.kept, 0);
   const ideasN = groups.reduce((n, g) => n + (g.ideasKept || 0), 0);
@@ -609,43 +609,43 @@ export function BoardKeeps({ boardId, title, onOpenDeck, onBoardState, onDeckCha
   return (
     <div className="bench">
       <div className="sh-head">
-        <span className="sh-what">keeps — {title || "the board"} · the whole board</span>
+        <span className="sh-what">Kept cards · {title || "this board"}</span>
         <span className="grow" />
         <span className="sh-note">
-          keeping {keptN}{ideasN ? ` · ${ideasN} idea${ideasN === 1 ? "" : "s"}` : ""} · across {curatedN} of {groups.length} deck{groups.length === 1 ? "" : "s"}
+          {keptN} kept{ideasN ? ` · ${ideasN} idea${ideasN === 1 ? "" : "s"}` : ""} · across {curatedN} of {groups.length} deck{groups.length === 1 ? "" : "s"}
         </span>
-        <button className="sh-back" onClick={onClose} title="back to the room (esc, or r again)">done ›</button>
+        <button className="sh-back" onClick={onClose} title="back (esc or r)">done ›</button>
       </div>
       {err ? <div className="kp-err" style={{ padding: "8px 20px 0" }}>{err}</div> : null}
       <div className="bench-body">
         <div className="bench-keep">
-          <div className="bn-h">the collection — what this board keeps</div>
-          <div className="kp-why">grouped the way the board reads — take one back from here, and its deck lets it go</div>
+          <div className="bn-h">kept on this board</div>
+          <div className="kp-why">Grouped by source. Remove a card here and it leaves Review.</div>
           {groups.filter((g) => g.cards.length).map((g) => (
             <div key={g.deck} className="bkgroup">
               <div className="bkg-h">{g.label} <span className="bkg-n">{g.kept}</span></div>
               {g.cards.map((c) => (
                 <KeptRow key={c.id} card={c} side="board" editing={editing} setEditing={setEditing}
                   reading={reading} setReading={setReading} board={boardId} gone={gone}
-                  onSave={saveEdit} onTakeBack={() => takeBack(g, c.id)} backTitle="back to its deck — not kept after all" />
+                  onSave={saveEdit} onTakeBack={() => takeBack(g, c.id)} backTitle="remove from kept cards" />
               ))}
             </div>
           ))}
-          {!keptN ? <div className="kp-quiet">nothing kept on this board yet — the rows on the right are where that changes</div> : null}
+          {!keptN ? <div className="kp-quiet">Nothing kept on this board yet. Open a deck on the right to choose cards.</div> : null}
         </div>
         <div className="bench-deck">
-          <div className="bn-h">the board's decks · {groups.length} — dark rows the bench has never seen</div>
+          <div className="bn-h">the board's decks · {groups.length}</div>
           {groups.map((g) => (
             <CoverageRow key={g.deck} label={g.label} kept={g.kept} total={g.total}
               middle={g.ideasTotal != null ? ` · ${g.ideasKept} of ${g.ideasTotal} ideas` : " · cards only"}
               benched={g.benched} lastKeepAt={g.lastKeepAt} what="deck"
               onOpen={() => onOpenDeck(g.deck, g.label)} />
           ))}
-          {!groups.length ? <div className="kp-quiet">no decks on this board yet — a source has to be read into cards first</div> : null}
+          {!groups.length ? <div className="kp-quiet">No decks yet. Make flashcards from a source first.</div> : null}
         </div>
       </div>
       <KeepsHere boardId={boardId} />
-      <div className="sh-foot"><kbd>esc</kbd> back to the room · click a row to curate that deck</div>
+      <div className="sh-foot"><kbd>esc</kbd> back · click a deck to choose its cards</div>
     </div>
   );
 }
@@ -682,7 +682,7 @@ export function LibraryKeeps({ onOpenBoard, onBoardState, onDeckChanged, editing
     unfiled: L.unfiled.map((gr) => ({ ...gr, cards: gr.cards.map((x) => (x.id === id ? { ...x, ...merged } : x)) })),
   }));
 
-  if (lib === null) return <Reading what="the library" line="reading the library…" />;
+  if (lib === null) return <Reading what="the library" line="Loading…" />;
 
   const keptN = lib.boards.reduce((n, b) => n + b.kept, 0) + lib.unfiled.reduce((n, g) => n + g.kept, 0);
   const curatedB = lib.boards.filter((b) => b.kept > 0).length;
@@ -692,7 +692,7 @@ export function LibraryKeeps({ onOpenBoard, onBoardState, onDeckChanged, editing
       {g.cards.map((c) => (
         <KeptRow key={c.id} card={c} side="library" editing={editing} setEditing={setEditing}
           reading={reading} setReading={setReading} gone={gone}
-          onSave={saveEdit} onTakeBack={() => takeBack(g, c.id)} backTitle="back to its deck — not kept after all" />
+          onSave={saveEdit} onTakeBack={() => takeBack(g, c.id)} backTitle="remove from kept cards" />
       ))}
     </div>
   );
@@ -700,18 +700,18 @@ export function LibraryKeeps({ onOpenBoard, onBoardState, onDeckChanged, editing
   return (
     <div className="bench">
       <div className="sh-head">
-        <span className="sh-what">keeps — the library · every board</span>
+        <span className="sh-what">Kept cards · all boards</span>
         <span className="grow" />
         <span className="sh-note">
-          keeping {keptN} · across {curatedB} of {lib.boards.length} board{lib.boards.length === 1 ? "" : "s"}
+          {keptN} kept · across {curatedB} of {lib.boards.length} board{lib.boards.length === 1 ? "" : "s"}
         </span>
         <button className="sh-back" onClick={onClose} title="back to the boards (esc, or r)">done ›</button>
       </div>
       {err ? <div className="kp-err" style={{ padding: "8px 20px 0" }}>{err}</div> : null}
       <div className="bench-body">
         <div className="bench-keep">
-          <div className="bn-h">the collection — everything you keep</div>
-          <div className="kp-why">board by board, chapter by chapter — the whole of what the review is owed</div>
+          <div className="bn-h">everything you kept</div>
+          <div className="kp-why">Every card that comes back in Review.</div>
           {lib.boards.filter((b) => b.kept > 0).map((b) => (
             <div key={b.id} className="blgroup">
               <div className="blg-h">{b.title} <span className="bkg-n">{b.kept}</span></div>
@@ -720,14 +720,14 @@ export function LibraryKeeps({ onOpenBoard, onBoardState, onDeckChanged, editing
           ))}
           {lib.unfiled.length ? (
             <div className="blgroup">
-              <div className="blg-h">unfiled — kept, but no board's shelf reaches these</div>
+              <div className="blg-h">not on any board</div>
               {lib.unfiled.map(keptGroup)}
             </div>
           ) : null}
-          {!keptN ? <div className="kp-quiet">nothing kept anywhere yet — the boards on the right are where that changes</div> : null}
+          {!keptN ? <div className="kp-quiet">Nothing kept yet. Open a board on the right to choose cards.</div> : null}
         </div>
         <div className="bench-deck">
-          <div className="bn-h">the library's boards · {lib.boards.length} — dark rows the bench has never seen</div>
+          <div className="bn-h">all boards · {lib.boards.length}</div>
           {lib.boards.map((b) => {
             const ideas = b.groups.reduce((n, g) => n + (g.ideasKept || 0), 0);
             return (
@@ -738,11 +738,11 @@ export function LibraryKeeps({ onOpenBoard, onBoardState, onDeckChanged, editing
                 onOpen={() => onOpenBoard(b.id, b.title)} />
             );
           })}
-          {!lib.boards.length ? <div className="kp-quiet">no boards hold a deck yet — nothing to curate</div> : null}
+          {!lib.boards.length ? <div className="kp-quiet">No board has flashcards yet.</div> : null}
         </div>
       </div>
       <KeepsHere boardId={null} />
-      <div className="sh-foot"><kbd>esc</kbd> back to the boards · click a board to open its bench</div>
+      <div className="sh-foot"><kbd>esc</kbd> back to all boards · click a board to choose its cards</div>
     </div>
   );
 }

@@ -16,7 +16,7 @@ export default function KeysSheet() {
   return (
     <div className="veil keys-veil" onClick={(e) => { if (e.target === e.currentTarget) closeKeysSheet(); }}>
       <div className="keys-sheet">
-        <div className="ks-head">keys <span className="k">any key closes this</span></div>
+        <div className="ks-head">Shortcuts <span className="k">any key closes this</span></div>
         <div className="ks-body">
           {groups.map(([title, rows]) => (
             <div className="ks-group" key={title}>

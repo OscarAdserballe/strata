@@ -60,7 +60,7 @@ try {
   await imported;
   assert.equal(page.url(),before,"import retains current resource");
   assert.equal(await page.locator('.import-float').count(),0,"imports do not overlay the reader");
-  await page.getByRole('button',{name:'boards',exact:true}).click();
+  await page.getByRole('button',{name:'Home',exact:true}).click();
   const receipt = page.getByRole("region",{name:"Imports"}).locator("li").filter({hasText:"Another note.md"});
   await receipt.getByRole("button",{name:"Open book",exact:true}).waitFor();
   await receipt.getByRole("button",{name:"Open book",exact:true}).click();

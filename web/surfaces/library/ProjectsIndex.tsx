@@ -34,8 +34,7 @@ export default function ProjectsIndex({ reg, onOpen, onWarm, onNew }: ProjectsIn
     <div className="projects">
       <div className="pj-head">
         <div>
-          <div className="td-eyebrow">Projects</div>
-          <h1>What you’re working through</h1>
+          <h1>Projects</h1>
         </div>
         <div className="pj-shelves">
           <button className={"pj-pill" + (shelf === "active" ? " on" : "")} aria-pressed={shelf === "active"} onClick={() => setShelf("active")}>Active {active.length}</button>
@@ -43,8 +42,8 @@ export default function ProjectsIndex({ reg, onOpen, onWarm, onNew }: ProjectsIn
           <button className="td-primary small" onClick={onNew}>New project</button>
         </div>
       </div>
-      {reg === null ? <p className="td-quiet">Reading the room…</p>
-        : !shown.length ? <p className="td-quiet">{shelf === "active" ? "No projects yet. Start one with New project." : "Nothing archived. A finished project goes here, and its kept cards keep coming back on Review."}</p>
+      {reg === null ? <p className="td-quiet">Loading…</p>
+        : !shown.length ? <p className="td-quiet">{shelf === "active" ? "No projects yet. Start one with New project." : "No archived projects. Kept cards from archived projects stay in Review."}</p>
         : <div className="pj-grid">
           {shown.map((v) => <div key={v.project.id} className={"pj-cell" + (v.project.starredAt ? " starred" : anyStarred ? " faded" : "")}>
             {v.project.archivedAt ? null : <ProjectStar board={v.project.id} name={v.project.title} starred={!!v.project.starredAt} className="pj-card-star" />}
@@ -56,7 +55,7 @@ export default function ProjectsIndex({ reg, onOpen, onWarm, onNew }: ProjectsIn
             <span className="td-prog"><span className="td-bar"><b style={{ width: `${v.total ? (100 * v.done) / v.total : 0}%` }} /></span><span>{v.done} of {v.total}</span></span>
             <Segments v={v} />
             {v.next || v.loose.length ? <span className="pj-next">{v.next ? <>Next: <b>{v.next}</b></> : null}
-              {v.units.length && v.loose.length ? `${v.next ? " · " : ""}${v.loose.length} in loose ends` : ""}</span> : null}
+              {v.units.length && v.loose.length ? `${v.next ? " · " : ""}${v.loose.length} not in a unit` : ""}</span> : null}
             </button>
           </div>)}
         </div>}

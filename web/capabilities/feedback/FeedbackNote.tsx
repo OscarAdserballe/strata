@@ -28,21 +28,21 @@ function FeedbackNote({ payload }: FeedbackNoteProps) {
     feedback.send({ ...payload, comment })
       .then(() => { setSent(true); setTimeout(() => setSent(false), 1600); })
       .catch((e) => {
-        const why = StrataWhy(e, "that note wasn't saved");
-        if (typed.current.trim()) setErr(`${why} — it said: “${comment}”`);
+        const why = StrataWhy(e, "couldn't send that");
+        if (typed.current.trim()) setErr(`${why}. You wrote: “${comment}”`);
         else { setText(comment); setErr(why); }
         setOpen(true);
       });
   };
   const close = () => { setText(""); setOpen(false); setErr(""); };
-  if (sent) return <span className="fb"><span className="fb-done">noted ✓</span></span>;
+  if (sent) return <span className="fb"><span className="fb-done">Sent ✓</span></span>;
   return (
     <span className="fb">
-      <button className="fb-b" title="something off here? leave a note"
+      <button className="fb-b" title="report a problem with this"
         onClick={() => { if (open) setOpen(false); else { setErr(""); setOpen(true); } }}>✎</button>
       {open ? (
         <span className="fb-pop">
-          <textarea ref={boxRef} value={text} rows={2} placeholder="what's off here?"
+          <textarea ref={boxRef} value={text} rows={2} placeholder="What's wrong?"
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
               e.stopPropagation();

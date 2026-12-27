@@ -16,7 +16,7 @@ export async function press<T, B extends object>(route: string, board: string, s
     if (held.size > LIMIT) held.delete(held.keys().next().value as string);
     const r = await send(sent.key, sent.body as B);
     if (!gone(r)) return { r, key: sent.key, body: sent.body as B };
-    if (renewed) throw new Error("that source was deleted while it was being added — press again to add it");
+    if (renewed) throw new Error("that source was deleted while it was being added: press again to add it");
     // a new capture, unless another press of it has already found it gone and renewed it
     if (held.get(what) === sent) held.delete(what);
   }

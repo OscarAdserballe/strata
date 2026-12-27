@@ -83,17 +83,17 @@ export default function TopNav(p: TopNavProps) {
       </div>
       <span className="tn-grow" />
       {p.tools}
-      {days && days.total ? <span className="tn-days" title="days you reviewed or read for five minutes">
+      {days && days.total ? <span className="tn-days" title="days you reviewed, or read for five minutes">
         <b>Day {days.total}</b>{days.streak > 1 ? <> · {days.streak} in a row</> : null}</span> : null}
       {p.quiet ? null : <>
-        <button className="tn-jump" onClick={() => jumpTo(reg)} title="a project or a source, by name">Jump to… <kbd>⌘K</kbd></button>
+        <button className="tn-jump" onClick={() => jumpTo(reg)} title="find a project or source">Jump to… <kbd>⌘K</kbd></button>
         <span className="tn-pop">
           <button className="tn-add" aria-expanded={menu === "add"} onClick={(e) => { e.stopPropagation(); if (menu !== "add") setStudy(true); setMenu(menu === "add" ? null : "add"); }}>+ Add</button>
           {menu === "add" ? <span className="addmenu tn-menu" onClick={(e) => e.stopPropagation()}>
-            <button onClick={() => add("file")}><b>a file</b>pdf / md / txt / html</button>
-            <button className="addmenu-study" aria-pressed={study} title="Make flashcards from the file as it arrives; you can always make them later"
-              onClick={() => setStudy((v) => !v)}>make flashcards: {study ? "on" : "off"}</button>
-            <button onPointerDown={() => void loadCapture().catch(() => {})} onClick={() => add("link")}><b>from a link</b>youtube / article</button>
+            <button onClick={() => add("file")}><b>File</b>PDF, Markdown, text, HTML</button>
+            <button className="addmenu-study" aria-pressed={study} title="you can also make them later"
+              onClick={() => setStudy((v) => !v)}>Make flashcards: {study ? "on" : "off"}</button>
+            <button onPointerDown={() => void loadCapture().catch(() => {})} onClick={() => add("link")}><b>Link</b>YouTube or article</button>
           </span> : null}
         </span>
       </>}

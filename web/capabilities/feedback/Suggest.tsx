@@ -43,9 +43,9 @@ export default function Suggest() {
         onCancel={(e) => { if (busy) e.preventDefault(); else setOpen(false); }}>
         <form onSubmit={send}>
           <h2 id={heading}>Suggest improvement</h2>
-          {sent ? <p role="status">Thanks — your suggestion has been saved.</p> : <>
-            <p>What would make Strata better for you?</p>
-            <textarea aria-label="Your suggestion" placeholder="An idea, something confusing, or anything you wish worked better…"
+          {sent ? <p role="status">Suggestion saved.</p> : <>
+            <p>What should change?</p>
+            <textarea aria-label="Your suggestion" placeholder=""
               rows={5} maxLength={4000} required disabled={busy} value={text} onChange={(e) => setText(e.target.value)} />
             {error ? <p className="suggest-error" role="alert">{error}</p> : null}
           </>}

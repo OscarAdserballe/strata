@@ -62,7 +62,7 @@ test("a share link opens one source and its primer, read-only, until it is taken
   assert.equal((await meta(board, rid)).share, undefined);
   const closed = await server.fetch(`/s/${token}`);
   assert.equal(closed.status, 404);
-  assert.match(await closed.text(), /taken back/);
+  assert.match(await closed.text(), /doesn’t work/);
   assert.equal((await server.fetch(`/s/${token}/primer`)).status, 404);
   assert.equal((await server.fetch(`/s/${token}/meta`)).status, 404);
   assert.equal((await server.fetch(`/s/${token}/dist/share.js`)).status, 404, "the reader's code closes with the link");

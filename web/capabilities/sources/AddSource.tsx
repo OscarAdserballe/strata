@@ -77,12 +77,12 @@ async function wireDownWithin(ms: number): Promise<boolean> {
 /** Offline the link waits on the device and is captured when the wire is back; online it is not taken. */
 function waitLink(board: string, url: string): boolean {
   const link = waitingLinks.wait(board, url);
-  if (link) hooks?.toast(`Waiting for a connection · ${shortLink(url)} is captured when you're back online`);
+  if (link) hooks?.toast(`${shortLink(url)} will be added when you're back online`);
   return !!link;
 }
 onWaitingLinks({
-  landed: (l) => { store.invalidate([REGISTER, BOARDS]); hooks?.toast(`Captured ${shortLink(l.url)}`); },
-  refused: (l, e) => hooks?.toastWhy(e, `couldn't capture ${shortLink(l.url)}`),
+  landed: (l) => { store.invalidate([REGISTER, BOARDS]); hooks?.toast(`Added ${shortLink(l.url)}`); },
+  refused: (l, e) => hooks?.toastWhy(e, `couldn't add ${shortLink(l.url)}`),
 });
 
 async function resolve(board: Target): Promise<string | null> {
@@ -99,7 +99,7 @@ export const addSource = {
     try {
       const id = await resolve(board);
       if (id) await addImports(chosen, id, study);
-    } catch (e) { hooks?.toastWhy(e, "couldn't queue files"); }
+    } catch (e) { hooks?.toastWhy(e, "couldn't add those files"); }
   },
   saveLink: async (board: Target, url: string): Promise<"added" | "captions" | "waiting"> => {
     const u = url.trim();
@@ -150,7 +150,7 @@ export function AddSourceForm({ board = UNFILED }: { board?: Target }) {
     if (!url || busy) return;
     setBusy(true); setErr("");
     try { await addSource.saveLink(board, url); setLink(""); }
-    catch (e) { setErr(StrataWhy(e, "couldn't take that link")); }
+    catch (e) { setErr(StrataWhy(e, "couldn't add that link")); }
     setBusy(false);
   }
   return <>
@@ -161,7 +161,7 @@ export function AddSourceForm({ board = UNFILED }: { board?: Target }) {
       <button className="rg-take-b home-save" disabled={busy || !link.trim()}>{busy ? "Saving…" : "Save link"}</button>
       <span className="home-capture-divider" aria-hidden="true" />
       <button type="button" className="home-quiet" onClick={() => addSource.file(board, study)}>+ Add file</button>
-      <button type="button" className="home-quiet" aria-pressed={study} title="Make flashcards from the file as it arrives; you can always make them later"
+      <button type="button" className="home-quiet" aria-pressed={study} title="you can also make them later"
         onClick={() => setStudy((v) => !v)}>flashcards: {study ? "on" : "off"}</button>
       <KindleHelp />
     </form>

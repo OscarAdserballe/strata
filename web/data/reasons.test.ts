@@ -11,13 +11,13 @@ test("the server's own words are the reason, whenever it gave any", () => {
     "that is bigger than this server takes — a file may be up to 48 MB",
   );
   assert.equal(StrataWhy(err("a source needs a name", 400), "couldn't rename that"),
-    "couldn't rename that — a source needs a name");
+    "couldn't rename that: a source needs a name");
 });
 
 test("a bare status is turned into something a person can act on", () => {
   // api() falls back to `HTTP <n>` when the body carried no error string
   assert.match(StrataReason(err("HTTP 401", 401)), /signed out/);
-  assert.match(StrataReason(err("HTTP 404", 404)), /isn't on this server/);
+  assert.match(StrataReason(err("HTTP 404", 404)), /no longer exists/);
   assert.match(StrataReason(err("HTTP 503", 503)), /no model key/);
   assert.equal(StrataReason(err("HTTP 500", 500)), "the server said 500");
 });

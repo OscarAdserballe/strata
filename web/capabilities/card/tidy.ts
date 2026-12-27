@@ -10,7 +10,7 @@ export function withDeadline<T>(p: Promise<T>, ms: number, what: string, said?: 
     const t = setTimeout(() => {
       if (done) return;
       done = true;
-      reject(new Error(said ?? `${what} didn't come back after ${Math.round(ms / 1000)}s — the wire may be down; your words are still here, try again`));
+      reject(new Error(said ?? `${what} took longer than ${Math.round(ms / 1000)}s. Your text is still here: check your connection and try again.`));
     }, ms);
     p.then((v) => { if (done) return; done = true; clearTimeout(t); resolve(v); },
            (e) => { if (done) return; done = true; clearTimeout(t); reject(e); });

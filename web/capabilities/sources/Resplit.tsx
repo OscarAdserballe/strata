@@ -43,5 +43,5 @@ export default function ResplitDialog({ board, rid, onClose, onDone, onError }: 
       .finally(() => setSaving(false));
   };
   return <Plan.default source={choice} plan={choice.plan} saving={saving} onClose={onClose} onConfirm={confirm}
-    hint="The sections as they are. Split, join or untick, then re-distil." confirmLabel="Re-distil" />;
+    hint="Split, join or untick sections, then make the cards again." confirmLabel="Make cards" />;
 }

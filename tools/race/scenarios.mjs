@@ -897,7 +897,7 @@ const captureLostAnswer = {
       ytDlpCommand: "yt-dlp --race", ytDlpCommands: { macos: "yt-dlp --race", windows: "yt-dlp --race" } } }));
     await page.goto(`${t.base}/?board=${b.id}`);
     await page.getByRole("navigation", { name: "Strata" }).getByRole("button", { name: "+ Add", exact: true }).click();
-    await page.locator(".addmenu").getByRole("button", { name: "from a link youtube / article", exact: true }).click();
+    await page.locator(".addmenu").getByRole("button", { name: "Link YouTube or article", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await dialog.locator("input").fill(url);
     await dialog.locator("input").press("Enter");
@@ -959,7 +959,7 @@ const shareLostAnswer = {
     t.check("one", first.length === 1 && first[0].revoked_at === null, `${first.length} link(s) after ${presses} press(es) and ${sent.length} request(s)`);
 
     const back = t.net.hold(isBack);
-    await item("Take the link back").click();
+    await item("Stop sharing").click();
     await back.arrived(1);
     back.release();
     await item("Share a link").waitFor({ timeout: GRACE_MS + 20_000 });
@@ -1335,7 +1335,7 @@ async function cancelAndCaptureAgain(t, title, { lostAck = null, beforeSecondPre
   const dialog = page.getByRole("dialog");
   const captureIt = async (beforePress = null) => {
     await page.getByRole("navigation", { name: "Strata" }).getByRole("button", { name: "+ Add", exact: true }).click();
-    await page.locator(".addmenu").getByRole("button", { name: "from a link youtube / article", exact: true }).click();
+    await page.locator(".addmenu").getByRole("button", { name: "Link YouTube or article", exact: true }).click();
     await dialog.locator("input").fill(url);
     await dialog.locator("input").press("Enter");
     await dialog.locator("textarea").fill(vtt);
@@ -1762,7 +1762,7 @@ const resplitRaces = {
     const cover = page.locator(".pp-src").filter({ has: page.locator(".pp-sname", { hasText: name }) });
     await cover.hover();
     await cover.locator(".tl-more").click();
-    await cover.getByRole("button", { name: "re-distil…", exact: true }).click();
+    await cover.getByRole("button", { name: "make cards again…", exact: true }).click();
     const editor = page.getByRole("dialog", { name });
     await editor.getByRole("button", { name: "Join unit 3 with previous", exact: true }).click();
     await t.net.idle(300);
@@ -1771,7 +1771,7 @@ const resplitRaces = {
     const keepB = t.api(`/api/decks/${decks[1]}/keeps`, "POST", { add: [twoB.id] }).then(() => acked.push(twoB.id), (e) => t.say(`the racing keep was refused: ${e.message.slice(0, 80)}`));
     const grade = t.api("/api/review/grade", "POST", { requestId: `race-resplit-${t.seed}-${Date.now().toString(36)}`, course: decks[1], card: twoA.id, got: true })
       .then(() => true, (e) => { t.say(`the racing grade was refused: ${e.message.slice(0, 80)}`); return false; });
-    await Promise.all([editor.getByRole("button", { name: "Re-distil", exact: true }).click(), keepB, grade]);
+    await Promise.all([editor.getByRole("button", { name: "Make cards", exact: true }).click(), keepB, grade]);
     const closed = await editor.waitFor({ state: "detached", timeout: GRACE_MS * 3 }).then(() => true, () => false);
     await page.evaluate(() => window.__strataSettled?.());
     await t.net.idle(500);
@@ -2500,7 +2500,7 @@ const distilKeepLost = {
     const page = await t.open({ latency: true, lostAck: { match: isKeep, pick: new Set([1]), key: (e) => e.headers["idempotency-key"] ?? null } });
     await page.goto(`${t.base}/?board=${b.id}&view=cram`);
     await page.locator(".cram-modes").getByRole("button", { name: "distil", exact: true }).click({ timeout: 30_000 });
-    await page.getByRole("button", { name: "Map the marks" }).click();
+    await page.getByRole("button", { name: "Group them" }).click();
     await page.locator(".dst-open").first().click({ timeout: 30_000 });
     await page.getByRole("button", { name: "keep card", exact: true }).click();
     await page.evaluate(() => window.__strataSettled?.());

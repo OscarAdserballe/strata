@@ -61,7 +61,7 @@ const server = createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`strata (reading room) listening on http://${HOST}:${PORT}`);
+  console.log(`strata listening on http://${HOST}:${PORT}`);
   console.log(`  base: ${BASE_PATH}`);
   console.log(`  db: ${DB_PATH}`);
   console.log(`  gemini: ${FAKE_MODEL ? "[FAKE MODEL — preview mode, no real calls]" : geminiAvailable ? `[key ok] tidy=${CHAT_MODEL}(think ${CHAT_THINKING ?? "default"}) distil=${DISTIL_MODEL}` : "[NO GEMINI_API_KEY — no cards are made]"}`);

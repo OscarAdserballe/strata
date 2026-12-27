@@ -123,11 +123,11 @@ export const keepRoutes: Route[] = [
     const boardId = String(b.board ?? ""), mid = String(b.mint ?? "");
     const m = q.minted.get(boardId, mid) as MintedRow | undefined;
     if (!m) { sendJson(res, 404, { error: "no such question" }); return; }
-    if (m.state !== "closed") { sendJson(res, 400, { error: "still open — a card closes on your sentence, and there isn't one yet" }); return; }
+    if (m.state !== "closed") { sendJson(res, 400, { error: "that question has no answer yet" }); return; }
     const home = m.card_id ? q.cardAny.get(m.card_id) : null;
     if (home && home.course !== slug) {
       const title = q.course.get(home.course)?.title ?? home.course;
-      sendJson(res, 400, { error: `already kept into ${title} — a question has one home` });
+      sendJson(res, 400, { error: `already kept in ${title}` });
       return;
     }
     commit(() => {

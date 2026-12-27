@@ -32,12 +32,12 @@ export function StrataReason(e: unknown): string {
     if (!msg) return "no reason given";
     return /failed to fetch|load failed|networkerror/i.test(msg) ? "the server didn't answer" : msg;
   }
-  if (err.status === 401) return "you're signed out — reload to sign in again";
-  if (err.status === 404) return vague ? "it isn't on this server any more" : msg;
+  if (err.status === 401) return "you're signed out. Reload to sign in again";
+  if (err.status === 404) return vague ? "it no longer exists" : msg;
   if (err.status === 503) return vague ? "no model key on this server" : msg;
   return vague ? `the server said ${err.status}` : msg;
 }
-export const StrataWhy = (e: unknown, said: string): string => `${said} — ${StrataReason(e)}`;
+export const StrataWhy = (e: unknown, said: string): string => `${said}: ${StrataReason(e)}`;
 
 export const StrataMB = (n: number): string =>
   n >= 1024 * 1024 ? `${(n / (1024 * 1024)).toFixed(n < 10 * 1024 * 1024 ? 1 : 0)} MB` : `${Math.max(1, Math.round(n / 1024))} kB`;

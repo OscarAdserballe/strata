@@ -18,7 +18,7 @@ export function useBoardActions(options: BoardActionOptions = {}) {
     return {
       create(question?: string): Promise<{ board: Board; state: BoardState } | null> {
         const q = (question || "").trim();
-        return boards.create(q ? { question: q } : { title: UNTITLED_BOARD }).catch(said("couldn't make a board"));
+        return boards.create(q ? { question: q } : { title: UNTITLED_BOARD }).catch(said("couldn't create a board"));
       },
       rename(id: string, title: string) {
         const next = (title || "").trim();

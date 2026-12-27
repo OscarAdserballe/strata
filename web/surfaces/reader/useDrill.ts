@@ -202,7 +202,7 @@ export function useDrill(room: DrillRoom, { stateRef, nav, activeId, board }: { 
       const lists = await Promise.all(slugs.map((sl) => StrataAPI.deckIgnored(sl).then((j) => j.cards || []).catch(() => [])));
       setIgnoredPile({ board: s.activeId, cards: lists.flat() });
       setQDeck({ kind: "ignored", name: "ignored" }); room.setPairIdx(0); setPos(0); setRevealed(false); setPicked(null);
-    } catch (e) { room.toastWhy(e, "couldn't read the ignored pile"); }
+    } catch (e) { room.toastWhy(e, "couldn't load the ignored cards"); }
   }
   function restoreCard() {
     const s = stateRef.current, c = s.card;
@@ -250,8 +250,8 @@ export function useDrill(room: DrillRoom, { stateRef, nav, activeId, board }: { 
   // grades are saved on the save path's grades lane; the deck moves on without waiting
   const gradeDropped = (e: unknown) => {
     const status = e ? (e as { status?: unknown }).status : undefined;
-    return status === 0 ? room.toast("a grade couldn't reach the server — it will retry when you reopen Strata", 2400)
-      : status === 404 ? room.toast("that card is no longer in its deck — its grade wasn't saved", 4200)
+    return status === 0 ? room.toast("couldn't save a grade · it retries when you reopen Strata", 2400)
+      : status === 404 ? room.toast("that card was deleted, so its grade wasn't saved", 4200)
       : room.toastWhy(e, "a grade wasn't saved");
   };
   function gradeCard(got: boolean) {
@@ -341,7 +341,7 @@ export function useDrill(room: DrillRoom, { stateRef, nav, activeId, board }: { 
 
   async function goToCardSource(c: DrillCard) {
     const i = stateRef.current.pairs.findIndex((p) => (c.pairId ? p.id === c.pairId : p.deck === deckOf(c)));
-    if (i < 0) { room.toast("that card's page has left this board"); return; }
+    if (i < 0) { room.toast("that card's source is no longer on this board"); return; }
     toggleCardsOnly(false);
     openPair(i, c.id);
     for (let t = 0; t < 30; t++) {

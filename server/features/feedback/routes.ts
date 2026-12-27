@@ -14,7 +14,7 @@ export const feedbackRoutes: Route[] = [
   route("POST", "/api/feedback", async ({ res, body, commit }) => {
     const b = await body<{ board?: string; kind?: string; card?: string; deck?: string; messageIdx?: number; context?: unknown; comment?: string }>();
     const comment = typeof b.comment === "string" ? b.comment.trim() : "";
-    if (!comment) { sendJson(res, 400, { error: "an empty note says nothing" }); return; }
+    if (!comment) { sendJson(res, 400, { error: "write something first" }); return; }
     const kind = b.kind;
     if (kind !== "chat" && kind !== "card" && kind !== "general") { sendJson(res, 400, { error: "kind must be chat, card or general" }); return; }
     const id = genId("f");

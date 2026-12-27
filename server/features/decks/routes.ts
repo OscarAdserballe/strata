@@ -62,7 +62,7 @@ export const deckRoutes: Route[] = [
       if (f.key === "options") {
         const cur = Array.isArray(payload.options) ? payload.options : null;
         if (!cur || !Array.isArray(v) || v.length !== cur.length || v.some((o) => typeof o !== "string")) {
-          sendJson(res, 400, { error: "the options are rewritten in place — same number, same order" }); return;
+          sendJson(res, 400, { error: "keep the same number of options, in the same order" }); return;
         }
         patch.options = (v as string[]).map((o) => o.slice(0, FACE_MAX));
         continue;

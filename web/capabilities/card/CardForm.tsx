@@ -14,7 +14,7 @@ import { useWireDown } from "../offline/useWireDown.ts";
 
 export function EditButton({ onClick, edited }: { onClick: (e: MouseEvent<HTMLButtonElement>) => void; edited: boolean }) {
   return <button type="button" className={"ced-b" + (edited ? " on" : "")}
-    title={edited ? "you rewrote this card — rewrite it again (e)" : "rewrite this card in your own words (e)"}
+    title={edited ? "edit this card again (e)" : "edit this card (e)"}
     onMouseDown={(e) => e.preventDefault()} onClick={onClick}>{edited ? "edited" : "edit"}</button>;
 }
 
@@ -194,7 +194,7 @@ function CardForm({ card, faces, onSave, onCancel, onDelete }: CardFormProps) {
   return (
     <div className="ced" onKeyDown={onKeyDown} onClick={(e) => e.stopPropagation()}>
       {theirs ? <div className="ced-theirs" role="region" aria-label="The card as it is now saved">
-        <Preview fields={fields} draft={theirs} label="Saved meanwhile, elsewhere" />
+        <Preview fields={fields} draft={theirs} label="Saved somewhere else" />
       </div> : null}
       {preview ? <div ref={previewRef} tabIndex={-1} role="region" aria-label="Formatted card preview">
         <Preview fields={fields} draft={preview} label={theirs ? "Yours" : "Formatted preview"} />
@@ -209,7 +209,7 @@ function CardForm({ card, faces, onSave, onCancel, onDelete }: CardFormProps) {
           title="remove this card from its deck and review" onClick={remove}>{busy === "deleting" ? "deleting…" : "delete card"}</button> : null}
         {preview ? <button type="button" className="ced-x" disabled={!!busy} onClick={backToEditing}>Back to editing</button> : null}
         <button type="button" className="ced-x" disabled={!!busy && busy !== "saving"} onClick={onCancel}>{theirs ? "use theirs" : "cancel"}</button>
-        {preview ? null : <button type="button" className="ced-x ced-format" disabled={!!busy || down} title={down ? "formatting asks the model, which needs a connection" : "tidy the wording and preview it before saving"}
+        {preview ? null : <button type="button" className="ced-x ced-format" disabled={!!busy || down} title={down ? "formatting needs a connection" : "tidy the wording and preview it before saving"}
           onClick={format}>{busy === "tidying" ? "Formatting…" : down ? "Format · needs a connection" : "Format"}</button>}
         <button type="button" className="ced-go" disabled={!!busy} onClick={save}>{busy === "saving" ? "Saving…" : theirs ? "Keep mine" : preview ? "Confirm save" : "Save"}</button>
       </div>

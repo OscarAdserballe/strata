@@ -75,7 +75,7 @@ export default function Share() {
     history.pushState(null, "", v === "paper" ? "?view=paper" : location.pathname);
     setView(v);
   };
-  if (gone) return <p className="share-says">This link was taken back, or never was.</p>;
+  if (gone) return <p className="share-says">This link doesn’t work any more.</p>;
   if (!meta) return null;
   return (
     <div className="share" style={{ zoom: String(ROOM), "--room": String(ROOM) } as CSSProperties}>
@@ -86,7 +86,7 @@ export default function Share() {
               {(["primer", "paper"] as const).map((v) => <button key={v} type="button" aria-pressed={view === v} onClick={() => pick(v)}>{v}</button>)}
             </nav>
           : null}
-        <span className="share-by">shared from Strata · read-only</span>
+        <span className="share-by">Shared from Strata</span>
       </header>
       {view === "primer" ? <Live key="primer" url={StrataPath("primer")} />
         : meta.kind === "pdf" ? <Pdf meta={meta} />

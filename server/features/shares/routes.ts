@@ -37,7 +37,7 @@ const STYLE = `body{margin:0;background:#fbf8f2;color:#6c6861;font-family:Georgi
 
 const gone = (res: ServerResponse): void => {
   res.writeHead(404, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
-  res.end(`<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Strata</title><style>${STYLE}</style></head><body><p class="gone">This link was taken back, or never was.</p></body></html>`);
+  res.end(`<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Strata</title><style>${STYLE}</style></head><body><p class="gone">This link doesn’t work any more.</p></body></html>`);
 };
 
 /** A live page as the room frames it, with the bridge the reader talks to, and nothing that answers a save. */
@@ -64,7 +64,7 @@ export const sharePublicRoutes: Route[] = [
 
   route("GET", new RegExp(`^/s/${TOKEN}/meta$`), ({ res, params }) => {
     const o = opened(params[0]);
-    if (!o) { sendJson(res, 404, { error: "this link was taken back" }); return; }
+    if (!o) { sendJson(res, 404, { error: "this link no longer works" }); return; }
     const meta: SharedMeta = { title: titleOf(o.src), filename: o.src.filename ?? "source", kind: kindOf(o.src), primer: !!o.primer?.bytes_len, originUrl: o.src.origin_url ?? null };
     res.setHeader("X-Robots-Tag", "noindex");
     sendJson(res, 200, meta);

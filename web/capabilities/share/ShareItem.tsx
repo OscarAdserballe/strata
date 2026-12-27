@@ -21,21 +21,21 @@ export default function ShareItem({ board, src, of }: { board: string; src: Reso
     setBusy(true); setSaid(null);
     sources.share(board, src.id)
       .then(async (r) => { const url = linkOf(r.path); setSaid(await copy(url) ? "link copied" : url); })
-      .catch((e: unknown) => setSaid(StrataWhy(e, "the link couldn't be made")))
+      .catch((e: unknown) => setSaid(StrataWhy(e, "couldn't create the link")))
       .finally(() => setBusy(false));
   };
   const again = async () => { const url = linkOf(`${base()}s/${token}`); setSaid(await copy(url) ? "link copied" : url); };
   const back = () => {
     setBusy(true); setSaid(null);
     sources.unshare(board, src.id)
-      .then(() => setSaid("taken back: the link no longer opens"))
-      .catch((e: unknown) => setSaid(StrataWhy(e, "the link couldn't be taken back")))
+      .then(() => setSaid("the link no longer works"))
+      .catch((e: unknown) => setSaid(StrataWhy(e, "couldn't remove the link")))
       .finally(() => setBusy(false));
   };
   return <>
-    <button disabled={busy} onClick={shared ? () => void again() : make} title="anyone with the link reads this source and its primer, nothing else">
-      <b>{busy ? "Making the link…" : shared ? "Copy share link" : "Share a link"}</b>{said ?? (shared ? "shared · read-only" : "source + primer, no login")}
+    <button disabled={busy} onClick={shared ? () => void again() : make} title="anyone with the link can read this source and its primer">
+      <b>{busy ? "Working…" : shared ? "Copy share link" : "Share a link"}</b>{said ?? (shared ? "shared · read-only" : "anyone with the link can read")}
     </button>
-    {shared ? <button disabled={busy} onClick={back}><b>Take the link back</b>it stops opening</button> : null}
+    {shared ? <button disabled={busy} onClick={back}><b>Stop sharing</b>the link stops working</button> : null}
   </>;
 }

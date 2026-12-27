@@ -20,7 +20,7 @@ const at = (where?: string) => where ? <span className="pp-where">{where}</span>
 function PlanInfo({ plan }: { plan: PrimerPlan }) {
   const open = usePlanOpen();
   return <span className="rbar-primer-info">
-    <button className={"rbar-primer info" + (open ? " on" : "")} title="the plan this primer was drawn from (i)" onClick={togglePlan}>ⓘ</button>
+    <button className={"rbar-primer info" + (open ? " on" : "")} title="the plan behind this primer (i)" onClick={togglePlan}>ⓘ</button>
     {open ? <div className="primer-plan" role="dialog" aria-label="the primer's plan" onKeyDown={(e) => { if (e.key === "Escape") setPlanOpen(false); }}>
       <div className="pp-q">{plan.question}</div>
       <div className="pp-h">threads</div>
@@ -34,7 +34,7 @@ function PlanInfo({ plan }: { plan: PrimerPlan }) {
 
 function BesideToggle() {
   const on = useBeside();
-  return <button className={"rbar-primer beside" + (on ? " on" : "")} aria-pressed={on} title={on ? "put the primer away (g)" : "the primer beside the paper (g)"} onClick={toggleBeside}>
+  return <button className={"rbar-primer beside" + (on ? " on" : "")} aria-pressed={on} title={on ? "hide the primer (g)" : "show the primer beside the source (g)"} onClick={toggleBeside}>
     <svg viewBox="0 0 16 12" width="11" height="8" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden="true"><rect x=".7" y=".7" width="14.6" height="10.6" rx="1.6" /><path d="M6 .7v10.6" />{on ? <path d="M2.4 3.5h2M2.4 6h2M2.4 8.5h2" /> : null}</svg> beside</button>;
 }
 
@@ -51,23 +51,23 @@ export default function PrimerButton({ board, src, of, onOpen }: PrimerButtonPro
   const ask = () => {
     setAsking(true); setWhy(null);
     sources.primer(board, src.id)
-      .catch((e: unknown) => setWhy(StrataWhy(e, "the primer couldn't be asked for")))
+      .catch((e: unknown) => setWhy(StrataWhy(e, "couldn't request a primer")))
       .finally(() => setAsking(false));
   };
   const waiting = !!src.primer?.askedAt;
   if (src.primer?.id) {
     return <span className="rbar-primer-pair">
-      <button className="rbar-primer on" title="the page to read before page 1" onClick={() => onOpen(src.primer!.id!)}>primer</button>
+      <button className="rbar-primer on" title="open the primer" onClick={() => onOpen(src.primer!.id!)}>primer</button>
       {src.kind === "pdf" ? <BesideToggle /> : null}
       {src.primer.plan ? <PlanInfo plan={src.primer.plan} /> : null}
-      <button className="rbar-primer redraw" disabled={asking || waiting} title={waiting ? "being redrawn" : why ?? "draw the primer again"} onClick={ask}>{waiting ? "redrawing…" : "↻"}</button>
+      <button className="rbar-primer redraw" disabled={asking || waiting} title={waiting ? "being made again" : why ?? "make the primer again"} onClick={ask}>{waiting ? "remaking…" : "↻"}</button>
     </span>;
   }
   // not asked for yet: the ask lives in the bar's ⋯ menu (PrimerAsk)
   if (!asking && !waiting && !why) return null;
   return <button className="rbar-primer" disabled={asking || waiting}
-    title={why ?? (waiting ? "asked for: the routine is drawing it" : "ask the routine to draw a one-page primer of this source")}
-    onClick={ask}>{asking ? "asking…" : waiting ? "primer coming…" : "primer: try again"}</button>;
+    title={why ?? (waiting ? "being made" : "make a one-page introduction to this source")}
+    onClick={ask}>{asking ? "requesting…" : waiting ? "making primer…" : "primer: try again"}</button>;
 }
 
 /** The ⋯ menu's "Make a primer", for a source with none asked for. */
@@ -75,10 +75,10 @@ export function PrimerAsk({ board, src }: { board: string; src: ResourceMeta }) 
   const [asking, setAsking] = useState(false);
   const [why, setWhy] = useState<string | null>(null);
   if (src.primerOf || src.primer?.id || src.primer?.askedAt) return null;
-  return <button disabled={asking} title={why ?? "ask the routine to draw a one-page primer of this source"} onClick={() => {
+  return <button disabled={asking} title={why ?? "make a one-page introduction to this source"} onClick={() => {
     setAsking(true); setWhy(null);
     sources.primer(board, src.id)
-      .catch((e: unknown) => setWhy(StrataWhy(e, "the primer couldn't be asked for")))
+      .catch((e: unknown) => setWhy(StrataWhy(e, "couldn't request a primer")))
       .finally(() => setAsking(false));
-  }}><b>{asking ? "Asking…" : why ? "Primer: try again" : "Make a primer"}</b>a page before p. 1</button>;
+  }}><b>{asking ? "Requesting…" : why ? "Primer: try again" : "Make a primer"}</b>one-page introduction</button>;
 }

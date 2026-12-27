@@ -50,7 +50,7 @@ export default function ConnectPanel() {
     try { await agents.revoke(id); } catch (err) { setError(StrataWhy(err, "Couldn't revoke that token")); }
   }
   return <div className="home-tool-form">
-    <p className="home-tool-note">Claude Code and Codex can read this room (your boards, kept cards, questions, highlights and sources) and add files, questions and log lines to it. Each agent gets its own token, which you can revoke here.</p>
+    <p className="home-tool-note">Claude Code and Codex can read your boards, kept cards, questions, highlights and sources, and add files, questions and log lines to them. Each agent gets its own token, which you can revoke here.</p>
     {error ? <p role="alert">{error}</p> : null}
     {made ? <>
       <p role="status">Token for <b>{made.name}</b>. It's shown only now: copy it into your agent before closing.</p>

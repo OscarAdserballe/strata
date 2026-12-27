@@ -261,7 +261,7 @@ test("the form's late answer for a YouTube link leaves a dialog opened meanwhile
   r.out[0].answer({ kind: "youtube", url: TALK, title: "A talk", ytDlpCommand: "yt-dlp" });
   const said = await saved;
   assert.equal(r.cap, open, "the form's answer replaced the open dialog: its pasted captions are gone");
-  assert.ok(said instanceof Error && /dialog is open/.test(said.message), `the form is told why, and keeps its link (said ${String(said)})`);
+  assert.ok(said instanceof Error && /another link is still being added/.test(said.message), `the form is told why, and keeps its link (said ${String(said)})`);
   r.cap = null;
   const again = C.saveLink("b1", TALK);
   await settle();

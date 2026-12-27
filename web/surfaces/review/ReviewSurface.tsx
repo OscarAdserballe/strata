@@ -64,12 +64,12 @@ function WhereThisSits({ card, trees }: { card: ReviewItem; trees: Trees }) {
   return (
     <div className="rtree">
       <div className="rtree-h">
-        <span className="rtree-lbl">where this sits</span>
+        <span className="rtree-lbl">in the concept tree</span>
         <span className="rtree-src">{tree.label || tree.courseTitle}</span>
       </div>
       {tree.tree.question ? <div className="smq-root"><Line text={tree.tree.question} max={PHONE ? 110 : 180} /></div> : null}
       <ClaimTree claims={tree.tree.claims} here={here} dim={false} />
-      {!here ? <div className="rtree-no">this card was authored, not distilled — it has no place in this tree</div> : null}
+      {!here ? <div className="rtree-no">This card isn’t linked to the concept tree.</div> : null}
     </div>
   );
 }
@@ -334,14 +334,14 @@ function ReviewSurface({ initial, onClose, onOpen, composer, onNewCard, onCompos
         onSkip={(k, off) => setSkip((s) => (off ? s.concat(k) : s.filter((x) => x !== k)))} /></div> : <div className="rwrap">
         <div className="rhead">
           <span className="ltitle">{ending ? "Today" : "Review"}</span>
-          <span className="lsub">{ending ? "where the reviewing went" : "today’s cards, every board"}</span>
+          <span className="lsub">{ending ? "today’s results" : "today’s cards"}</span>
           <span className="grow" />
           {!ending && card ? <span className={"rtimer" + (remaining <= 6e4 ? " low" : "")}
-            title={remaining ? "five-minute review nudge" : "five minutes — keep going if you want"}>{clock(remaining)}</span> : null}
+            title={remaining ? "five-minute timer" : "five minutes are up"}>{clock(remaining)}</span> : null}
           {!composer && onNewCard ? <button className="seg" onClick={() => onNewCard(ending ? null : card)}
             title="make a card without leaving the review">new card</button> : null}
           <button className="seg" disabled={savingGrade && (ending || !card)} onClick={() => endSession()}
-            title={ending ? "back to the boards (esc)" : judged ? "end the sitting and see the day (esc)" : "back to the boards (esc)"}>✕</button>
+            title={ending ? "back to the boards (esc)" : judged ? "end the review (esc)" : "back to the boards (esc)"}>✕</button>
         </div>
         {gradeError ? <p role="alert">{gradeError} <button onClick={() => grades.retry()}>Retry saving reviews</button></p>
           : dropped ? <p className="rdropped" onClick={() => setDropped("")}>{dropped}</p> : null}
@@ -350,7 +350,7 @@ function ReviewSurface({ initial, onClose, onOpen, composer, onNewCard, onCompos
             <Composer front0={composer.front} answer={composer.answer} anchor={composer.anchor}
               closing={!!composer.mintId} review onSave={onComposerSave} onCancel={onComposerCancel} />
           </div>
-        ) : error ? <div className="rdone"><div className="rdone-line">couldn’t load the review — the wire may be down</div></div>
+        ) : error ? <div className="rdone"><div className="rdone-line">Couldn’t load your cards. Check your connection and try again.</div></div>
         : queue === null ? null
         : (ending || !card) && savingGrade ? gradeError ? null : <div className="rdone"><div className="rdone-line" role="status">Finishing review…</div></div>
         : ending ? <SessionMap onClose={onClose} onOpen={onOpen} left={queue.length} />
@@ -372,14 +372,14 @@ function ReviewSurface({ initial, onClose, onOpen, composer, onNewCard, onCompos
                 actions={[
                   ...(answered && !gradeError ? gradeActions(grade) : []),
                   !answered && card.type !== "mcq" ? { id: "reveal", label: "reveal", kbd: "space", live: true, on: advance } : null,
-                  answered && onOpen && placed[card.course] !== false ? { id: "jump", label: "go to where this lives", kbd: "↵", on: jump } : null,
+                  answered && onOpen && placed[card.course] !== false ? { id: "jump", label: "open in source", kbd: "↵", on: jump } : null,
                 ]}
                 hints={[!answered && card.type === "mcq" ? { id: "pick", text: "answer", kbd: "1–4" } : null]} />
             </>)}
             <div className="rule" />
             <div className="count">{queue.length} to go</div>
             <div className="rend" onClick={(e) => e.stopPropagation()}>
-              <button className="rendb" onClick={() => endSession()}>{judged ? "end here — see the day" : "end here"}</button>
+              <button className="rendb" onClick={() => endSession()}>end review</button>
             </div>
             {answered ? <><CardHistory key={card.id} card={card} /><WhereThisSits card={card} trees={trees} /></> : null}
           </div>
@@ -387,7 +387,7 @@ function ReviewSurface({ initial, onClose, onOpen, composer, onNewCard, onCompos
         : finished ? (
           <div className="rdone">
             <div className="rdone-mark">✓</div>
-            <div className="rdone-line">nothing due right now</div>
+            <div className="rdone-line">Nothing due</div>
             {finished.nextDueAt ? <div className="rdone-when">next cards {until(finished.nextDueAt)}</div> : null}
             <button className="lask-go" onClick={onClose}>{PHONE ? "done" : "back to the boards"}</button>
           </div>

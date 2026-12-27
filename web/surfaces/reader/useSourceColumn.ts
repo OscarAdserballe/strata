@@ -497,7 +497,7 @@ export function useSourceColumn(room: SourceRoom, v: SourceColumnView, { pageRef
       // 404 is the ordinary never-distilled case, not a failure
       const err = e as { status?: number; message?: string };
       // a 503 from the shelf is a tree this device never saved, not a broken one
-      const said = err.status === 503 && StrataWireDown() ? "not saved on this device — download the board while online" : err.message;
+      const said = err.status === 503 && StrataWireDown() ? "not saved on this device: download the board while online" : err.message;
       setTrees((m) => ({ ...m, [sid]: err.status === 404 ? { missing: true } : { data: { status: "error", error: said } } }));
     }
   }
@@ -544,7 +544,7 @@ export function useSourceColumn(room: SourceRoom, v: SourceColumnView, { pageRef
     // the reader has to be back on screen before we can measure anything in it
     requestAnimationFrame(async () => {
       if (!pageRef.current) return;
-      if (!(await adapterOf(s.kind).reveal(anchorOf({ source: anchor })))) room.toast("that part of the source isn't marked up");
+      if (!(await adapterOf(s.kind).reveal(anchorOf({ source: anchor })))) room.toast("couldn't find that part of the source");
     });
   }
 
@@ -562,7 +562,7 @@ export function useSourceColumn(room: SourceRoom, v: SourceColumnView, { pageRef
     if (room.live().treeOpen) { readerTop.current = 0; setTreeOpen(false); }
     const a = adapterOf(s.kind);
     if (await a.reveal(anchorOf({ source: c.source }))) { a.openLayers?.([c.id]); return; }
-    room.toast("that part isn't in this source");
+    room.toast("couldn't find that part of the source");
   }
 
   useEffect(() => {

@@ -32,7 +32,7 @@ export function addSourceFrom(kind: "file" | "link", at: { activeId: string | nu
     cur: b.id === at.activeId,
     run: () => add(kind, b.id),
   }));
-  items.push({ group: "or", label: "+ a new board", meta: "named after the source, until you rename it",
+  items.push({ group: "or", label: "+ a new board", meta: "named after the source",
     run: () => { void at.newBoard("").then((b) => { if (b) add(kind, b.id); }); } });
   setPicker({ items, sel: 0 });
 }

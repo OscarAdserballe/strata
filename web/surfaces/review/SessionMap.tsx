@@ -58,15 +58,15 @@ function Topic({ t, onOpen, hold }: { t: SessionTopic; onOpen: SessionMapProps["
       </div>
       {t.boardTitle ? <div className="smboard">{PHONE ? courseOf(t.boardTitle) : t.boardTitle}</div> : null}
       <div className="smcover">
-        {t.met} of {t.deckTotal} cards met{t.dueLeft ? ` · ${t.dueLeft} still due here` : " · none left due"}
-        {t.tree ? ` · ${visited} of ${claims.length} claims visited` : ""}
+        {t.met} of {t.deckTotal} cards seen{t.dueLeft ? ` · ${t.dueLeft} still due here` : ""}
+        {t.tree ? ` · ${visited} of ${claims.length} claims covered` : ""}
       </div>
       {t.tree && t.tree.question ? <div className="smq-root"><Line text={t.tree.question} max={PHONE ? 110 : 180} /></div> : null}
 
       <ClaimTree claims={claims} />
       {t.loose.length ? (
         <div className="smloose">
-          <div className="smloosel">{t.tree ? "not under any claim of this tree" : "an authored deck — no tree behind it"}</div>
+          <div className="smloosel">{t.tree ? "not under a claim" : "this deck has no concept tree"}</div>
           {t.loose.map((m) => <Met key={m.card} m={m} />)}
         </div>
       ) : null}
@@ -96,14 +96,14 @@ function SessionMap({ onClose, onOpen, left, when }: SessionMapProps) {
     StrataAPI.reviewSession(midnight()).then(setMap).catch(() => setError(true));
   }, []);
 
-  if (error) return <div className="rdone"><div className="rdone-line">couldn’t draw the map — the wire may be down</div>
+  if (error) return <div className="rdone"><div className="rdone-line">Couldn’t load today’s results. Check your connection and try again.</div>
     <button className="lask-go" onClick={onClose}>{PHONE ? "done" : "back to the boards"}</button></div>;
   if (!map) return null;
 
   if (!map.cards) return (
     <div className="rdone">
       <div className="rdone-mark">✓</div>
-      <div className="rdone-line">nothing reviewed today</div>
+      <div className="rdone-line">Nothing reviewed today</div>
       <button className="lask-go" onClick={onClose}>{PHONE ? "done" : "back to the boards"}</button>
     </div>
   );
@@ -116,11 +116,11 @@ function SessionMap({ onClose, onOpen, left, when }: SessionMapProps) {
         <span className="smfacts">
           {map.missed ? <>{map.got} got · <span className="smmiss">{map.missed} missed</span></> : <>all {map.got} got</>}
           {map.minutes ? ` · ${map.minutes} min` : ""}
-          {map.sittings > 1 ? ` · ${map.sittings} sittings` : ""}
+          {map.sittings > 1 ? ` · ${map.sittings} sessions` : ""}
         </span>
       </div>
       <div className="smleft">
-        {left ? `${left} left in this sitting · ` : ""}
+        {left ? `${left} left in this review · ` : ""}
         {map.dueLeft ? `${map.dueLeft} still due` : when ? `next cards ${when}` : "nothing else due"}
       </div>
 

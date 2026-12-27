@@ -14,7 +14,7 @@ export interface ChapterVerbs {
   onDone?: ((t: Tile, done: boolean) => void) | null;
 }
 
-const Busy = ({ t }: { t: Tile }) => (t.busy ? <span className="dk-spin" title="the model is reading this in — its tree and cards are on the way" /> : null);
+const Busy = ({ t }: { t: Tile }) => (t.busy ? <span className="dk-spin" title="making cards" /> : null);
 const Done = ({ t }: { t: Tile }) => (t.doneAt ? <span className="dk-done" title={"marked done " + ago(t.doneAt)}>✓</span> : null);
 
 function ChapterRow({ t, onOpen, onDel, onAside, onDistil, onKeep, onKeepWarm, onRenamed, onDone }: { t: Tile; onOpen: (t: Tile) => void } & ChapterVerbs) {
@@ -40,7 +40,7 @@ function ChapterRow({ t, onOpen, onDel, onAside, onDistil, onKeep, onKeepWarm, o
           {t.kp
             ? t.kp.benched
               ? <span className="dk-star on" title={"kept " + t.kp.kept + " of " + t.kp.total}>★{t.kp.kept}</span>
-              : <span className="dk-star" title="never curated — this deck hasn't met the bench yet">☆</span>
+              : <span className="dk-star" title="nothing kept yet">☆</span>
             : null}
           {t.read ? <span className={"dk-dot " + t.read} /> : null}
         </span>
@@ -65,7 +65,7 @@ export default function BookRoom({ tiles, onOpen, head, over, onBack, ...verbs }
   return (
     <div className={"desk" + (over ? " over" : "")}>
       <div className="dk-top">
-        <button className="dk-crumb" onClick={() => onOpen(gap)} title="back to everything on this board">‹ {head}</button>
+        <button className="dk-crumb" onClick={() => onOpen(gap)} title="back to the board">‹ {head}</button>
         <span className="grow" />
         {over ? <button className="dk-back" onClick={onBack} title="back to the card (esc)">the card ›</button> : null}
       </div>

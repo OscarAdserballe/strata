@@ -199,12 +199,12 @@ export function useMarks(reader: MarksReader, { pairIdx, loading, notesOnly = fa
     if (picked) { dropSelection(); askAt(picked); return true; }
     if (st.src.kind === "html") { if (!reader.liveHere) return false; reader.liveHere(); return true; }
     const at = inView(st.src.kind === "pdf");
-    if (!at) { toast("nothing to ask at here — scroll to some words, or select them"); return true; }
+    if (!at) { toast("select some text to ask about"); return true; }
     askAt(at);
     return true;
   }
   function askLive(words: { start: number; end: number; quote: string } | null) {
-    if (!words) { toast("nothing to ask at here — scroll to some words, or select them"); return; }
+    if (!words) { toast("select some text to ask about"); return; }
     const at = placeOf(words, false, null);
     if (at) askAt(at);
   }
@@ -265,7 +265,7 @@ export function useMarks(reader: MarksReader, { pairIdx, loading, notesOnly = fa
     // a card sits on its words: too few, or words that occur elsewhere too, grow until they are its alone
     const text = kind === "pdf" ? (at.page ? reader.pageIndex(at.page)?.text ?? null : null) : kind !== "html" ? docRef.current.text : null;
     const quote = text ? widenQuote(text, at.start, at.end)?.quote ?? null : kind === "html" && !at.box ? own : at.quote;
-    if (!quote) { toast("these words don't make a place of their own: pick a passage of at most 40 words that occurs once"); return; }
+    if (!quote) { toast("select a passage of up to 40 words that appears only once"); return; }
     openFoldCard({ ...at, resourceId: st.src.id, quote }, st.src.kind);
   }
 
@@ -334,7 +334,7 @@ export function useMarks(reader: MarksReader, { pairIdx, loading, notesOnly = fa
     try {
       await markOps.remove(id, mid);
       if (m) remember(id, { type: "delete", id: mid, payload: { resourceId: m.resourceId, page: m.page ?? null, start: m.start, end: m.end, quote: m.quote, note: m.note || null, rects: m.rects || [] } as MarkDraft });
-      toast("mark removed — ⌘Z puts it back");
+      toast("mark removed · ⌘Z to undo");
     } catch (e) { markGaveUp(e, id, mid); toastWhy(e, "couldn't remove that"); }
   }
 

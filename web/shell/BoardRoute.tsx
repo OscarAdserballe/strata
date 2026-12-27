@@ -9,6 +9,9 @@ import { AddSourceHost, ImportReceipt, captureOpen, closeCapture } from "../capa
 import { DropZone, filesDrop } from "../capabilities/sources/drop.tsx";
 import { signOut as leaveRoom } from "./signOut.ts";
 import TopNav from "./TopNav.tsx";
+import TabTitle from "./TabTitle.tsx";
+import UnitCrumb from "./UnitCrumb.tsx";
+import { bareName } from "./added.ts";
 import { ImportsStatus } from "../capabilities/sources/ImportsPanel.tsx";
 import ReaderBar from "../surfaces/reader/ReaderBar.tsx";
 import PrimerButton, { PrimerAsk } from "../capabilities/primer/PrimerButton.tsx";
@@ -135,7 +138,7 @@ export default function BoardRoute() {
   const { openBoard, newBoard, warmBoard, warmTile } = useBoardNavigation({
     nav, stateRef, activeId, place: reader, setActiveId, setBoard, setLoading, toast, make: (q) => boardActions.create(q) });
 
-  useEffect(() => { boardNotes.onFailed((e) => toastWhy(e, "the log didn't save")); return installNotesLeave(); }, []);
+  useEffect(() => { boardNotes.onFailed((e) => toastWhy(e, "couldn't save the log")); return installNotesLeave(); }, []);
   const boardDrawn = !!board;
   useEffect(() => (boardDrawn ? warmWhenQuiet() : undefined), [boardDrawn]);
   useEffect(() => {
@@ -241,8 +244,10 @@ export default function BoardRoute() {
   // `--room` is published so the chat can counter-zoom itself out of the room's scale.
   return (
     <div className="app" style={{ zoom: String(ui * ROOM), "--room": String(ROOM) } as React.CSSProperties}>
+      <TabTitle board={board?.board?.title || null} source={!onHome && !solo && src ? src.filename : null} />
       {reading && src
         ? <ReaderBar board={boardTitle} file={src.filename} added={src.createdAt} onHome={() => openPair(0)}
+        unit={activeId ? <UnitCrumb board={activeId} source={src.primerOf || src.id} onHome={() => openPair(0)} /> : null}
         primer={activeId ? <PrimerButton board={activeId} src={src} of={src.primerOf ? (board?.resources || []).find((r: ResourceMeta) => r.id === src.primerOf) : null} onOpen={(rid) => openBoard(activeId, rid)} /> : null}
         primerAsk={activeId ? <PrimerAsk board={activeId} src={src} /> : null}
         share={activeId ? <ShareItem board={activeId} src={src} of={src.primerOf ? (board?.resources || []).find((r: ResourceMeta) => r.id === src.primerOf) : null} /> : null}
@@ -258,9 +263,9 @@ export default function BoardRoute() {
           {soloLine ? <span className="tn-solo">{soloLine}</span> : null}
           {!onHome || solo ? <button className="tn-more" onClick={() => { if (stateRef.current.solo) toggleCardsOnly(false); openPair(0); }} title="this project's page (h)">{boardTitle}</button> : null}
           {!keepsUp && !cramming && !launcher ? <ImportsStatus onOpen={(b, r) => openBoard(b, r)} /> : null}
-          {!onHome && openSection ? <button className="tn-more" aria-pressed={followChapters} title="Switch the deck automatically as you read into another chapter"
+          {!onHome && openSection ? <button className="tn-more" aria-pressed={followChapters} title="change the deck as you read into the next chapter"
             onClick={() => setFollowChapters(on=>{localStorage.setItem("strata.followChapters",on?"0":"1");return !on;})}>Follow chapters: {followChapters ? "on" : "off"}</button> : null}
-          <button className="tn-more newcard" onClick={() => openComposer("", "")} title="make a card">+ card</button>
+          <button className="tn-more newcard" onClick={() => openComposer("", "")} title="make a card">+ Card</button>
         </>} />}
 
       <div className={"panes" + (solo ? " solo" : "")} ref={panesRef}
@@ -287,7 +292,7 @@ export default function BoardRoute() {
         {/* a source open asks under its words, in its folds: the dock is the board's */}
         {launcher || reviewing || cramming || keepsUp || (!onHome && src) ? null : <RoomAsk askKey={askKey} onHome={onHome}
           onCompose={openComposer} boardId={activeId}
-          name={threadRid && src ? `${src.filename} — its thread` : "this board’s thread"} />}
+          name={threadRid && src ? bareName(src.filename) : boardTitle} />}
       </div>
 
       <Layers slots={{

@@ -26,10 +26,10 @@ export function bandOf(ts: number, now: number): Band {
 }
 
 const STATE: Record<RegisterStatus, { word: string; cls: string }> = {
-  fresh: { word: "fresh", cls: "" },
+  fresh: { word: "new", cls: "" },
   reading: { word: "reading", cls: "on" },
-  distilling: { word: "distilling", cls: "busy" },
-  failed: { word: "wouldn't read", cls: "bad" },
+  distilling: { word: "making cards", cls: "busy" },
+  failed: { word: "failed", cls: "bad" },
   "to-review": { word: "to review", cls: "owed" },
   kept: { word: "cards kept", cls: "kept" },
   done: { word: "done", cls: "done" },

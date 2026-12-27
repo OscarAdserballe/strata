@@ -28,8 +28,8 @@ test("one login selects one namespaced room and cannot cross into another", asyn
   assert.equal(anonymous.status, 401);
   assert.match(anonymous.headers.get("content-security-policy") ?? "", /frame-ancestors 'none'/);
   const loginHtml = await anonymous.text();
-  assert.match(loginHtml, /<p>Login:<\/p>/);
-  assert.match(loginHtml, /<button type="submit">enter<\/button>/);
+  assert.match(loginHtml, /<p>Strata<\/p>/);
+  assert.match(loginHtml, /<button type="submit">Log in<\/button>/);
   assert.equal((await fetch(`${root}/api/health`)).status, 200);
   assert.equal((await fetch(`${root}/api/login`, { method: "POST", body: JSON.stringify({ username: "Ben", password: "wrong" }) })).status, 401);
   const login = await fetch(`${root}/api/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: "ben", password: "first" }) });

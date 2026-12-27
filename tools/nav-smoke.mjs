@@ -55,9 +55,10 @@ try {
   await page.waitForSelector(".topnav, .rbar", { timeout: 10000 });
   await page.keyboard.press("x");
   check("x opens the cram, and the address bar says so", await shown(".cramv") && view() === "cram", page.url());
+  check("…and the tab is named after it", (await page.title()).startsWith("Cram · "), await page.title());
   await page.keyboard.press("?");
   const sheet = await shown(".keys-sheet") ? await page.textContent(".keys-sheet") : "";
-  check("? over the cram documents the cram's own keys, on top of it", /not on the exam|drop/.test(sheet) && await sheetOnTop());
+  check("? over the cram documents the cram's own keys, on top of it", /leave this card out/.test(sheet) && await sheetOnTop());
   await page.keyboard.press("Escape");
   await gone(".keys-sheet");
   check("…and esc took the sheet, not the cram", await page.$(".cramv") !== null);

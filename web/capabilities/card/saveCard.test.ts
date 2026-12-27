@@ -326,7 +326,7 @@ const raced = <T,>(p: Promise<T>, ms: number): Promise<T | "test-timeout"> =>
 
 test("withDeadline (the tidy's): a call that never answers is rejected with a reason; a rejection passes through", async () => {
   const outcome = await raced(withDeadline(new Promise(() => {}), 20, "Tidying").then(() => "resolved", (e: Error) => e.message), 2000);
-  assert.match(String(outcome), /didn't come back/);
+  assert.match(String(outcome), /took longer than/);
   await assert.rejects(withDeadline(Promise.reject(new Error("HTTP 404")), 1000, "the save"), /HTTP 404/);
 });
 

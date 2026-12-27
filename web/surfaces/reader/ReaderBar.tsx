@@ -13,6 +13,8 @@ import { addedExact, addedLabel, bareName } from "../../shell/added.ts";
 export interface ReaderBarProps {
   board: string;
   file: string;
+  /** the unit the source sits in, between board and file */
+  unit?: ReactNode;
   /** when the source was added */
   added: number;
   /** the source's primer door, beside its name */
@@ -56,10 +58,11 @@ export default function ReaderBar(p: ReaderBarProps) {
   return (
     <div className={"rbar-top" + (away ? " away" : "")} {...edge}>
       <div className="rbar">
-        <button className="rbar-home" onClick={p.onBoards} title="all boards (b)" aria-label="boards">
+        <button className="rbar-home" onClick={p.onBoards} title="home (b)" aria-label="Home">
           <svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden="true"><path d="M2.5 7.5 8 3l5.5 4.5" /><path d="M4 7v6h8V7" /></svg>
         </button>
-        <button className="rbar-board" onClick={p.onHome} title="this board's home">{p.board}</button>
+        <button className="rbar-board" onClick={p.onHome} title="project page">{p.board}</button>
+        {p.unit}
         <span className="rbar-slash">/</span>
         <span className="rbar-file" title={p.file}>{bareName(p.file)}</span>
         {p.added ? <span className="rbar-added" title={addedExact(p.added)}>· added {addedLabel(p.added)}</span> : null}
@@ -78,9 +81,9 @@ export default function ReaderBar(p: ReaderBarProps) {
             onClick={(e) => { e.stopPropagation(); if (!menu) setStudy(true); setMenu(!menu); }}>⋯</button>
           {/* kept mounted while shut: a dialog opened from it (Suggest) lives on after the menu closes */}
           <span className={"rbar-menu" + (menu ? " open" : "")} role="menu" onClick={(e) => e.stopPropagation()}>
-            <button onClick={() => add("file")}><b>Add a file</b>pdf / md / txt / html</button>
-            <button className="rbar-study" aria-pressed={study} onClick={() => setStudy((v) => !v)}>make flashcards: {study ? "on" : "off"}</button>
-            <button onPointerDown={() => void loadCapture().catch(() => {})} onClick={() => add("link")}><b>Add from a link</b>youtube / article</button>
+            <button onClick={() => add("file")}><b>Add a file</b>PDF, Markdown, text, HTML</button>
+            <button className="rbar-study" aria-pressed={study} onClick={() => setStudy((v) => !v)}>Make flashcards: {study ? "on" : "off"}</button>
+            <button onPointerDown={() => void loadCapture().catch(() => {})} onClick={() => add("link")}><b>Add from a link</b>YouTube or article</button>
             <button onClick={() => { setMenu(false); p.onNewCard(); }}><b>New card</b>c</button>
             {p.primerAsk}
             {p.share}

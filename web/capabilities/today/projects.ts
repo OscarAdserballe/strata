@@ -1,6 +1,6 @@
 // Where each project stands, read from the register: its units with their progress, its loose ends, what is next,
 // and the reading list Today shows. Pure, so Today, the projects list and the project page agree.
-import type { ProjectEntry, RegisterEntry } from "../../../shared/types/index.ts";
+import type { BoardPlan, ProjectEntry, RegisterEntry } from "../../../shared/types/index.ts";
 
 /** A source counts as finished once marked done or read this far. */
 export const FINISHED_PCT = 90;
@@ -61,6 +61,10 @@ export function sourcesOf(p: ProjectEntry, entries: readonly RegisterEntry[]): P
     };
   });
 }
+
+/** The unit a source is placed in, if its board's plan still has that unit. */
+export const unitOf = (plan: Pick<BoardPlan, "groups" | "places"> | null | undefined, rid: string): BoardPlan["groups"][number] | null =>
+  plan?.groups.find((g) => g.id === plan.places[rid]?.group) ?? null;
 
 const byPlace = (a: ProjectSource, b: ProjectSource) => (a.ord ?? 1e9) - (b.ord ?? 1e9) || a.createdAt - b.createdAt;
 

@@ -11,6 +11,7 @@ import ProjectStar from "../../capabilities/today/ProjectStar.tsx";
 import { offlineHas, useLedger, useWireDown } from "../../capabilities/offline/ledger.ts";
 import { openTab } from "../../shell/screens.ts";
 import { addedExact, addedLabel, bareName } from "../../shell/added.ts";
+import { boardPage, useBoardPageUp } from "./summon.ts";
 import type { Tile } from "./boardTiles.ts";
 import "./project-page.css";
 
@@ -85,6 +86,8 @@ export default function ProjectPage(p: ProjectPageProps) {
   const [choosing, setChoosing] = useState<string | null>(null);
   const drag = useRef<string | null>(null);
   useEffect(() => { setOpen(null); setMenu(false); setRenaming(null); setArm(null); setChoosing(null); }, [boardId]);
+  const asked = useBoardPageUp().unit;
+  useEffect(() => { if (asked) { setOpen(asked); boardPage.openUnit(null); } }, [asked]);
   useEffect(() => {
     if (!menu) return;
     const shut = () => { setMenu(false); setArm(null); };
@@ -131,7 +134,7 @@ export default function ProjectPage(p: ProjectPageProps) {
 
   const primed = (rid: string) => {
     const pid = primerOf.get(rid);
-    return pid ? <button className="pp-primer" title="its primer: the page to read before page 1" aria-label="Open the primer"
+    return pid ? <button className="pp-primer" title="open the primer" aria-label="Open the primer"
       onClick={() => p.onOpenSource(pid)}>primer</button> : null;
   };
   const sourceRow = (s: ProjectSource) => {
@@ -147,19 +150,19 @@ export default function ProjectPage(p: ProjectPageProps) {
         : <button className="pp-sname" disabled={!t} {...(t && p.onWarm && !t.enter ? { onPointerEnter: () => p.onWarm!(t), onPointerDown: () => p.onWarm!(t) } : {})}
             onClick={() => t && p.onOpen(t)} title={s.name}>{bareName(s.name)}</button>}
       {primed(s.id)}
-      {t?.busy ? <span className="dk-spin" title="the model is reading this in" /> : null}
+      {t?.busy ? <span className="dk-spin" title="making cards" /> : null}
       {issue ? <span className="pp-issue">{issue.error} {issue.verb}</span> : null}
       {away ? <span className="pp-issue" title="download the board while online to read it here">not on this device</span> : null}
       <span className="pp-sright">
-        <button className={"pp-star" + (s.pinned ? " on" : "")} aria-pressed={s.pinned} title={s.pinned ? "On Today — click to unstar" : "Star: keep it on Today"}
+        <button className={"pp-star" + (s.pinned ? " on" : "")} aria-pressed={s.pinned} title={s.pinned ? "on Today · click to unstar" : "star to show it on Today"}
           aria-label={(s.pinned ? "Unstar " : "Star ") + s.name} onClick={() => star(s)}>{s.pinned ? "★" : "☆"}</button>
         {t ? <Verbs t={t} {...verbs} onRename={p.onRenamed ? () => setRenaming("src:" + s.id) : undefined} /> : null}
         <span className={"pp-added" + (Date.now() - s.createdAt < 7 * 86_400_000 ? " new" : "")} title={addedExact(s.createdAt)}>{addedLabel(s.createdAt)}</span>
       </span>
       {choosing === s.id ? <div className="pp-choose" role="dialog" aria-label="Five stars already">
-        <span>Five stars already. Which one goes?</span>
+        <span>You can star five sources. Unstar one to add this:</span>
         {[...ownStars, ...otherStars].map((x) => <button key={x.board + x.rid} className="pp-chip" onClick={() => dropStar(x, s.id)}>{x.name}</button>)}
-        <button className="pp-link" onClick={() => setChoosing(null)}>Keep them</button>
+        <button className="pp-link" onClick={() => setChoosing(null)}>Cancel</button>
       </div> : null}
     </li>;
   };
@@ -179,7 +182,7 @@ export default function ProjectPage(p: ProjectPageProps) {
           <button aria-label="Move unit up" disabled={!i} onClick={() => planApi.group(u.id, { move: -1 })}>↑</button>
           <button aria-label="Move unit down" disabled={i === view.units.length - 1} onClick={() => planApi.group(u.id, { move: 1 })}>↓</button>
           <button aria-label="Delete unit" className={arm === key ? "arm" : ""} onBlur={() => setArm(null)}
-            onClick={() => { if (arm === key) { setArm(null); planApi.delGroup(u.id); } else setArm(key); }}>{arm === key ? "its sources go to loose ends — delete?" : "×"}</button>
+            onClick={() => { if (arm === key) { setArm(null); planApi.delGroup(u.id); } else setArm(key); }}>{arm === key ? "delete unit? its sources stay" : "×"}</button>
         </span> : null}
         {archived ? null : <label className="pp-udate" title="the date this unit is meant to be done by">
           <span className={u.byDate ? "" : "none"}>{u.byDate ? `by ${shortDay(u.byDate, true)}` : "+ date"}</span>
@@ -188,7 +191,7 @@ export default function ProjectPage(p: ProjectPageProps) {
         <span className="pp-ubar"><b style={{ width: `${u.sources.length ? (100 * u.done) / u.sources.length : 0}%` }} className={u.sources.length && u.done === u.sources.length ? "done" : ""} /></span>
         <span className="pp-of">{u.done} of {u.sources.length}</span>
       </div>
-      {isOpen ? <ul className="pp-srcs">{u.sources.length ? u.sources.map(sourceRow) : <li className="pp-none">Empty — drag sources here.</li>}</ul> : null}
+      {isOpen ? <ul className="pp-srcs">{u.sources.length ? u.sources.map(sourceRow) : <li className="pp-none">Drag sources here.</li>}</ul> : null}
     </div>;
   };
 
@@ -222,10 +225,10 @@ export default function ProjectPage(p: ProjectPageProps) {
               {!archived ? <label className="pp-mrow">Ends <input type="date" value={plan.endsAt} onChange={(e) => planApi.project({ endsAt: e.target.value })} onKeyDown={(e) => e.stopPropagation()} />
                 {plan.endsAt ? <button className="pp-link" onClick={() => planApi.project({ endsAt: "" })}>no end</button> : null}</label> : null}
               {p.onCram && !archived ? <button onPointerEnter={p.onCramWarm} onPointerDown={p.onCramWarm} onClick={() => { setMenu(false); p.onCram!(); }}>Cram these cards</button> : null}
-              <button onClick={() => { setMenu(false); void planApi.project({ archived: !archived }).finally(() => refreshRegister()); }}>{archived ? "Bring it back" : "Archive"}</button>
+              <button onClick={() => { setMenu(false); void planApi.project({ archived: !archived }).finally(() => refreshRegister()); }}>{archived ? "Unarchive" : "Archive"}</button>
               {p.tools ? <span className="pp-mtools">{p.tools}</span> : null}
               <button className={"bad" + (arm === "board" ? " arm" : "")} onClick={() => { if (arm === "board") { setMenu(false); void p.boardActions.remove(boardId); } else setArm("board"); }}>
-                {arm === "board" ? "Delete it, its sources and cards?" : "Delete"}</button>
+                {arm === "board" ? "Delete project, sources and cards?" : "Delete"}</button>
             </span> : null}
           </span>
         </div>
@@ -237,8 +240,8 @@ export default function ProjectPage(p: ProjectPageProps) {
         {!archived ? <button className="pp-add" onClick={() => void planApi.addGroup("New unit").then((id) => { if (id) { setOpen(id); setRenaming(id); } })}>+ unit</button> : null}
 
         {view.loose.length || !view.units.length ? <div className={"pp-loose" + (over === "loose" ? " over" : "")} {...(archived ? {} : dropOn("loose", null))}>
-          <div className="pp-lhead"><b>{view.units.length ? `Loose ends · ${view.loose.length}` : `Sources · ${view.loose.length}`}</b>
-            <span>{view.units.length ? "not in a unit yet · drag one into a unit" : view.loose.length ? "add a unit to put them in order" : "add a file or a link with + Add"}</span></div>
+          <div className="pp-lhead"><b>{view.units.length ? `Not in a unit · ${view.loose.length}` : `Sources · ${view.loose.length}`}</b>
+            <span>{view.units.length ? "drag a source into a unit" : view.loose.length ? "add a unit to put them in order" : "add a file or a link with + Add"}</span></div>
           <ul className="pp-srcs">{view.loose.map(sourceRow)}</ul>
         </div> : null}
 
@@ -247,9 +250,9 @@ export default function ProjectPage(p: ProjectPageProps) {
           <ul className="pp-srcs">{yours.map((t) => <li key={t.key} className="pp-src"><i className="pp-dot" />
             <button className="pp-sname" onClick={() => p.onOpen(t)}>{t.label}</button><span className="pp-state">{t.meta}</span></li>)}</ul>
         </div> : null}
-        {archived && kept ? <p className="pp-foot">Its {kept} kept cards keep coming back on Review.</p> : null}
+        {archived && kept ? <p className="pp-foot">Its {kept} kept cards stay in Review.</p> : null}
       </div>
-      <div className="dk-foot"><span>{p.over ? <><kbd>esc</kbd> back to the card · <kbd>b</kbd> all projects</> : <><kbd>h</kbd> this page, from anywhere · <kbd>⌘K</kbd> jump to</>}</span></div>
+      <div className="dk-foot"><span>{p.over ? <><kbd>esc</kbd> back to the card · <kbd>b</kbd> all projects</> : <><kbd>h</kbd> project page · <kbd>⌘K</kbd> jump to</>}</span></div>
     </div>
   );
 }

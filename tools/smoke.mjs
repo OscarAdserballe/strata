@@ -140,7 +140,7 @@ try {
   await page.waitForSelector(".keys-sheet", { timeout: 3000 });
   const sheet = await page.textContent(".keys-sheet");
   // the probe string is the sheet's own first line, so a reworded sheet cannot leave this check stale
-  check("? opens the sheet, from the registered layouts", /the grade is what moves you on/.test(sheet) && !/\{pz\}/.test(sheet));
+  check("? opens the sheet, from the registered layouts", /show the answer/.test(sheet) && !/\{pz\}/.test(sheet));
   await page.keyboard.press("Escape");
   // the sheet covers the bar until it has gone, and the next step clicks the bar
   await page.waitForSelector(".keys-sheet", { state: "detached", timeout: 5000 }).catch(() => {});
@@ -448,7 +448,7 @@ try {
     const { c, p: home } = await freshDoor(`${APP}/`, [`strata.at.${book.id}`, JSON.stringify({ pairId: one.id })], { idle: true });
     // a day with reviews in it opens on "You're clear."; the reading is one click past it
     await home.locator(".td-row, .today.clear").first().waitFor({ timeout: 10000 });
-    if (await home.locator(".today.clear").count()) await home.getByRole("button", { name: "Keep reading anyway", exact: true }).click();
+    if (await home.locator(".today.clear").count()) await home.getByRole("button", { name: "Keep reading", exact: true }).click();
     const first = home.locator(".td-row").first();
     const go = first.getByRole("button", { name: "Resume", exact: true });
     await go.waitFor({ timeout: 10000 });

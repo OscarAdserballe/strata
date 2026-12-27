@@ -68,7 +68,7 @@ export default function PrimerBeside({ board, primer, width, scale }: { board: s
     },
   };
 
-  return <aside className="primer-beside" style={{ width, minWidth: Math.min(380, width) }} aria-label="the primer, beside the paper">
+  return <aside className="primer-beside" style={{ width, minWidth: Math.min(380, width) }} aria-label="primer">
     <LivePage board={board} resource={primer.id} scale={scale} study={study.current} />
   </aside>;
 }

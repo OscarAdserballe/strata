@@ -704,7 +704,7 @@ export async function continueBoard(env, t) {
   try {
     await homeReady(s, env);
     if (await s.page.locator(".today.clear").count()) {
-      await s.page.getByRole("button", { name: "Keep reading anyway", exact: true }).click();
+      await s.page.getByRole("button", { name: "Keep reading", exact: true }).click();
       await s.page.waitForTimeout(LOOK_MS);
     }
     const btn = s.page.locator(".td-row").first().getByRole("button", { name: "Resume", exact: true });

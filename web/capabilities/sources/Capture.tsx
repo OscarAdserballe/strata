@@ -91,7 +91,7 @@ export async function saveLink(board: Target, url: string): Promise<"added" | "c
   const link = { url };
   const { r } = await press("capture", id, link, link, (k) => host.api.capture(id, url, k), gone);
   if (r && r.kind === "youtube") {
-    if (host.now()) throw new Error("the link dialog is open: finish it, then save this link again");
+    if (host.now()) throw new Error("another link is still being added: finish it, then try again");
     captionsStep(id, r);
     return "captions";
   }
@@ -114,17 +114,17 @@ function Capture({ cap, onClose, toast }: CaptureProps) {
     <div className="veil capture-veil" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="cap" role="dialog" aria-modal="true" aria-labelledby="capture-heading">
         <div className="cap-head" id="capture-heading">
-          {onCaptions_ ? "capture · the captions" : "capture · a link"}
+          {onCaptions_ ? "Add captions" : "Add a link"}
           <span className="k"><kbd>esc</kbd> cancel</span>
         </div>
         <div className="cap-body">
           {!onCaptions_ ? <>
-            <input autoFocus value={cap.url} disabled={cap.busy} placeholder="paste a youtube or article link…"
+            <input autoFocus value={cap.url} disabled={cap.busy} placeholder="Paste a YouTube or article link"
               onChange={(e) => set((x) => ({ ...x, url: e.target.value }))}
               onKeyDown={(e) => { if (e.key === "Enter") void submitUrl(); if (e.key === "Escape") onClose(); }} />
             <div className="note">{cap.busy
-              ? "fetching… a long video can take a minute; you can close this and it still lands."
-              : "It lands on this board as a source you can read — nothing is summarised."}</div>
+              ? "Adding… Long videos can take a minute. You can close this."
+              : "Adds the full text to this board."}</div>
           </> : <>
             <div>
               <div className="title">{cap.title}</div>

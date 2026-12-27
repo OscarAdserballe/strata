@@ -134,7 +134,7 @@ export default function Distil({ boardId, decks, minted, onBack }: DistilProps) 
   );
 
   if (error && !map) return <div className="cram-choose"><p className="dst-err">{error}</p><button className="lask-go" onClick={onBack}>back</button></div>;
-  if (!map) return <div className="cram-choose"><p className="cram-quiet">Claude is grouping your marks…</p></div>;
+  if (!map) return <div className="cram-choose"><p className="cram-quiet">Grouping your cards and notes…</p></div>;
 
   const keptN = done.reduce((n, d) => n + d.cards.length, 0), foldedN = done.reduce((n, d) => n + d.meta.from.length, 0);
   const head = (
@@ -154,9 +154,9 @@ export default function Distil({ boardId, decks, minted, onBack }: DistilProps) 
         <div key={meta.idea} className="dst-done">
           <div className="dst-done-t">{meta.title || "An idea"} <span className="cram-n">{meta.from.length} → {cards.length}</span></div>
           {cards.map((c) => <div key={c.id} className="dst-done-c"><b>{c.front}</b> {c.back}</div>)}
-          <button className="cram-link" disabled={busy} onClick={() => undo(meta, String(cards[0]?.cardId ?? "").split("/")[0])}>undo: its marks come back</button>
+          <button className="cram-link" disabled={busy} onClick={() => undo(meta, String(cards[0]?.cardId ?? "").split("/")[0])}>undo</button>
         </div>
-      )) : <p className="cram-quiet">Nothing kept yet. Every card you keep here lands in review, and the kept cards it folds in leave it.</p>}
+      )) : <p className="cram-quiet">Nothing kept yet. A card you keep here replaces the cards it combines in Review.</p>}
       {error ? <p className="dst-err">{error}</p> : null}
       <div className="cram-foot"><button className="cram-link" onClick={onBack}>back to cram</button><span className="grow" />
         {open.length ? <button className="lask-go" onClick={() => next(null)}>next idea</button> : null}</div>
@@ -172,7 +172,7 @@ export default function Distil({ boardId, decks, minted, onBack }: DistilProps) 
         <div className="dst-why">{idea.why}</div>
         <div className="dst-cols">
           <div className="dst-marks">
-            <div className="cram-gh">what it folds in · {idea.marks.length}</div>
+            <div className="cram-gh">combines · {idea.marks.length}</div>
             {idea.marks.map((r) => { const m = byRef.get(r); return m ? (
               <div key={r} className="dst-mark" data-kind={m.kind}><span className="dst-mk">{MARK_LABEL[m.kind]}</span> {m.text}
                 {m.said ? <div className="dst-said">{m.said}</div> : null}<div className="dst-from">{m.from}</div></div>) : null; })}
@@ -183,7 +183,7 @@ export default function Distil({ boardId, decks, minted, onBack }: DistilProps) 
             {w.cards.map((c, i) => (
               <div key={i} className="dst-face">
                 <textarea aria-label="the question" rows={2} value={c.front} onChange={(e) => editCard(i, { front: e.target.value })} />
-                <textarea aria-label="the answer" rows={4} value={c.back} placeholder="the answer, in your words" onChange={(e) => editCard(i, { back: e.target.value })} />
+                <textarea aria-label="the answer" rows={4} value={c.back} placeholder="the answer" onChange={(e) => editCard(i, { back: e.target.value })} />
               </div>
             ))}
             {sugs.length ? <div className="dst-sugs">{sugs.map((s) => sugRow(s, idea, false))}</div> : null}
@@ -191,7 +191,7 @@ export default function Distil({ boardId, decks, minted, onBack }: DistilProps) 
         </div>
         {error ? <p className="dst-err">{error}</p> : null}
         <div className="cram-foot">
-          <button className="cram-link" onClick={() => { setLeft((l) => [...l, idea.id]); next(idea.id); }}>leave these alone</button>
+          <button className="cram-link" onClick={() => { setLeft((l) => [...l, idea.id]); next(idea.id); }}>skip</button>
           <span className="grow" />
           <span className="cram-total">its {tally(idea.marks.filter((r) => r.startsWith("k:")))} leave review</span>
           <button className="lask-go" disabled={busy} onClick={keep}>{busy ? "keeping…" : `keep ${w.cards.length === 1 ? "card" : `${w.cards.length} cards`}`}</button>
@@ -203,7 +203,7 @@ export default function Distil({ boardId, decks, minted, onBack }: DistilProps) 
   return (
     <div className="cram-choose dst">
       {head}
-      {!ideas.length ? <p className="cram-quiet">{map.marks.length < 2 ? "There is not enough here to distil yet: keep cards and write notes first." : "Claude found no marks that circle the same idea."}</p> : null}
+      {!ideas.length ? <p className="cram-quiet">{map.marks.length < 2 ? "Not enough to group yet. Keep some cards or write some notes first." : "No cards or notes here share an idea."}</p> : null}
       {ideas.map((i) => {
         const kept = doneIds.has(i.id), alone = left.includes(i.id);
         return (
@@ -218,12 +218,12 @@ export default function Distil({ boardId, decks, minted, onBack }: DistilProps) 
           </div>
         );
       })}
-      {map.loose.length ? <p className="cram-quiet">{map.loose.length} mark{map.loose.length === 1 ? "" : "s"} fit no idea and stay as they are.</p> : null}
+      {map.loose.length ? <p className="cram-quiet">{map.loose.length} mark{map.loose.length === 1 ? "" : "s"} didn’t fit a group and stay as they are.</p> : null}
       <div className="cram-foot">
         <button className="cram-link" onClick={onBack}>back to cram</button><span className="grow" />
         <button className="lask-go" disabled={!open.length} onClick={() => next(null)}>{open.length ? `start: ${open.length} idea${open.length === 1 ? "" : "s"}` : "all done"}</button>
       </div>
-      <p className="cram-quiet">Nothing changes until you keep a card. Keeping one puts it in review and retires the kept cards it folds in; undo brings them back.</p>
+      <p className="cram-quiet">A card you keep replaces the cards it combines in Review. You can undo this.</p>
     </div>
   );
 }

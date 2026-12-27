@@ -43,31 +43,31 @@ export default function SourceVerbs<T extends VerbTarget>({ t, onDel, onAside, o
   );
   return (
     <span className="dk-verbs" onClick={(e) => e.stopPropagation()}>
-      <span className="tl-more" title="what can be done with this source"
+      <span className="tl-more" title="more"
         onClick={(e) => { e.stopPropagation(); setArm(null); if (!menu && canKeep && onKeepWarm) onKeepWarm(); setMenu((v) => !v); }}>⋯</span>
       {menu ? <span className="tl-menu" onClick={(e) => e.stopPropagation()}>
         {canRename && onRename ? row("rename", "rename", null, () => onRename(t)) : null}
         {canDone && onDone
           ? (t.doneAt
-              ? row("undone", "not done after all", null, () => onDone(t, false))
+              ? row("undone", "mark as not done", null, () => onDone(t, false))
               : row("done", "mark as done", null, () => onDone(t, true)))
           : null}
         {canKeep && onKeep ? row("keep", "choose what to keep", null, () => onKeep(t)) : null}
         {t.rid && onDistil
           ? (t.sections || 0) > 1
             // the section editor that opens is the confirmation
-            ? row("distil", "re-distil…", null, () => onDistil(t), undefined, onDistilWarm ? () => onDistilWarm(t) : undefined)
-            : row("distil", "re-distil", "re-distil 1 section?", () => onDistil(t))
+            ? row("distil", "make cards again…", null, () => onDistil(t), undefined, onDistilWarm ? () => onDistilWarm(t) : undefined)
+            : row("distil", "make cards again", "make them again?", () => onDistil(t))
           : null}
         {aside && onAside
           ? putBack
-            ? row("back", "put " + aside.out + " back in the drill", null, () => onAside(t, true))
-            : row("aside", "set the deck aside", "ignore " + aside.live + (aside.live === 1 ? " card?" : " cards?"), () => onAside(t, false))
+            ? row("back", "put " + aside.out + " back in the deck", null, () => onAside(t, true))
+            : row("aside", "ignore this deck", "ignore " + aside.live + (aside.live === 1 ? " card?" : " cards?"), () => onAside(t, false))
           : null}
         {t.del && onDel
           ? t.del.res
             ? row("del", "delete", deleteAsk(t.del), () => onDel(t), "bad")
-            : row("del", "delete this pair", "the pair and its cards — all of it?", () => onDel(t), "bad")
+            : row("del", "delete this deck", "delete the deck and its cards?", () => onDel(t), "bad")
           : null}
       </span> : null}
     </span>
