@@ -264,7 +264,7 @@ export default function BoardRoute() {
           {!keepsUp && !cramming && !launcher ? <ImportsStatus onOpen={(b, r) => openBoard(b, r)} /> : null}
           {!onHome && openSection ? <button className="tn-more" aria-pressed={followChapters} title="change the deck as you read into the next chapter"
             onClick={() => setFollowChapters(on=>{localStorage.setItem("strata.followChapters",on?"0":"1");return !on;})}>Follow chapters: {followChapters ? "on" : "off"}</button> : null}
-          <button className="tn-more newcard" onClick={() => openComposer("", "")} title="make a card">New card</button>
+          <button className="tn-more newcard" onClick={() => openComposer("", "")} title="make a card">+ Card</button>
         </>} />}
 
       <div className={"panes" + (solo ? " solo" : "")} ref={panesRef}

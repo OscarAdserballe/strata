@@ -39,6 +39,8 @@
 .rbar-board{color:var(--accent-deep) !important;max-width:22vw;overflow:hidden;text-overflow:ellipsis;}
 .rbar-board:hover{text-decoration:underline;}
 .rbar-unit{max-width:16vw;}
+.rbar .rbar-board{flex-shrink:4;}
+@media (max-width:1100px){.rbar-added{display:none;}}
 .rbar-file{color:var(--ink-soft);max-width:30vw;overflow:hidden;text-overflow:ellipsis;}
 .rbar-added{color:var(--ink-faint);white-space:nowrap;}
 .rbar-grow{flex:1;}
