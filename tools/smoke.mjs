@@ -4,7 +4,7 @@
 const APP = process.argv[2] || "http://127.0.0.1:8804";
 
 const { chromium } = await import("playwright");
-const { afterRequests, atRest } = await import("./settled.mjs");
+const { afterRequests, atRest, callBar } = await import("./settled.mjs");
 
 const results = [];
 const navTo = (p, name) => p.getByRole("navigation", { name: "Strata" }).getByRole("button", { name, exact: true });
@@ -146,7 +146,7 @@ try {
   await page.waitForSelector(".keys-sheet", { state: "detached", timeout: 5000 }).catch(() => {});
 
   // a question is asked under words of the page, in the fold that opens under them: in Ask mode, letting go of picked words opens it
-  const pickMode = (name) => page.locator(".rbar .pick-modes").getByRole("radio", { name, exact: true }).click({ timeout: 5000 })
+  const pickMode = (name) => callBar(page).then(() => page.locator(".rbar .pick-modes").getByRole("radio", { name, exact: true }).click({ timeout: 5000 }))
     .then(() => page.locator(".rbar .pick-modes").getByRole("radio", { name, exact: true, checked: true }).waitFor({ timeout: 3000 })).then(() => true, () => false);
   const asked = await pickMode("Ask");
   // words on the page: the book may rest on a blank stretch, so a run of them is brought into view first
@@ -235,6 +235,7 @@ try {
 
   // the dock is the board's: asked from the board's page
   await page.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });
+  await callBar(page);
   await page.locator(".rbar-board").click();
   await page.locator('input[placeholder="ask about this board…"]').waitFor({ timeout: 10000 });
   await page.keyboard.press("/");

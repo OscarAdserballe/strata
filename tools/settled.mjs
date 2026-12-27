@@ -39,6 +39,15 @@ export function still(page, timeout = 10_000) {
     a.playState !== "running" || a.effect?.getComputedTiming().iterations === Infinity), null, { timeout });
 }
 
+/** Hover the top edge, as a reader does, so the reader's bar comes back and stays while the pointer is on it. */
+export async function callBar(page) {
+  const { width } = page.viewportSize();
+  await page.mouse.move(width / 2, 200);
+  await page.mouse.move(width / 2, 3);
+  await page.waitForSelector(".rbar-top:not(.away) .rbar");
+  await still(page);
+}
+
 /** Poll an async node-side check until it returns something truthy; returns that value. */
 export async function until(check, { what = "the condition", every = 100, timeout = 15_000 } = {}) {
   const deadline = Date.now() + timeout;
