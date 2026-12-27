@@ -11,6 +11,7 @@ import { KINDS, flattenTree, normalizeTree, orderByLadder, treeToAscii, type Con
 import { agentRepo as a } from "./repo.ts";
 import { AgentError, type Board } from "./kinds.ts";
 import type { PrimerPlan } from "../../../shared/types/index.ts";
+import { pairForResource } from "../sources/ingest.ts";
 import { needReceipt, type GuidedTopic } from "./guide.ts";
 
 const fail = (msg: string): never => { throw new AgentError(msg); };
@@ -356,6 +357,8 @@ export const OPS: Record<string, { fields: Record<string, object>; does: string;
       const other = q.primerFor.get(pid);
       if (other && other.resource_id !== rid) fail(`${String(o.primer)} is already the primer of ${idOf("source", other.resource_id)}.`);
       q.setPrimer.run(rid, b.id, pid, now(), JSON.stringify(planOf(o.plan)));
+      // a page uploaded without one gets its place on the board, so it is read, asked and carded like any source
+      pairForResource(b.id, (a.sourceOne.get(pid)?.filename ?? "Primer").replace(/\.[^.]+$/, ""), pid);
       return `${idOf("source", pid)} is the primer of ${idOf("source", rid)}`;
     },
   },

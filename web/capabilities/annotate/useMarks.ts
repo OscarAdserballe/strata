@@ -52,6 +52,14 @@ type Act = { type: "create" | "delete"; id: string; payload: MarkDraft & { note?
   | { type: "note"; id: string; before: string | null; after: string | null };
 type Failure = any;
 
+// one history per board, not per page: ⌘Z takes back the last mark whether it was made on the source or the primer beside it
+const undos = new Map<string, { past: Act[]; future: Act[] }>();
+function undoOf(bid: string): { past: Act[]; future: Act[] } {
+  let u = undos.get(bid);
+  if (!u) undos.set(bid, u = { past: [], future: [] });
+  return u;
+}
+
 /** mode: what picking words, or tapping a bare highlight, does (the reader bar's Read / Highlight / Note / Ask / Card) */
 export function useMarks(reader: MarksReader, { pairIdx, loading, notesOnly = false, mode }: { pairIdx: number; loading: boolean; notesOnly?: boolean; mode: () => PickMode }) {
   const { pageRef, proseRef, pdfHostRef, docRef } = reader;
@@ -64,13 +72,6 @@ export function useMarks(reader: MarksReader, { pairIdx, loading, notesOnly = fa
   const pdfSelRef = useRef<PdfRange | null>(null);
   // a live page's selection lives in its frame, so the bridge hands it over and it is held here
   const liveSelRef = useRef<LiveSelection | null>(null);
-  // a ref, not state: a re-render on each push would repaint every mark
-  const undoRef = useRef(new Map<string, { past: Act[]; future: Act[] }>());
-  const undoOf = (bid: string) => {
-    let u = undoRef.current.get(bid);
-    if (!u) undoRef.current.set(bid, u = { past: [], future: [] });
-    return u;
-  };
   const markNow = (mid: string) => (roomStore.get<Mark[]>(marksKey(reader.live().activeId as string)) || []).find((x) => x.id === mid);
   const { toast, toastWhy } = reader;
 
