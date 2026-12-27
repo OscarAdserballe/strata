@@ -166,7 +166,7 @@ export function useSourceColumn(room: SourceRoom, v: SourceColumnView, { pageRef
     return b < 0 ? null : b;
   };
   // the card being chosen beside the page, and where the reader was when choosing began
-  const picking = useRef<{ id: string; at: ReturnType<typeof quoteOfAnchor> } | null>(null);
+  const picking = useRef<{ id: string; at: ReturnType<typeof quoteOfAnchor>; wide: number } | null>(null);
   const cameFrom = useRef<{ page: number } | { top: number; tall: number } | null>(null);
   // where a kind opens its layers in folds, notes no longer hang in the margin
   const foldHost = {
@@ -369,7 +369,12 @@ export function useSourceColumn(room: SourceRoom, v: SourceColumnView, { pageRef
     let t: ReturnType<typeof setTimeout> | undefined;
     const ro = new ResizeObserver(() => {
       clearTimeout(t);
-      t = setTimeout(paintLayer, 120);
+      t = setTimeout(() => {
+        paintLayer();
+        // a pane that opened, shut or was dragged laid the page out again, and moved the card's words
+        const p = picking.current;
+        if (p && p.wide !== sc.clientWidth) followPick(p);
+      }, 120);
     });
     ro.observe(sc);
     // the pages settling their sizes (a PDF's are guessed, then measured) move every passage under the sheets
@@ -591,9 +596,12 @@ export function useSourceColumn(room: SourceRoom, v: SourceColumnView, { pageRef
       pendingScroll.current = null;
       if (s) adapterOf(s.kind).hold?.(true);
     }
-    const mine = picking.current = { id: c.id, at: quoteOfAnchor(c.source) };
+    followPick({ id: c.id, at: quoteOfAnchor(c.source) });
     paintLayer();
-    if (s && mine.at) void adapterOf(s.kind).follow(mine.at, () => picking.current === mine);
+  }
+  function followPick({ id, at }: { id: string; at: ReturnType<typeof quoteOfAnchor> }) {
+    const s = room.live().src, mine = picking.current = { id, at, wide: pageRef.current?.clientWidth ?? 0 };
+    if (s && at) void adapterOf(s.kind).follow(at, () => picking.current === mine);
   }
 
   useEffect(() => {

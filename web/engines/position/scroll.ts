@@ -11,11 +11,17 @@ export function glideTo(sc: HTMLElement | null, el: { getBoundingClientRect(): D
   const mine = {};
   gliding.set(sc, mine);
   const z = zoomOf(sc);
-  const target = (el.getBoundingClientRect().top - sc.getBoundingClientRect().top) / z + sc.scrollTop - (pad || 22);
-  const from = sc.scrollTop, dist = target - from, t0 = performance.now(), ms = 430;
+  let target = sc.scrollTop;
+  // measured every frame: a pane opening or a page getting its real height moves the place while we are on the way
+  const aim = () => {
+    const r = el.getBoundingClientRect();
+    if (r.width || r.height) target = (r.top - sc.getBoundingClientRect().top) / z + sc.scrollTop - (pad || 22);
+    return target;
+  };
+  const from = sc.scrollTop, t0 = performance.now(), ms = 430;
   const ease = (t: number) => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-  (function step(now: number) { if (gliding.get(sc) !== mine) return; const t = Math.min(1, (now - t0) / ms); sc.scrollTop = from + dist * ease(t); if (t < 1) requestAnimationFrame(step); })(t0);
-  setTimeout(() => { if (gliding.get(sc) === mine && Math.abs(sc.scrollTop - target) > 2) sc.scrollTop = target; }, ms + 70);
+  (function step(now: number) { if (gliding.get(sc) !== mine) return; const t = Math.min(1, (now - t0) / ms); sc.scrollTop = from + (aim() - from) * ease(t); if (t < 1) requestAnimationFrame(step); })(t0);
+  setTimeout(() => { if (gliding.get(sc) === mine && Math.abs(sc.scrollTop - aim()) > 2) sc.scrollTop = target; }, ms + 70);
 }
 
 // PDF pages render progressively, so the anchored page may not exist yet; wait for it.
