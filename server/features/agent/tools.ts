@@ -199,6 +199,7 @@ export const TOOLS: Tool[] = [
               storeInline(known.id, b.id, data);
               return `- ${name}: import ${idOf("import", known.id)} · stored · check get_import`;
             }
+            if (known.stage === "uploading") imports.touch(known.id);
             const link = known.stage === "uploading" ? ` · upload_url: ${uploadUrl(req, known.id).url}` : "";
             return `- ${name}: already uploading as ${idOf("import", known.id)} (${known.stage})${link}`;
           }

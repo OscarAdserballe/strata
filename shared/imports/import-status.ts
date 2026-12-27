@@ -10,6 +10,8 @@ export const importTransitions = {
   imported: [],
   cancelled: [],
 } as const;
+/** How long an upload may go without a byte before it is ended. */
+export const STUCK_MS = 30 * 60_000;
 export type ImportStage = keyof typeof importTransitions;
 export interface ImportStatus {
   id: string; board_id: string; filename: string; size: number; received: number;

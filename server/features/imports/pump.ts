@@ -17,7 +17,7 @@ import { httpError } from '../../platform/http/http.ts';
 import { pageGroups, sourceTokens, studyTokens } from '../../../shared/imports/budget.ts';
 import { compileImportPlan } from '../../../shared/imports/import-plan.ts';
 import type { PdfStructure } from '../../../shared/reading/pdf-structure.ts';
-import type { ImportStatus } from '../../../shared/imports/import-status.ts';
+import { STUCK_MS, type ImportStatus } from '../../../shared/imports/import-status.ts';
 
 export const imports = importStore(db);
 interface Prepared extends PdfStructure { tokens?: number | null; text?: string }
@@ -88,7 +88,7 @@ export function cancelImport(row: ImportRow): void {
   tx(() => {
     if (row.stage !== 'cancelled') imports.transition(row.id,row.stage,'cancelled');
     db.prepare('DELETE FROM import_chunks WHERE import_id=?').run(row.id);
-    db.prepare('UPDATE imports SET prepared=NULL,plan=NULL WHERE id=?').run(row.id);
+    db.prepare('UPDATE imports SET prepared=NULL,plan=NULL,error=NULL WHERE id=?').run(row.id);
   });
   const worker = workers.get(row.id);
   if (worker) background(`import ${row.id} worker`, worker.terminate());
@@ -223,4 +223,9 @@ export async function fillPageText(): Promise<void> {
   }
 }
 
-export function startImports(): void { imports.recover(); startImportPump(); void runJob('imports', 'pagetext', fillPageText); }
+function endStuckImports(): void {
+  try { for (const id of imports.endStuck(Date.now()-STUCK_MS)) logEvent(db,APP,'import_stuck',{import:id},null); }
+  catch (e) { console.error('[imports] could not end stuck uploads:', e); }
+}
+
+export function startImports(): void { endStuckImports(); setInterval(endStuckImports,60_000).unref(); imports.recover(); startImportPump(); void runJob('imports', 'pagetext', fillPageText); }

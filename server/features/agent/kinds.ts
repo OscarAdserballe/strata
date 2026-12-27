@@ -578,7 +578,7 @@ export function importContext(id: string, origin = ""): string {
     uploading: `waiting for the file (${st.received} of ${st.size} bytes received); PUT it to the upload link`,
     stored: "received; text extraction is queued", extracting: `extracting text${st.pages ? ` (page ${st.page} of ${st.pages})` : ""}`,
     sizing: "measuring", awaiting_groups: "waiting for you to choose how to split it, in the app", queued: "splitting into sections",
-    finalizing: "saving", imported: "imported", error: `failed: ${st.error ?? "unknown error"}`, cancelled: "cancelled",
+    finalizing: "saving", imported: "imported", error: `failed: ${st.error ?? "unknown error"}`, cancelled: st.error ? `ended: ${st.error}` : "cancelled",
   };
   const lines = [`# Upload ${idOf("import", id)}`, `${st.filename} → ${boardById(st.board_id).ref} · ${stage[st.stage] ?? st.stage}`];
   if (st.resource_id) {
