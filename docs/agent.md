@@ -33,7 +33,7 @@ revokes them.
 | `search` | Batched `{ kind, query }` over cards, kept cards, questions, highlights, sources (newest first, dated), the log, chat |
 | `get_changes` | Reviewed, kept, highlighted, asked, answered, added, finished, logged, since a date |
 | `get_guide` | The server's own instructions (`server/features/agent/guide.md`) |
-| `request_upload` | A one-time signed upload link per new PDF, Markdown, text or HTML file, or the existing source for known bytes |
+| `request_upload` | Inline UTF-8 text or a one-time signed upload link per new PDF, Markdown, text or HTML file, or the existing source for known bytes |
 | `get_import` | An upload's progress |
 | `capture` | A web page, arXiv abstract or YouTube transcript, through the app's own capture; a link the board already holds, however it is written, answers with that source |
 | `apply` | A batch of typed operations, all or nothing; each op's fields are in its input schema |
@@ -108,7 +108,9 @@ sources table stay in the database; nothing writes them but the mirror of `stage
 (`card_messages`), newest first, cleared turns included and marked. A question asked at words of a source
 names them (`asks`, by `messages.ask_id`), and the listing says so. Agents read chat; they never write it.
 
-An upload is `request_upload`, then one `PUT` of the raw bytes to the signed link (15 minutes, one
+An inline `request_upload` with `files: [{name, text}]` stores UTF-8 Markdown, HTML or plain text directly. Each file can be up to 256 KiB, within the 1 MiB JSON limit. Poll `get_import` as usual.
+
+For PDFs and larger files use `request_upload` with `files: [{name, bytes, sha256}]`, then one `PUT` of the raw bytes to the signed link (15 minutes, one
 import), then the ordinary import pump. Agent uploads take the split the picker would suggest; uploads
 from the app still wait for you. The same bytes on the same board come back as a duplicate.
 

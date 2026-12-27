@@ -1,7 +1,9 @@
 // The MCP tools. tools/list is built from this list, so a tool exists only by being here.
+import { createHash } from "node:crypto";
+import { htmlProblems } from "../sources/check-html.ts";
 import type { IncomingMessage } from "node:http";
 import { q } from "../repo.ts";
-import { imports } from "../imports/pump.ts";
+import { imports, startImportPump } from "../imports/pump.ts";
 import { prepareArticle, prepareVideo } from "../capture/article.ts";
 import { canonicalUrl, captureAvailable, FIRECRAWL_KEY, isHttpUrl, isYouTube, NoTranscript } from "../capture/capture.ts";
 import { insertBoard } from "../boards/create.ts";
@@ -45,6 +47,33 @@ const KEY = { type: "string", pattern: "^[A-Za-z0-9-]{8,80}$", description: "A f
 
 const GUIDE = guideTopics((body) => body.replace("{{OPS}}", Object.keys(OPS).map(opLine).join("\n")));
 export const GUIDE_TOPICS = [...GUIDE.keys()];
+
+const INLINE_LIMIT = 256 * 1024;
+type Upload = { name?: unknown; bytes?: unknown; sha256?: unknown; text?: unknown };
+
+function prepareUpload(file: Upload) {
+  const name = String(file?.name ?? "").trim();
+  if (!name || name.length > 200 || !ACCEPTED.test(name)) fail(`"${name}": the name must end in .pdf, .md, .markdown, .txt, .html or .htm.`);
+  if (file.text !== undefined) {
+    if (typeof file.text !== "string" || !file.text.length || /\.pdf$/i.test(name)) return fail("Inline text needs a nonempty string and a Markdown, text or HTML filename.");
+    if (file.bytes !== undefined || file.sha256 !== undefined) fail("Send either text or bytes and sha256, never both.");
+    const data = Buffer.from(file.text, "utf8");
+    if (data.length > INLINE_LIMIT) fail("Inline text exceeds 256 KiB. Use bytes and sha256 for a signed upload.");
+    const problems = /\.html?$/i.test(name) ? htmlProblems(file.text) : [];
+    if (problems.length) fail(`${name} wasn't taken: ${problems.join("; ")}. Fix it and call request_upload again.`);
+    return { name, bytes: data.length, sha: createHash("sha256").update(data).digest("hex"), data };
+  }
+  if (!Number.isSafeInteger(file.bytes) || Number(file.bytes) <= 0 || Number(file.bytes) > MAX_UPLOAD_BYTES) fail(`"${name}": bytes must be the file's size, at most ${Math.floor(MAX_UPLOAD_BYTES / 1024 / 1024)} MB.`);
+  if (typeof file.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(file.sha256)) return fail(`"${name}": sha256 is the file's SHA-256 in lowercase hex.`);
+  return { name, bytes: Number(file.bytes), sha: file.sha256, data: null };
+}
+
+function storeInline(id: string, board: string, data: Buffer) {
+  imports.chunk(id, 0, data);
+  imports.transition(id, "uploading", "stored");
+  logEvent(db, APP, "agent_upload_done", { board, bytes: data.length }, null);
+  queueMicrotask(startImportPump);
+}
 
 const ACCEPTED = /\.(pdf|md|markdown|txt|html?)$/i;
 
@@ -142,47 +171,49 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "request_upload", title: "Upload files", scope: "write",
-    description: "Step one of adding local files (PDF, Markdown, text, HTML) to a board, or of revising one. New files arrive without flashcards unless study is true. An HTML, Markdown or text file sent again under the same origin.ref replaces that source in place (same src_ id, highlights and cards kept); a changed PDF is added as a new source. An HTML page with scripts or drawings opens live in the reader. Returns, per file, either the existing source (same bytes already there) or a one-time upload_url to PUT the raw bytes to, e.g. with curl --data-binary. Read get_guide({ topic: \"uploads\" }) first.",
+    description: "Add or revise files. Send {name,text} for inline UTF-8 HTML, Markdown or text up to 256 KiB. For PDFs and larger files send {name,bytes,sha256}. Check get_import for stored imports. Only PUT raw bytes when an upload_url is returned. Known content returns the existing source. A non-PDF sent again under the same origin.ref revises that source in place, keeping highlights and cards. New files get flashcards only when study is true. Read get_guide({ topic: \"uploads\" }) first.",
     inputSchema: schema({
       board: BOARD, key: KEY, study: STUDY,
-      files: { type: "array", minItems: 1, maxItems: 20, items: schema({ name: STR, bytes: { type: "integer", minimum: 1 }, sha256: { type: "string", pattern: "^[0-9a-f]{64}$" } }, ["name", "bytes", "sha256"]) },
+      files: { type: "array", minItems: 1, maxItems: 20, items: schema({ name: STR, text: { type: "string", minLength: 1, maxLength: INLINE_LIMIT, description: "Inline UTF-8. Omit bytes and sha256 when using text." }, bytes: { type: "integer", minimum: 1 }, sha256: { type: "string", pattern: "^[0-9a-f]{64}$" } }, ["name"]) },
       origin: schema({ from: { type: "string", description: "Where the files came from, e.g. canvas." }, ref: { type: "string", description: "The file's id there, e.g. course/4411/file/9921, the same each time." } }),
     }, ["board", "key", "files"]),
     write: async (x, { req }) => {
       const b = boardOf(x.board);
-      const files = (Array.isArray(x.files) ? x.files : []) as { name?: unknown; bytes?: unknown; sha256?: unknown }[];
+      const files = (Array.isArray(x.files) ? x.files : []) as Upload[];
       if (!files.length || files.length > 20) fail("files is a list of 1 to 20 files.");
       const origin = (x.origin ?? {}) as { from?: unknown; ref?: unknown };
       const from = origin.from ? String(origin.from).slice(0, 40) : null;
       const ref = origin.ref ? String(origin.ref).slice(0, 300) : null;
       const study = x.study === true ? 1 : 0;
       if (ref && files.length > 1) fail("origin.ref names one file; send files with a ref one at a time.");
-      for (const f of files) {
-        const name = String(f.name ?? "").trim();
-        if (!name || name.length > 200 || !ACCEPTED.test(name)) fail(`"${name}": the name must end in .pdf, .md, .markdown, .txt, .html or .htm.`);
-        if (!Number.isSafeInteger(f.bytes) || Number(f.bytes) <= 0 || Number(f.bytes) > MAX_UPLOAD_BYTES) fail(`"${name}": bytes must be the file's size, at most ${Math.floor(MAX_UPLOAD_BYTES / 1024 / 1024)} MB.`);
-        if (!/^[0-9a-f]{64}$/.test(String(f.sha256))) fail(`"${name}": sha256 is the file's SHA-256 in lowercase hex.`);
-      }
+      const prepared = files.map(prepareUpload);
       return () => {
-        const lines = files.map((f) => {
-        const name = String(f.name).trim(), sha = String(f.sha256);
-        const prior = ref ? q.sourceOfRef.get(b.id, ref, "") : undefined;
-        const revises = prior && prior.kind !== "pdf" && !/\.pdf$/i.test(name) ? prior.resource_id : null;
-        if (revises && prior?.sha256 === sha) return `- ${name}: unchanged · already on ${b.ref} as ${idOf("source", revises)}`;
-        const known = revises ? undefined : a.importBySha.get(b.id, sha);
-        if (known?.resource_id && a.sourceOne.get(known.resource_id)) return `- ${name}: duplicate · already on ${b.ref} as ${idOf("source", known.resource_id)} · open: ${openLink(publicOrigin(req), b.id, known.resource_id)}`;
-        if (known && known.stage !== "imported") {
-          const link = known.stage === "uploading" ? ` · upload_url: ${uploadUrl(req, known.id).url}` : "";
-          return `- ${name}: already uploading as ${idOf("import", known.id)} (${known.stage})${link}`;
-        }
-        const updated = !revises && ref && a.importByRef.get(b.id, ref) ? name.replace(/(\.[^.]+)$/, " (updated)$1") : name;
-        const id = genId("agent-") + genId();
-        imports.create(id, b.id, updated, Number(f.bytes));
-        a.setImportOrigin.run(from, ref, sha, study, id);
-        logEvent(db, APP, "agent_upload", { board: b.id, from, bytes: Number(f.bytes), revise: !!revises }, null);
-        const link = uploadUrl(req, id);
-        const cards = revises ? "replaces it in place, its highlights and cards kept" : study ? "flashcards: made as it arrives" : "flashcards: none (study: false; the reader can make them later)";
-        return `- ${updated}: ${revises ? `revises ${idOf("source", revises)} · open: ${openLink(publicOrigin(req), b.id, revises)} · ` : ""}import ${idOf("import", id)} · upload_url: ${link.url} · method: PUT · expires ${new Date(link.expiresAt).toISOString()} · ${cards}`;
+        const lines = prepared.map(({ name, bytes, sha, data }) => {
+          const prior = ref ? q.sourceOfRef.get(b.id, ref, "") : undefined;
+          const revises = prior && prior.kind !== "pdf" && !/\.pdf$/i.test(name) ? prior.resource_id : null;
+          if (revises && prior?.sha256 === sha) return `- ${name}: unchanged · already on ${b.ref} as ${idOf("source", revises)}`;
+          const known = revises ? undefined : a.importBySha.get(b.id, sha);
+          if (known?.resource_id && a.sourceOne.get(known.resource_id)) return `- ${name}: duplicate · already on ${b.ref} as ${idOf("source", known.resource_id)} · open: ${openLink(publicOrigin(req), b.id, known.resource_id)}`;
+          if (known && known.stage !== "imported") {
+            if (data && known.stage === "uploading" && known.auto && known.received === 0 && known.size === bytes && known.filename === name && known.origin_ref === ref && known.origin === from) {
+              storeInline(known.id, b.id, data);
+              return `- ${name}: import ${idOf("import", known.id)} · stored · check get_import`;
+            }
+            const link = known.stage === "uploading" ? ` · upload_url: ${uploadUrl(req, known.id).url}` : "";
+            return `- ${name}: already uploading as ${idOf("import", known.id)} (${known.stage})${link}`;
+          }
+          const updated = !revises && ref && a.importByRef.get(b.id, ref) ? name.replace(/(\.[^.]+)$/, " (updated)$1") : name;
+          const id = genId("agent-") + genId();
+          imports.create(id, b.id, updated, bytes);
+          a.setImportOrigin.run(from, ref, sha, study, id);
+          logEvent(db, APP, "agent_upload", { board: b.id, from, bytes, revise: !!revises }, null);
+          if (data) {
+            storeInline(id, b.id, data);
+            return `- ${updated}: import ${idOf("import", id)} · stored · check get_import`;
+          }
+          const link = uploadUrl(req, id);
+          const cards = revises ? "replaces it in place, its highlights and cards kept" : study ? "flashcards: made as it arrives" : "flashcards: none (study: false; the reader can make them later)";
+          return `- ${updated}: ${revises ? `revises ${idOf("source", revises)} · open: ${openLink(publicOrigin(req), b.id, revises)} · ` : ""}import ${idOf("import", id)} · upload_url: ${link.url} · method: PUT · expires ${new Date(link.expiresAt).toISOString()} · ${cards}`;
         });
         const put = lines.some((l) => l.includes("upload_url:")) ? `\n\nPUT each file's raw bytes to its upload_url (curl -sf -X PUT --data-binary @<file> "<upload_url>"), then check get_import.` : "";
         return lines.join("\n") + put;
