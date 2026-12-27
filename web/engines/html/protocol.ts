@@ -54,9 +54,13 @@ export type FromPage =
   /** a key the room answers, pressed in the page */
   | { t: "key"; key: "f" }
   | { t: "part"; at: number; of: number }
+  /** the pointer came within EDGE of the page's top */
+  | { t: "near"; y: number }
   | { t: "end" }
   | { t: "load"; n: number }
   | { t: "save"; n: number; value: string }
   | { t: "height"; h: number };
 
 export const STRATA = "strata-live";
+/** how near the top, in pixels on screen, the pointer calls the reader's bar */
+export const EDGE = 28;

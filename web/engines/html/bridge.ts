@@ -2,7 +2,7 @@
 // inside shadow roots, so the page's styles never reach them and its text walk never reads them.
 
 import type { FloatDoor } from "../fold/float.ts";
-import { STRATA, type Box, type Floated, type FromPage, type LiveMark, type ToPage } from "./protocol.ts";
+import { EDGE, STRATA, type Box, type Floated, type FromPage, type LiveMark, type ToPage } from "./protocol.ts";
 import { slugOf } from "../../../shared/reading/prose-slugs.ts";
 import { findQuote } from "../../../shared/reading/quote.ts";
 import { pageApi } from "./page-state.ts";
@@ -566,6 +566,13 @@ addEventListener("keydown", (e) => {
   e.preventDefault();
   if (e.key === "f") send({ t: "key", key: "f" }); else hereNow();
 });
+let near = false;
+addEventListener("pointermove", (e) => {
+  const was = near;
+  near = e.clientY < EDGE && !e.buttons;
+  if (near && !was) send({ t: "near", y: e.clientY });
+}, { passive: true });
+document.documentElement.addEventListener("mouseleave", () => { near = false; });
 addEventListener("pointerdown", (e) => {
   pressed = null;
   if (!(e.target instanceof Element && e.target.closest(OURS))) send({ t: "press" });
