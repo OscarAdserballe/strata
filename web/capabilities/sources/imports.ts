@@ -80,7 +80,7 @@ export async function addImports(selected: File[],board:string,study=true): Prom
   });
   for(const job of jobs) {
     try { await fileStore(job.id,'put',files.get(job.id)); }
-    catch { job.warning='Cannot retain this file in browser storage. Keep this tab open until upload finishes.';save(job); }
+    catch { job.warning="This browser can't keep a copy of the file. Keep this tab open until the file is uploaded.";save(job); }
     finally { saving.delete(job.id); }
     schedule();
   }
@@ -93,7 +93,7 @@ async function sendAgain(job:LocalImport): Promise<void> {
     // derived, not minted: two tabs holding this upload must land on one import
     const fresh:LocalImport={id:`${job.id}r`,board:job.board,filename:job.filename,size:job.size,attempts:0,retryAt:0,...(job.study===false?{study:false}:{})};
     files.set(fresh.id,file);
-    await fileStore(fresh.id,'put',file).catch(()=>{ fresh.warning='Cannot retain this file in browser storage. Keep this tab open until upload finishes.'; });
+    await fileStore(fresh.id,'put',file).catch(()=>{ fresh.warning="This browser can't keep a copy of the file. Keep this tab open until the file is uploaded."; });
     // cancelled while the file was being copied
     if(cancelling.has(job.id)||!memory.has(job.id)) { await forget(fresh.id);return; }
     save(fresh);
