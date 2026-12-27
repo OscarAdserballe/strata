@@ -77,7 +77,7 @@ try {
   await front.waitFor();
   assert.ok((await front.inputValue()).includes(`](img:${id})`), "the new card's front keeps the screenshot");
   await page.locator(".comp .att-thumb img").first().waitFor();
-  await page.locator(".comp button.mint-ghost", { hasText: "esc" }).click();
+  await page.locator(".comp button.mint-ghost", { hasText: "Cancel" }).click();
 
   await page.goto(base, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "New card", exact: true }).first().click();

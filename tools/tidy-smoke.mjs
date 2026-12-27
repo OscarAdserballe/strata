@@ -107,7 +107,7 @@ try {
     await page.locator(".rcompose .back").fill("x²");
     await format();
     await preview.waitFor();
-    await page.locator(".rcompose").getByRole("button", { name: "esc", exact: true }).click();
+    await page.locator(".rcompose").getByRole("button", { name: "Cancel", exact: true }).click();
     await page.locator(".rcompose").waitFor({ state: "detached" });
     assert.equal(writes, 3, "cancelling a preview saves nothing");
     assert.deepEqual(errors, []);
