@@ -33,6 +33,27 @@ test('upload chunks are atomic, idempotent, bounded, and enforce transitions',()
   } finally{db.close();}
 });
 
+test('an upload no byte has reached for a while is ended; a moving or finished one is left alone',()=>{
+  const db=new DatabaseSync(':memory:');ensureImports(db);const store=importStore(db);
+  const age=(id:string)=>db.prepare('UPDATE imports SET updated_at=1000 WHERE id=?').run(id);
+  try {
+    for(const id of ['stuck-half','stuck-none','relinked-1','moving-01','saved-001']) store.create(id,'b',`${id}.pdf`,6);
+    store.chunk('stuck-half',0,Buffer.from('abc'));
+    store.chunk('saved-001',0,Buffer.from('abcdef'));store.transition('saved-001','uploading','stored');
+    for(const id of ['stuck-half','stuck-none','relinked-1','saved-001']) age(id);
+    store.touch('relinked-1');
+    assert.deepEqual(store.endStuck(2000).sort(),['stuck-half','stuck-none']);
+    assert.equal(store.get('stuck-half')!.stage,'cancelled');
+    assert.match(store.get('stuck-half')!.error!,/30 minutes/);
+    assert.equal(store.bytes('stuck-half').length,0);
+    assert.equal(store.get('relinked-1')!.stage,'uploading');
+    assert.equal(store.get('moving-01')!.stage,'uploading');
+    assert.equal(store.get('saved-001')!.stage,'stored');
+    assert.equal(store.bytes('saved-001').toString(),'abcdef');
+    assert.deepEqual(store.endStuck(2000),[]);
+  } finally{db.close();}
+});
+
 const dir=mkdtempSync(join(tmpdir(),'strata-import-test-'));
 const dbPath=join(dir,'strata.db');
 let server:ChildProcess;let base:string;let logs='';
@@ -102,6 +123,19 @@ test('invalid PDFs keep a visible retryable error and can be cancelled',async()=
   await request(`/api/imports/${id}`,'DELETE');
   assert.equal((await request(`/api/imports/${id}`)).import.stage,'cancelled');
   assert.ok(!(await request('/api/imports')).imports.some((j:{id:string})=>j.id===id));
+});
+
+test('a stuck upload leaves the list when the room starts, and says why',async()=>{
+  const {board}=await request('/api/boards','POST',{title:'Stuck upload'});
+  const id=randomUUID();
+  await request('/api/imports','POST',{id,board:board.id,filename:'never-sent.pdf',size:10});
+  assert.ok((await request('/api/imports')).imports.some((j:{id:string})=>j.id===id));
+  await stopServer(server);
+  const db=new DatabaseSync(dbPath);
+  db.prepare('UPDATE imports SET updated_at=? WHERE id=?').run(Date.now()-31*60_000,id);
+  db.close();await boot();
+  assert.ok(!(await request('/api/imports')).imports.some((j:{id:string})=>j.id===id));
+  assert.match((await request(`/api/imports/${id}`)).import.error,/30 minutes/);
 });
 
 test('restart resumes a persisted finalization without re-extracting or duplicating',async()=>{

@@ -1,5 +1,6 @@
 // Race scenarios: { name, what, checks, run(t) }; each builds its own board and pins its race with net.hold.
 import { createHash } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
 import { pick } from "./network.mjs";
 import { callBar } from "../settled.mjs";
 
@@ -2584,5 +2585,48 @@ const offlineCards = {
   },
 };
 
+// the browser closes mid-upload, the room ends the upload, and two tabs come back holding the same file
+const endedUpload = {
+  name: "ended-upload-two-tabs",
+  what: "a browser closes mid-upload and the room ends the stuck upload; two tabs reopen over a lossy wire and both find it ended; the file is sent again and lands once",
+  checks: {
+    once: "the board holds the file exactly once",
+    single: "both tabs sent it again as one import",
+    clear: "no upload is left waiting in the browser",
+  },
+  async run(t) {
+    const b = await board(t, "Race ended upload");
+    const name = `race-ended-${t.seed}.md`;
+    const page = await t.open({ latency: true });
+    await page.route("**/api/imports/*/bytes?*", (route) => route.abort());
+    await page.goto(`${t.base}/?board=${b.id}`);
+    await page.getByLabel("Add source files", { exact: true }).setInputFiles({ name, mimeType: "text/markdown", buffer: Buffer.from(essay("Sent again", "The laptop closed before a byte of this left.")) });
+    const mine = () => t.sql("SELECT id, stage FROM imports WHERE board_id = ?", b.id);
+    for (const end = performance.now() + 30_000; !mine().length && performance.now() < end;) await sleep(100);
+    const [first] = mine();
+    if (first?.stage !== "uploading") throw new Error("the upload never started");
+    // away: a page of another origin runs none of the room's code
+    await page.goto("about:blank");
+    const db = new DatabaseSync(t.dbPath);
+    try { db.prepare("UPDATE imports SET stage = 'cancelled', error = 'No more of the file arrived for 30 minutes.' WHERE id = ?").run(first.id); } finally { db.close(); }
+    await page.unroute("**/api/imports/*/bytes?*");
+    const upload = (e) => e.write && e.path.startsWith("/api/imports");
+    const { page: other } = await t.tab({ latency: true, lostAck: { match: upload, rate: 0.3 } });
+    await Promise.all([page.goto(`${t.base}/?board=${b.id}`), other.goto(`${t.base}/?board=${b.id}`)]);
+    const waiting = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("strata-import:")).length);
+    // a tab whose answer was lost keeps its copy until its own retry learns the file landed, so quiet must last
+    for (let quiet = 0, end = performance.now() + 90_000; quiet < 24 && performance.now() < end;) {
+      quiet = !(await waiting()) && mine().some((r) => r.stage === "imported") ? quiet + 1 : 0;
+      await sleep(250);
+    }
+    const rows = mine().filter((r) => r.id !== first.id);
+    const held = t.sql("SELECT id FROM resources WHERE board_id = ?", b.id);
+    t.check("once", held.length === 1, `${held.length} sources on the board`);
+    t.check("single", rows.length === 1, `${rows.length} imports after the ended one: ${JSON.stringify(rows)}`);
+    const left = await waiting();
+    t.check("clear", left === 0, `${left} still on the device`);
+  },
+};
+
 export const scenarios = [highlightDuringRefresh, planDoubleMove, drillGrades, reviewGrades, pageDeleteSource, pageDeleteLastSource, sourceDeleteUndo, chatSwitch, sourceRename503, keepsToggle,
-  planThreeMoves, unitDateTwice, markNoteDelete, captureLostAnswer, shareLostAnswer, captureCancelAgain, captureCancelLost, captureCancelLanded, captureTitleDrift, chatStreamCut, cardEditLost, authoredTwice, planPurposeLate409, imageUploadLate, agentResend, agentRevise, pageStateSaves, liveNotes, liveNoteRemove, noteReplies, selectionCard, resplitRaces, dashboardTriage, dashboardWrites, dashboardAdd, dashboardTyping, dispatchPress, dispatchNewThread, padTwoTabs, dispatchOrderTwoTabs, offlineThenSync, offlineCardEdit, distilKeepLost, offlineCards];
+  planThreeMoves, unitDateTwice, markNoteDelete, captureLostAnswer, shareLostAnswer, captureCancelAgain, captureCancelLost, captureCancelLanded, captureTitleDrift, chatStreamCut, cardEditLost, authoredTwice, planPurposeLate409, imageUploadLate, agentResend, agentRevise, pageStateSaves, liveNotes, liveNoteRemove, noteReplies, selectionCard, resplitRaces, dashboardTriage, dashboardWrites, dashboardAdd, dashboardTyping, dispatchPress, dispatchNewThread, padTwoTabs, dispatchOrderTwoTabs, offlineThenSync, offlineCardEdit, distilKeepLost, offlineCards, endedUpload];
