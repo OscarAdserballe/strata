@@ -30,6 +30,13 @@ export const registerRepo = {
     "SELECT board_id,id,name,ord,by_date FROM board_groups ORDER BY board_id, ord ASC, created_at ASC"),
   placesAll: stmt<{ board_id: string; item: string; group_id: string | null; ord: number | null; pinned: number }>(
     "SELECT board_id,item,group_id,ord,pinned FROM board_places"),
+  // Boards lead both joins, so imports and resources are read by index, wherever the page was moved to.
+  digestPage: stmt<{ boardId: string; resourceId: string }>(
+    `SELECT r.board_id AS boardId, r.id AS resourceId FROM (
+       SELECT i.resource_id AS id FROM boards b
+       CROSS JOIN imports i ON i.board_id = b.id AND i.origin_ref = 'digest/today' AND i.origin = 'digest' AND i.stage = 'imported'
+       ORDER BY i.created_at DESC LIMIT 1) page
+     CROSS JOIN boards home CROSS JOIN resources r ON r.board_id = home.id AND r.id = page.id LIMIT 1`),
   hoursAll: activity<{ hour: number; ms: number; cards: number }>("SELECT hour,ms,cards FROM activity_hours ORDER BY hour"),
   keptSince: stmt<{ course: string; created_at: number }>("SELECT course, created_at FROM card_keeps WHERE created_at >= ? ORDER BY created_at ASC"),
 };

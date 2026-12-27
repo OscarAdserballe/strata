@@ -70,6 +70,7 @@ export default function TopNav(p: TopNavProps) {
   }, [menu]);
   const add = (kind: "file" | "link") => { setMenu(null); p.onAdd(kind, study); };
   const due = review ? review.total : 0;
+  const digest = reg?.digest;
   const tab = (id: Exclude<NavHere, null>, label: ReactNode, go: () => void) =>
     <button className={"tn-tab" + (p.here === id ? " on" : "")} aria-current={p.here === id ? "page" : undefined} onClick={go}>{label}</button>;
   return (
@@ -80,6 +81,8 @@ export default function TopNav(p: TopNavProps) {
         {tab("projects", "Projects", () => openTab("projects"))}
         {tab("review", <>Review{due ? <span className="tn-badge">{due}</span> : null}</>, () => { journey("review.open"); setReviewing(true); })}
         <a className="tn-tab" href={StrataPath("/dashboard")}>Dashboard</a>
+        {digest ? <button className="tn-tab" onPointerEnter={() => room.warmBoard(digest.boardId)} onPointerDown={() => room.warmBoard(digest.boardId)}
+          onClick={() => void room.openBoard(digest.boardId, digest.resourceId)}>Digest</button> : null}
       </div>
       <span className="tn-grow" />
       {p.tools}
