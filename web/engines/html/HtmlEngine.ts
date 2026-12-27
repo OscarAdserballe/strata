@@ -17,6 +17,8 @@ export interface HtmlHooks {
   onHeight?(h: number): void;
   /** a key the room answers, pressed inside the page */
   onKey?(key: "f"): void;
+  /** the pointer came near the page's top, at this height in the window */
+  onNear?(y: number): void;
 }
 
 /** A page read a part at a time: where it opens, the button after its last part, and what the reader does in it. */
@@ -193,6 +195,7 @@ export class HtmlEngine {
       case "floats": this.door?.set(listOf(m.list), this.items); break;
       case "revealed": { const done = this.asks.get(m.n); this.asks.delete(m.n); done?.(m.found); break; }
       case "key": if (m.key === "f") this.hooks.onKey?.("f"); break;
+      case "near": if (Number.isFinite(m.y)) this.hooks.onNear?.(m.y + f.getBoundingClientRect().top); break;
       case "part": if (Number.isInteger(m.at) && m.at >= 0 && this.drawn.deck) { this.drawn.deck.at = m.at; this.deckOn?.onPart(m.at); } break;
       // the button took the keyboard into the frame, and what it opens is outside
       case "end": f.blur(); this.deckOn?.onEnd(); break;

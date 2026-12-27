@@ -75,6 +75,15 @@ try {
   assert.equal(await top(), paperAt, "the paper stays where it was");
   console.log("✓ a primer beside its paper opens as a deck, and ← → step it while the paper stays put");
 
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
+  await at(f, 6, "quick presses are all counted, past a tall part too");
+  await f.evaluate(() => { window.went = []; addEventListener("scroll", () => window.went.push(scrollY)); });
+  await page.keyboard.press("ArrowLeft");
+  await at(f, 5, "and back");
+  assert.equal(await f.evaluate(() => new Set(window.went).size), 1, "a step is a jump, with nothing in between");
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowLeft");
+  await at(f, 1, "to the opening");
+
   await page.mouse.move(300, 500);
   await page.mouse.wheel(0, 120);
   await at(f, 2, "one push of the wheel is one part");
@@ -177,6 +186,8 @@ try {
   await page.mouse.click(1000, 500);
   await page.keyboard.press("Control+f");
   await page.locator(".findbar input").waitFor();
+  // opening the bar selects what is in it a moment later, which would swallow a letter typed before
+  await page.waitForTimeout(150);
   await page.keyboard.type("fff");
   assert.equal(await page.locator(".findbar input").inputValue(), "fff", "f typed in a field is a letter");
   assert.equal(await full(), false);

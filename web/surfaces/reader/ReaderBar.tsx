@@ -54,7 +54,7 @@ export default function ReaderBar(p: ReaderBarProps) {
     document.addEventListener("keydown", shut, true);
     return () => { document.removeEventListener("click", shut); document.removeEventListener("keydown", shut, true); };
   }, [menu]);
-  const { away, ...edge } = useBarAway(p.file);
+  const { away, edge } = useBarAway(p.file);
   const add = (kind: "file" | "link") => { setMenu(false); p.onAdd(kind, study); };
   return (
     <div className={"rbar-top" + (away ? " away" : "")} {...edge}>
