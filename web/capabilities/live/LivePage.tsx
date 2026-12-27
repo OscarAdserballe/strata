@@ -11,7 +11,7 @@ import { notesOnlyMode, PICK_LABELS, pickMode } from "../annotate/mode.ts";
 import { paintFolds, type FoldHost } from "../fold/folds.ts";
 import { floats } from "../fold/floats.ts";
 import { switches } from "../fold/switches.ts";
-import HtmlSource from "./HtmlSource.tsx";
+import HtmlSource, { type PageDeck } from "./HtmlSource.tsx";
 import { liveEngine, liveUrlOf, noteFolds, NOTES_ONLY, paintLiveMarks, type LiveAt } from "./live.ts";
 
 export interface LivePageProps {
@@ -23,6 +23,8 @@ export interface LivePageProps {
   onHeight?(h: number): void;
   /** given, the page is a source like any other: every mode works on its words. Fixed for the page's life */
   study?: LiveStudy;
+  /** given, the page is read a part at a time */
+  deck?: PageDeck | null;
 }
 
 /** What a page read as a source has beyond its notes: asks, the card being written, and its deck. */
@@ -35,7 +37,7 @@ const NO_EL = { current: null };
 const NO_DOC = { current: { maps: [] as number[][], text: "" } };
 
 /** One live HTML source outside the reader's own column. Read for its notes alone, picked words do what the shared Read / Highlight / Note switch says; with `study`, Ask and Card too. */
-export default function LivePage({ board, resource, scale = 1, onHeight, study }: LivePageProps) {
+export default function LivePage({ board, resource, scale = 1, onHeight, study, deck }: LivePageProps) {
   const view = useBoardView(board);
   const src = view?.resources?.find((r) => r.id === resource) ?? null;
   // a page posted after the board was read isn't in it yet: read it again for each resource it lacks
@@ -96,7 +98,7 @@ export default function LivePage({ board, resource, scale = 1, onHeight, study }
 
   return (
     <div className="livepage" ref={pageRef} onMouseDown={marks.onReaderDown} onClick={marks.onReaderClick}>
-      {showing ? <HtmlSource engine={engine} url={showing} scale={scale} /> : <p className="livepage-wait">Loading the page…</p>}
+      {showing ? <HtmlSource engine={engine} url={showing} scale={scale} deck={deck} /> : <p className="livepage-wait">Loading the page…</p>}
       {marks.confirm ? <PickConfirm at={marks.confirm} verb={PICK_LABELS[mode()]} onPress={marks.pressConfirm} /> : null}
     </div>
   );

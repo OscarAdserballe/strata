@@ -27,6 +27,9 @@ export type ToPage =
   | { t: "clear" }
   /** the words to ask at: the selection, else the sentence at the top of the view */
   | { t: "here" }
+  /** read this page a part at a time, from part `at`; `end` is the button after the last one */
+  | { t: "deck"; at: number; end: string | null }
+  | { t: "step"; by: number }
   | { t: "state"; n: number; value: string | null; why?: string }
   | { t: "saved"; n: number; ok: boolean; why?: string };
 
@@ -48,6 +51,10 @@ export type FromPage =
   | { t: "ties"; list: Tie[] }
   | { t: "revealed"; n: number; found: boolean }
   | { t: "press" }
+  /** a key the room answers, pressed in the page */
+  | { t: "key"; key: "f" }
+  | { t: "part"; at: number; of: number }
+  | { t: "end" }
   | { t: "load"; n: number }
   | { t: "save"; n: number; value: string }
   | { t: "height"; h: number };

@@ -21,7 +21,7 @@
 .slide{position:relative;margin-bottom:22px;}
 .slide canvas{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:5px;box-shadow:var(--shadow-soft);background:#fff;}
 .pdf-page-error{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);max-width:90%;padding:14px 18px;border:1px solid var(--line);border-radius:5px;background:var(--paper,#fff);color:inherit;cursor:pointer;}
-.slide .no{position:absolute;right:-2px;top:-16px;font:500 9px/1 var(--mono);color:oklch(0.76 0.01 70);}
+.slide .no{position:absolute;right:-2px;top:-16px;font:400 10px/1 var(--sans);color:oklch(0.8 0.005 70);}
 .slide.lit canvas{animation:litslide 2.2s ease-out both;}
 @keyframes litslide{0%{box-shadow:var(--shadow-soft)}14%{box-shadow:0 0 0 4px var(--accent-line),var(--shadow)}70%{box-shadow:0 0 0 4px var(--accent-line),var(--shadow)}100%{box-shadow:var(--shadow-soft)}}
 .pdf-loading{font-family:var(--serif);font-style:italic;color:var(--ink-faint);padding:40px 0;}

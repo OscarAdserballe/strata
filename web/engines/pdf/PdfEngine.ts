@@ -161,7 +161,7 @@ export class PdfEngine {
         const slide = document.createElement("div");
         slide.className = "slide"; slide.id = "pg-" + n;
         slide.dataset.page = String(n);
-        slide.innerHTML = `<span class="no">${n} / ${doc.numPages}</span>`;
+        slide.innerHTML = `<span class="no">${n}</span>`;
         wrap.appendChild(slide);
         slides.push(slide);
       }

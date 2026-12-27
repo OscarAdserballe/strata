@@ -6,6 +6,7 @@ import { STRATA, type Box, type Floated, type FromPage, type LiveMark, type ToPa
 import { slugOf } from "../../../shared/reading/prose-slugs.ts";
 import { findQuote } from "../../../shared/reading/quote.ts";
 import { pageApi } from "./page-state.ts";
+import { type Deck, deckOf } from "./deck.ts";
 import { FOLD_CSS, clearTicks, drawTick } from "../fold/view.ts";
 import { type LayerDom, type LayerItem, type Place, type Spot, THREADS, layerDrawer, tintWords } from "../fold/layers.ts";
 import { compileQuote, widenQuote } from "../../../shared/reading/compile-quote.ts";
@@ -545,15 +546,25 @@ addEventListener("message", (e: MessageEvent) => {
   else if (m.t === "hold") hold(m.on);
   else if (m.t === "clear") getSelection()?.removeAllRanges();
   else if (m.t === "here") hereNow();
+  else if (m.t === "deck") { if (deck) deck.say(m.end); else if (!decked && !fillsWindow()) { decked = true; deck = deckOf(deckDoor, m.at, m.end); } }
+  else if (m.t === "step") deck?.step(m.by);
 });
 
-// keys pressed in the frame never reach the room: "/" asks here, as it does outside
+let deck: Deck | null = null, decked = false;
+const deckDoor = {
+  part: (at: number, of: number) => send({ t: "part", at, of }),
+  end: () => send({ t: "end" }),
+  laid: (top: number, bottom: number) => Math.max(0, ...[...sheets.values()].map((s) => s.root.getBoundingClientRect())
+    .filter((b) => b.height > 0 && b.top + scrollY >= top && b.top + scrollY < bottom).map((b) => b.bottom + scrollY)),
+};
+
+// keys pressed in the frame never reach the room: "/" asks here and "f" fills the screen, as they do outside
 addEventListener("keydown", (e) => {
-  if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.defaultPrevented) return;
+  if ((e.key !== "/" && e.key !== "f") || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.defaultPrevented) return;
   const t = e.target instanceof Element ? e.target : null;
   if (t && (t.closest(OURS) || t.closest("input,textarea,select,[contenteditable]:not([contenteditable=false])"))) return;
   e.preventDefault();
-  hereNow();
+  if (e.key === "f") send({ t: "key", key: "f" }); else hereNow();
 });
 addEventListener("pointerdown", (e) => {
   pressed = null;

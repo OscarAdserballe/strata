@@ -13,13 +13,16 @@ import { answered } from "../fold/answered.ts";
 import { answerText, askFolds, draftFolds, followAsks } from "../fold/studyFolds.ts";
 import { switches } from "../fold/switches.ts";
 import { turned } from "../fold/turned.ts";
+import { parts } from "./parts.ts";
 import LivePage, { type LiveStudy } from "../live/LivePage.tsx";
 
 const PANE = "beside";
 const NO_CARDS: Card[] = [];
 
 /** scale: the zoom the room paints at; the page undoes it to draw at the browser's own scale */
-export default function PrimerBeside({ board, primer, width, scale, covered = false }: { board: string; primer: ResourceMeta; width: number; scale: number; covered?: boolean }) {
+export default function PrimerBeside({ board, primer, width, scale, covered = false, cards: source, onChoose }: { board: string; primer: ResourceMeta; width: number; scale: number; covered?: boolean;
+  /** the paper's own cards, which the last part leads to */
+  cards: { total: number; chosen: boolean } | null; onChoose: () => void }) {
   const view = useBoardView(board);
   const slug = view?.pairs.find((p) => p.resourceId === primer.id && p.deck)?.deck ?? null;
   const read = useDeck(slug);
@@ -69,6 +72,6 @@ export default function PrimerBeside({ board, primer, width, scale, covered = fa
   };
 
   return <aside className="primer-beside" style={{ width, minWidth: Math.min(380, width), visibility: covered ? "hidden" : undefined }} aria-label="primer">
-    <LivePage board={board} resource={primer.id} scale={scale} study={study.current} />
+    <LivePage board={board} resource={primer.id} scale={scale} study={study.current} deck={parts.deck(primer.id, source, onChoose)} />
   </aside>;
 }

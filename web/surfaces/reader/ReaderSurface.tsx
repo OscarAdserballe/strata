@@ -34,6 +34,7 @@ import { barSlot } from "./barSlot.ts";
 import FoldSays from "../../capabilities/fold/FoldSays.tsx";
 import CardFace from "../../capabilities/card/CardFace.tsx";
 import PrimerBeside from "../../capabilities/primer/PrimerBeside.tsx";
+import { parts } from "../../capabilities/primer/parts.ts";
 import { useBeside } from "../../capabilities/primer/beside.ts";
 
 type Ref<T> = MutableRefObject<T>;
@@ -158,6 +159,7 @@ export default function ReaderSurface(props: ReaderSurfaceProps) {
   const besideUp = !!primerSrc && besideOn && bare && !showTree;
   // two panes while Beside is on: the cards lie over the primer, which stays drawn at the place it was read to
   const chooseBeside = choosing && besideOn && !!src && !PHONE;
+  const ownCards = cardKeep?.total ? { total: cardKeep.total, chosen: cardKeep.benched } : null;
   const leftPane = { width: splitW, minWidth: Math.min(380, splitW) };
   return (
     <>
@@ -193,7 +195,7 @@ export default function ReaderSurface(props: ReaderSurfaceProps) {
       {solo ? null : <FoldSays />}
 
       {overlays(column, { qDeck, qGroups, solo, decks, emptyColumn: !card && !deckError && !solo })}
-      {besideUp && activeId ? <PrimerBeside key={primerSrc!.id} board={activeId} primer={primerSrc!} width={splitW} scale={props.ui * ROOM} covered={choosing} /> : null}
+      {besideUp && activeId ? <PrimerBeside key={primerSrc!.id} board={activeId} primer={primerSrc!} width={splitW} scale={props.ui * ROOM} covered={choosing} cards={ownCards} onChoose={onBench} /> : null}
       {chooseBeside && bare && !besideUp ? <div className="choose-room" style={leftPane} /> : null}
       {choosing ? <div className={"choose-at" + (chooseBeside ? "" : " alone")} style={chooseBeside ? leftPane : undefined} ref={roomHost("choose")} /> : null}
       {!solo && (!bare || besideUp || chooseBeside) ? <div className="split" onPointerDown={startSplit} title="drag to resize"><i /></div> : null}
@@ -215,7 +217,7 @@ export default function ReaderSurface(props: ReaderSurfaceProps) {
             ? <div className="page-col prose marked" ref={proseRef} />
             : null}
           {!onHome && !showTree && src && column.live.url
-            ? <HtmlSource engine={column.live.engine} url={column.live.url} scale={props.ui * ROOM * pz} />
+            ? <HtmlSource engine={column.live.engine} url={column.live.url} scale={props.ui * ROOM * pz} deck={src.primerOf ? parts.deck(src.id, ownCards, onBench) : null} />
             : null}
           {/* React never renders children here, so pdf.js canvases survive re-renders */}
           <div ref={pdfHostRef} style={{ display: !onHome && !showTree && src && src.kind === "pdf" ? "block" : "none" }} />

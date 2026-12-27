@@ -2,6 +2,8 @@ import { useEffect } from "react";
 import { registerKeys, typing } from "./registry.ts";
 import { PICK_MODES, pickMode } from "../annotate/mode.ts";
 import { toggleBeside } from "../primer/beside.ts";
+import { parts } from "../primer/parts.ts";
+import { toggleFullscreen } from "../../platform/fullscreen.ts";
 
 // the handler reads through handles, not values: it is bound once and must read the present
 
@@ -99,7 +101,8 @@ export function makeKeyHandler(ctx: RoomKeysCtx): (e: KeyboardEvent) => void {
     if (k === "b") { e.preventDefault(); a.panelOpen("launcher"); a.setLauncher(true); return; }
     if (k === "r" && !e.metaKey && !e.ctrlKey) { e.preventDefault(); a.toggleBench(); return; }
     // the native find cannot see pages the reader has not drawn yet
-    if (k === "f" && b.src && !b.onHome && !r.cardsOnly && !r.treeOpen) { e.preventDefault(); a.openFind(); return; }
+    if (k === "f" && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); if (!e.repeat) toggleFullscreen(); return; }
+    if (k === "f" && e.metaKey !== e.ctrlKey && b.src && !b.onHome && !r.cardsOnly && !r.treeOpen) { e.preventDefault(); a.openFind(); return; }
     if (k === "o") { e.preventDefault(); a.toggleCardsOnly(); return; }
     if (k === "x") { e.preventDefault(); a.openCram(); return; }
     // e.code: on a Mac ⌥1 types "¡", and bare 1–4 already answer and grade the card in hand
@@ -107,6 +110,7 @@ export function makeKeyHandler(ctx: RoomKeysCtx): (e: KeyboardEvent) => void {
     if (modeKey && e.altKey && !e.metaKey && !e.ctrlKey) { e.preventDefault(); pickMode.set(PICK_MODES[+modeKey[1] - 1]); return; }
     if (k === "i" && b.src && !e.metaKey && !e.ctrlKey) { e.preventDefault(); a.togglePrimerPlan(); return; }
     if (k === "g" && b.src && !b.onHome && !e.metaKey && !e.ctrlKey) { e.preventDefault(); toggleBeside(); return; }
+    if ((k === "arrowright" || k === "arrowleft") && !b.bench && !e.metaKey && !e.ctrlKey && !e.altKey && parts.step(k === "arrowright" ? 1 : -1)) { e.preventDefault(); return; }
     if (e.key === "-" || e.key === "_") { e.preventDefault(); a.stepUi(-1); return; }
     if (e.key === "=" || e.key === "+") { e.preventDefault(); a.stepUi(1); return; }
     if (k === "t" && !b.onHome && b.src && !r.cardsOnly) { e.preventDefault(); a.panelOpen("tree", !r.treeOpen); a.setTreeOpen((v: boolean) => !v); return; }
