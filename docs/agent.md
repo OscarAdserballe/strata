@@ -115,6 +115,7 @@ An inline `request_upload` with `files: [{name, text}]` stores UTF-8 Markdown, H
 For PDFs and larger files use `request_upload` with `files: [{name, bytes, sha256}]`, then one `PUT` of the raw bytes to the signed link (15 minutes, one
 import), then the ordinary import pump. Agent uploads take the split the picker would suggest; uploads
 from the app still wait for you. The same bytes on the same board come back as a duplicate.
+An upload no byte reaches for 30 minutes is ended (`cancelled`, with why); asking again gives a fresh one.
 
 An agent's upload or capture is not studied unless it says `study: true`: its sections get trees marked
 `unstudied`, nothing is carded, and the reader shows "Generate flashcards" instead of the cards column.
