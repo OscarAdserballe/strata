@@ -413,6 +413,8 @@ export interface RegisterResponse {
   hours: ActivityHours;
   /** active days before those hours, counted in UTC days */
   daysBefore: number;
+  /** the page a daily digest is pushed to, when this room has one */
+  digest: { boardId: string; resourceId: string } | null;
 }
 
 /** A board as a project: its plan without milestones, for Today and the projects list. */

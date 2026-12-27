@@ -130,7 +130,7 @@ export function registerOf(): RegisterResponse {
   }
   const daysBefore = [...older.values()].filter((d) => d.cards > 0 || d.ms >= ACTIVE_READ_MS).length;
 
-  return { entries, overview, keptRecent, projects: [...projects.values()], hours, daysBefore };
+  return { entries, overview, keptRecent, projects: [...projects.values()], hours, daysBefore, digest: q.digestPage.get() ?? null };
 }
 
 function lastTouch(
