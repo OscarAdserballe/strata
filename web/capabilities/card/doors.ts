@@ -18,6 +18,8 @@ export interface CardRoom {
   patchCard(deck: string, id: string, card: Wire): void;
   /** a card joined this deck: the reader reads it again, so the card sits on its words at once */
   deckGrew(deck: string): void;
+  /** the page a source is read on: a card made on its words joins that page's deck, whichever page is in hand */
+  pairOf(resourceId: string): Wire;
   at(): { pair: Wire; askKey: string | null; page: HTMLElement | null; prose: HTMLElement | null };
   clearColumn(): void;
 }
@@ -58,7 +60,7 @@ export function openComposer(question: string, answer: string, existing?: Wire):
 }
 /** A card you write under the words you picked: its source is those words, so it is asked there. */
 export function openFoldCard(at: FoldPlace, kind: string): void {
-  const { pair: p } = room.at();
+  const p = room.pairOf(at.resourceId);
   const source = (kind === "pdf" && at.page ? "p. " + at.page + " · " : "") + quoteAnchor(at.quote);
   setComposer({ front: "", answer: "", mintId: null, pairId: p && !p.isHome ? p.id : null, source,
     anchor: p && !p.isHome ? p.label || null : null, requestId: mintKey(), fold: at });

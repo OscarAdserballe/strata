@@ -88,3 +88,20 @@ test("the inbox is gone: each item still waiting becomes a thread sent to Dispat
   assert.deepEqual(db.prepare("SELECT id, outcome, result_id FROM dashboard_inbox ORDER BY id").all().map((r) => ({ ...r })), [
     { id: "in_gone0001", outcome: "dropped", result_id: null }, { id: "in_wait0001", outcome: "kept", result_id: "t_wait0001" }, { id: "in_wait0002", outcome: "kept", result_id: "t_wait0002" }]);
 });
+
+test("a primer linked without a place on the board gets one, once; one that has a place keeps it", () => {
+  const db = new DatabaseSync(":memory:");
+  migrate(db);
+  db.exec("DELETE FROM settings WHERE key = 'primer-places'");
+  const source = db.prepare("INSERT INTO resources (id,board_id,filename,kind,created_at) VALUES (?,'b1',?,'html',0)");
+  for (const [id, name] of [["r-paper", "paper.pdf"], ["r-new", "Primer.html"], ["r-two", "Other.pdf"], ["r-had", "Had.html"]]) source.run(id, name);
+  db.exec("INSERT INTO pairs (id,board_id,label,resource_id,ord) VALUES ('pr-had','b1','Had','r-had',4)");
+  db.exec("INSERT INTO primers (resource_id,board_id,primer_id) VALUES ('r-paper','b1','r-new'),('r-two','b1','r-had')");
+  migrate(db);
+  const places = () => db.prepare("SELECT resource_id, label, ord, section_id IS NOT NULL AS sectioned FROM pairs ORDER BY ord").all().map((r) => ({ ...r }));
+  const want = [{ resource_id: "r-had", label: "Had", ord: 4, sectioned: 1 }, { resource_id: "r-new", label: "Primer", ord: 5, sectioned: 1 }];
+  assert.deepEqual(places(), want);
+  db.exec("DELETE FROM pairs WHERE resource_id = 'r-new'");
+  migrate(db);
+  assert.equal(places().length, 1, "a place taken off later stays off");
+});

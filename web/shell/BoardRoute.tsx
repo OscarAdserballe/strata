@@ -207,6 +207,7 @@ export default function BoardRoute() {
   bindCardRoom({
     activeId: current, setBoard, patchCard: drill.patchCardEverywhere, clearColumn: hideBoardPage,
     deckGrew: (deck) => { if ((stateRef.current.pair || {}).deck === deck) void drill.loadDeck(deck, null, true); },
+    pairOf: (rid) => { const s = stateRef.current; return s.pair?.resourceId === rid ? s.pair : (s.pairs || []).find((p: HeldPair) => p.resourceId === rid) ?? null; },
     at: () => ({ pair: stateRef.current.pair, askKey, page: pageRef.current, prose: reader.col?.proseRef.current ?? null }),
   });
   bindRoom({

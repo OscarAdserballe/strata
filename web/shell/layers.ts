@@ -1,6 +1,7 @@
 // One ordered list of overlay layers, published as CSS custom properties (layers.css).
 export const LAYERS = [
   ["page-layers", 15], // the sheets notes, cards and asks lie on, over the page (inside .page)
+  ["floats", 18],      // sheets dragged out of their page, over every pane (inside .panes)
   ["desk", 20],        // the board page and the book room, over card and page (inside .panes)
   ["bench", 30],       // the keeps opened from the room (inside .panes)
   ["room-ask", 40],

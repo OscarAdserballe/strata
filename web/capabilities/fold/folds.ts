@@ -31,6 +31,8 @@ export interface FoldAskAt {
   turns: { who: "you" | "claude"; text: string }[]; writing: string | null; error: string; again: string; rich: boolean;
 }
 export interface FoldHost {
+  /** which page on screen this is, when it isn't the reader's own: its layers are counted apart */
+  pane?: string;
   asks(): readonly FoldAskAt[];
   ask(id: string, text: string): void;
   cards(): readonly FoldDeckCard[];
@@ -66,7 +68,7 @@ export function paintFolds(h: FoldHost): void {
   ensureFoldStyle(document);
   const writing = h.writing(), notes = switches.on("notes"), cards = switches.on("cards");
   const all = h.marks();
-  switches.count("notes", all.filter(said).length);
+  switches.count("notes", all.filter(said).length, h.pane);
   const items: LayerItem[] = all.filter((m) => m.id === writing || (notes && said(m))).map((m) => ({
     id: m.id, kind: "note", quote: m.quote, text: m.note || "", editing: m.id === writing,
     replies: (m.replies ?? []).map((r) => ({ who: r.author, text: r.text })),
@@ -86,7 +88,7 @@ export function paintFolds(h: FoldHost): void {
   };
   for (const it of items) if (it.kind === "card" && !it.face && it.a) it.math = typeset([it.a]);
   const asks = h.asks();
-  switches.count("ask", asks.filter((x) => x.turns.length).length);
+  switches.count("ask", asks.filter((x) => x.turns.length).length, h.pane);
   const askOn = switches.on("ask");
   for (const x of asks) {
     // one being asked or answered shows even with the layer off: you just asked it

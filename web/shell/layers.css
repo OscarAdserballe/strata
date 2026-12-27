@@ -1,6 +1,7 @@
 /* Values mirror web/shell/layers.ts; stack with z-index: var(--layer-<name>), never a number. */
 :root{
   --layer-page-layers:15;
+  --layer-floats:18;
   --layer-desk:20;
   --layer-bench:30;
   --layer-room-ask:40;

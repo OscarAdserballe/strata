@@ -8,9 +8,9 @@ export const handSlot = {
   subscribe(cb: () => void): () => void { heard.add(cb); return () => heard.delete(cb); },
   get: (): ReadonlyMap<string, HTMLElement> => slots,
   /** called after every paint: a sheet rebuilt under a card gives it a new slot */
-  find(root: ParentNode | null): void {
+  find(roots: readonly (ParentNode | null)[]): void {
     const next = new Map<string, HTMLElement>();
-    for (const el of root?.querySelectorAll<HTMLElement>(".fi-face[data-face]") ?? []) next.set(el.dataset.face || "", el);
+    for (const root of roots) for (const el of root?.querySelectorAll<HTMLElement>(".fi-face[data-face]") ?? []) next.set(el.dataset.face || "", el);
     if (next.size === slots.size && [...next].every(([k, el]) => slots.get(k) === el)) return;
     slots = next;
     for (const cb of [...heard]) cb();

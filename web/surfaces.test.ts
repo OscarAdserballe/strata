@@ -47,7 +47,7 @@ test("the table's fixed points hold: annotate in the reader only, plan and downl
 const SCREEN_FILES: Record<Route, string[]> = {
   library: ["web/surfaces/library/LibraryHome.tsx", "web/capabilities/keys/room-keys.ts"],
   board: ["web/shell/BoardRoute.tsx", "web/surfaces/reader/here.ts", "web/capabilities/keys/room-keys.ts"],
-  reader: ["web/shell/BoardRoute.tsx", "web/surfaces/reader/here.ts", "web/capabilities/keys/room-keys.ts", "web/surfaces/reader/useSourceColumn.ts"],
+  reader: ["web/shell/BoardRoute.tsx", "web/surfaces/reader/here.ts", "web/capabilities/keys/room-keys.ts", "web/surfaces/reader/useSourceColumn.ts", "web/capabilities/fold/studyFolds.ts"],
   review: ["web/surfaces/review/ReviewSurface.tsx"],
   cram: ["web/surfaces/cram/CramSurface.tsx", "web/surfaces/cram/cram-load.ts"],
   keeps: ["web/surfaces/keeps/KeepsSurface.tsx", "web/surfaces/keeps/keeps-load.ts", "web/capabilities/keys/room-keys.ts"],
