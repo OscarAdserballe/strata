@@ -176,7 +176,7 @@ export function deckOf(door: DeckDoor, at: number, end: string | null): Deck | n
 
   const own = parts.map((p) => (p.el as HTMLElement).style.getPropertyValue("margin-top"));
   let tops: number[] = [], ends: number[] = [], drawn = 0, wide = 0, high = 0;
-  let cur = Math.max(0, Math.min(parts.length - 1, at)), moving = 0, pressed = false;
+  let cur = Math.max(0, Math.min(parts.length - 1, at)), pressed = false;
   const topOf = (el: Element) => el.getBoundingClientRect().top + scrollY;
   const low = () => Math.max(...[...document.body.children].filter((c) => !ours(c) && seen(c)).map((c) => c.getBoundingClientRect().bottom + scrollY), 0);
 
@@ -188,7 +188,9 @@ export function deckOf(door: DeckDoor, at: number, end: string | null): Deck | n
     if (left < GUTTER) root.style.paddingLeft = `${GUTTER - left}px`;
     const vh = innerHeight, lead = Math.round(vh * TOP);
     const gap = parts.map((p) => parseFloat(getComputedStyle(p.el).marginTop) || 0);
-    const was = parts.map((p) => topOf(p.el)), foot = low();
+    const was = parts.map((p) => topOf(p.el));
+    // the page's own padding under its last words is no part of what the last part holds
+    const words = between(parts[parts.length - 1].el, null).getBoundingClientRect(), foot = words.height ? Math.min(low(), words.bottom + scrollY) : low();
     const tall = was.map((t, i) => Math.max(0, (i + 1 < was.length ? was[i + 1] - gap[i + 1] : foot) - t));
     const button = last.hidden ? 0 : 74;
     tops = []; ends = [];
@@ -237,23 +239,23 @@ export function deckOf(door: DeckDoor, at: number, end: string | null): Deck | n
   function go(i: number): void {
     const to = Math.max(0, Math.min(parts.length - 1, i));
     if (to === cur && Math.abs(scrollY - tops[cur]) < 2) return;
-    const calm = Math.abs(to - cur) !== 1 || matchMedia("(prefers-reduced-motion: reduce)").matches;
-    cur = to; moving = Date.now();
+    cur = to;
     mark();
-    scrollTo({ top: tops[cur], behavior: calm ? "instant" : "smooth" });
+    scrollTo(0, tops[cur]);
   }
 
-  let held: Glide = HELD;
+  let held: Glide = HELD, free = false;
   addEventListener("wheel", (e) => {
     if (e.ctrlKey || e.defaultPrevented || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
     if (scrollsItself(e.target as Element | null, e.deltaY)) return;
     const into = scrollY - tops[cur], left = room(cur), now = Date.now();
     const inside = left > 2 && (e.deltaY > 0 ? into < left - 2 : into > 2);
-    if (inside && now - moving > 700) { held = { ...HELD, last: now, size: Math.abs(e.deltaY), since: now }; clamp(e, into, left); return; }
+    const by = e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY, r = glide(held, by, now);
+    // the glide that opened a tall part doesn't run on into it, and the one that scrolls it doesn't turn it
+    if (inside && (free || r.step || !r.held.since)) { free = true; held = { sum: 0, last: now, size: Math.abs(by), since: now }; clamp(e, into, left); return; }
     e.preventDefault();
-    const r = glide(held, e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY, now);
     held = r.held;
-    if (r.step) turn(r.step);
+    if (r.step) { free = false; turn(r.step); }
   }, { passive: false });
   // a fast wheel stops at the part's own end rather than running into the next
   function clamp(e: WheelEvent, into: number, left: number): void {
@@ -265,7 +267,7 @@ export function deckOf(door: DeckDoor, at: number, end: string | null): Deck | n
     const to = cur + by;
     if (to < 0 || to >= parts.length) return;
     go(to);
-    if (by < 0 && room(to) > 2) scrollTo({ top: tops[to] + room(to), behavior: "smooth" });
+    if (by < 0 && room(to) > 2) scrollTo(0, tops[to] + room(to));
   }
 
   addEventListener("keydown", (e) => {
@@ -293,10 +295,10 @@ export function deckOf(door: DeckDoor, at: number, end: string | null): Deck | n
       if (mid < tops[cur] || mid >= Math.max(tops[cur + 1] ?? Infinity, tops[cur] + room(cur) + innerHeight)) { i = 0; tops.forEach((t, k) => { if (t <= mid) i = k; }); }
       if (i !== cur) { cur = i; mark(); }
       const to = tops[cur] + Math.max(0, Math.min(room(cur), scrollY - tops[cur]));
-      if (Math.abs(to - scrollY) > 1) scrollTo({ top: to, behavior: "smooth" });
+      if (Math.abs(to - scrollY) > 1) scrollTo(0, to);
     }, 140);
   }
-  addEventListener("scroll", (e) => { if (e.target === document && Date.now() - moving > 700) settle(); }, { passive: true });
+  addEventListener("scroll", (e) => { if (e.target === document) settle(); }, { passive: true });
   addEventListener("pointerdown", () => { pressed = true; }, true);
   for (const ev of ["pointerup", "pointercancel"]) addEventListener(ev, () => { pressed = false; settle(); }, true);
 

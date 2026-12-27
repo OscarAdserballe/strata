@@ -3,7 +3,7 @@
 export interface Glide { sum: number; last: number; size: number; since: number }
 export const HELD: Glide = { sum: 0, last: 0, size: 0, since: 0 };
 
-const PAUSE = 160, REST = 650, PUSH = 30;
+const PAUSE = 160, REST = 300, PUSH = 30;
 
 /** What a wheel event by `by` at time `now` does: a step up or down, or nothing yet. */
 export function glide(h: Glide, by: number, now: number): { held: Glide; step: -1 | 0 | 1 } {
