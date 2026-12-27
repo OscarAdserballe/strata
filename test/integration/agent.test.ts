@@ -405,3 +405,19 @@ test("bad inline uploads fail before importing", async () => {
     assert.ok(result.isError, result.text);
   }
 });
+
+test("the top bar gets a digest only in a room that has one, and a new day keeps its address", async () => {
+  const digest = async () => (await server.api("/api/register")).body.digest;
+  assert.equal(await digest(), null);
+  const push = async (key: string, day: string) => {
+    const said = await ok("request_upload", { board: "explorations", key, files: [{ name: "Digest.html", text: `<html><style>h1{color:red}</style><h1>${day}</h1></html>` }], origin: { from: "digest", ref: "digest/today" } });
+    const id = said.match(/import (imp_[\w-]+)/)?.[1];
+    assert.ok(id, said);
+    for (let i = 0; i < 100 && !/ · imported/.test(await ok("get_import", { id })); i++) await new Promise((r) => setTimeout(r, 50));
+  };
+  await push("digest-day-one", "Sunday");
+  const first = await digest();
+  assert.ok(first?.boardId && first.resourceId, JSON.stringify(first));
+  await push("digest-day-two", "Monday");
+  assert.deepEqual(await digest(), first);
+});
