@@ -3,14 +3,19 @@ import { pageTop } from "../pdf/landing.ts";
 import { zoomOf } from "../zoom/zoom.ts";
 import { anchorEl } from "./anchors-dom.ts";
 
-export function glideTo(sc: HTMLElement | null, el: Element | null, pad?: number): void {
+// a second glide takes over from the first, which would otherwise pull the page back to where it was going
+const gliding = new WeakMap<HTMLElement, object>();
+export const stopGlide = (sc: HTMLElement): void => { gliding.delete(sc); };
+export function glideTo(sc: HTMLElement | null, el: { getBoundingClientRect(): DOMRect } | null, pad?: number): void {
   if (!sc || !el) return;
+  const mine = {};
+  gliding.set(sc, mine);
   const z = zoomOf(sc);
   const target = (el.getBoundingClientRect().top - sc.getBoundingClientRect().top) / z + sc.scrollTop - (pad || 22);
   const from = sc.scrollTop, dist = target - from, t0 = performance.now(), ms = 430;
   const ease = (t: number) => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-  (function step(now: number) { const t = Math.min(1, (now - t0) / ms); sc.scrollTop = from + dist * ease(t); if (t < 1) requestAnimationFrame(step); })(t0);
-  setTimeout(() => { if (Math.abs(sc.scrollTop - target) > 2) sc.scrollTop = target; }, ms + 70);
+  (function step(now: number) { if (gliding.get(sc) !== mine) return; const t = Math.min(1, (now - t0) / ms); sc.scrollTop = from + dist * ease(t); if (t < 1) requestAnimationFrame(step); })(t0);
+  setTimeout(() => { if (gliding.get(sc) === mine && Math.abs(sc.scrollTop - target) > 2) sc.scrollTop = target; }, ms + 70);
 }
 
 // PDF pages render progressively, so the anchored page may not exist yet; wait for it.

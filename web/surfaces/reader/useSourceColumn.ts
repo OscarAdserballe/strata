@@ -17,7 +17,7 @@ import { paintFolds } from "../../capabilities/fold/folds.ts";
 import { switches } from "../../capabilities/fold/switches.ts";
 import { PZ_STEPS, ROOM, readPz } from "../../engines/zoom/zoom.ts";
 import { pageTop } from "../../engines/pdf/landing.ts";
-import { glideTo, landOnPageNow, restoreScroll } from "../../engines/position/scroll.ts";
+import { glideTo, landOnPageNow, restoreScroll, stopGlide } from "../../engines/position/scroll.ts";
 import { anchorOf } from "../../../shared/reading/anchors.ts";
 import { cardPrompt } from "../../capabilities/card/drill-order.ts";
 import { answered } from "../../capabilities/fold/answered.ts";
@@ -165,6 +165,9 @@ export function useSourceColumn(room: SourceRoom, v: SourceColumnView, { pageRef
     const b = docRef.current.maps.findIndex((m) => m.length > 0 && m[0] <= n && n < m[m.length - 1]);
     return b < 0 ? null : b;
   };
+  // the card being chosen beside the page, and where the reader was when choosing began
+  const picking = useRef<{ id: string; at: ReturnType<typeof quoteOfAnchor> } | null>(null);
+  const cameFrom = useRef<{ page: number } | { top: number; tall: number } | null>(null);
   // where a kind opens its layers in folds, notes no longer hang in the margin
   const foldHost = {
     adapter: () => { const s = room.live().src; return s ? adapterOf(s.kind) : null; },
@@ -182,6 +185,7 @@ export function useSourceColumn(room: SourceRoom, v: SourceColumnView, { pageRef
           got, mcq: c.type === "mcq" };
       });
     },
+    pick: () => picking.current,
     show: (id: string) => {
       const v = room.live(), i = v.cards.findIndex((c) => c.id === id);
       if (i < 0 || !v.cardActs) return;
@@ -565,6 +569,31 @@ export function useSourceColumn(room: SourceRoom, v: SourceColumnView, { pageRef
     room.toast("couldn't find that part of the source");
   }
 
+  /** Washes a card's words and brings them into view while it is chosen beside the page; null puts the page back. */
+  function pickCard(c: { id: string; source?: unknown } | null) {
+    const sc = pageRef.current, s = room.live().src;
+    if (!c) {
+      const from = cameFrom.current;
+      picking.current = cameFrom.current = null;
+      if (sc && from) {
+        stopGlide(sc);
+        // by share, not pixels: the pane may have been dragged to another width since
+        if ("page" in from) landOnPageNow(sc, from.page); else sc.scrollTop = from.top * (from.tall ? sc.scrollHeight / from.tall : 1);
+      }
+      paintLayer();
+      return;
+    }
+    if (sc && !cameFrom.current) {
+      const want = pendingScroll.current, page = landOnPage.current;
+      cameFrom.current = page ? { page } : want !== null ? { top: want, tall: 0 } : { top: sc.scrollTop, tall: sc.scrollHeight };
+      // a page still loading would go back to its old place over the card's words
+      pendingScroll.current = null;
+    }
+    const mine = picking.current = { id: c.id, at: quoteOfAnchor(c.source) };
+    paintLayer();
+    if (s && mine.at) void adapterOf(s.kind).follow(mine.at, () => picking.current === mine);
+  }
+
   useEffect(() => {
     const offWheel = bindWheelPinch(pageRef.current, stepPz), offGesture = bindGesturePinch(pageRef.current, stepPz);
     return () => { offWheel(); offGesture(); };
@@ -591,6 +620,6 @@ export function useSourceColumn(room: SourceRoom, v: SourceColumnView, { pageRef
     pz, stepPz, treeOpen, setTreeOpen, flipTree, trees, showTree,
     marks, chapters, finder,
     place: { pageRef, pendingScroll, landOnPage, readerTop, keepReaderTop, landNow },
-    tree: { jumpToAnchor, jumpToCard, goToCard, distilNow },
+    tree: { jumpToAnchor, jumpToCard, goToCard, distilNow, pickCard },
   };
 }

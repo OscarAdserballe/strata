@@ -35,7 +35,7 @@ import { setComposer, useComposer } from "../capabilities/card/composing.ts";
 import { bindCardRoom, openComposer, saveComposed } from "../capabilities/card/doors.ts";
 import { closeTopLayer, openKeysSheet } from "../capabilities/keys/registry.ts";
 import { navigation } from "./routes.ts";
-import { CRAM, KEEPS, LIBRARY, REVIEW, closeKeeps, hideBoardPage, openCram, openLibrary, panelOpen, screensNow, setKeeps, setKeepsEditing, setLibrary, showBoardPage, toggleKeeps, useScreensUp } from "./screens.ts";
+import { CHOOSING, CRAM, KEEPS, LIBRARY, REVIEW, choosesHere, closeKeeps, hideBoardPage, openCram, openLibrary, panelOpen, screensNow, setKeeps, setKeepsEditing, setLibrary, showBoardPage, toggleKeeps, useScreensUp } from "./screens.ts";
 import { bindRoom, holdBoard, roomHost, type RoomHostName } from "./room.ts";
 import { useAdminPath } from "./session.ts";
 import { useBoardNavigation } from "./boardNavigation.ts";
@@ -52,6 +52,7 @@ import { useRoomKeys, type RoomKeyActions } from "../capabilities/keys/room-keys
 import { distilWorkOf, generateCards, isUnstudied, kickDistil, retryDistil, useDistilPoll } from "../capabilities/progress/distil.ts";
 import { sourceAnswers } from "../capabilities/sources/answers.ts";
 import { warmKeeps } from "../surfaces/keeps/keeps-load.ts";
+import { warmPlaces } from "../surfaces/keeps/page-order.ts";
 import { warmCram } from "../surfaces/cram/cram-load.ts";
 
 // Warm the keeps and cram chunks only once the wire is quiet, so they don't compete with a board's own reads.
@@ -155,6 +156,7 @@ export default function BoardRoute() {
     toast, toastWhy, reread: rereadBoard,
     redistil: (id: string, rid: string) => sourceActions.redistil(id, rid), panelOpen,
   };
+  const warmChoosing = useRef(() => { warmKeeps(); warmPlaces(current(), stateRef.current.src); }).current;
   const jumpToAnchor = (a: string) => reader.col!.tree.jumpToAnchor(a);
 
   // A write abandoned after retries may still have landed, so re-read what the server holds.
@@ -217,7 +219,7 @@ export default function BoardRoute() {
     activeId: current,
     openBoard, newBoard, warmBoard, sourceMutated: syncSourceMutation, boardState: benchBoardState,
     deckChanged: benchDeckChanged, deleteCard: drill.reviewDeleteCard, restoreCard: benchRestoreCard,
-    goToCardSource: drill.goToCardSource, deckCards: drill.deckCards,
+    goToCardSource: drill.goToCardSource, pickCard: (c) => reader.col?.tree.pickCard(c), deckCards: drill.deckCards,
     boardActions, panesDrag, toastWhy,
   });
   useLayoutEffect(() => { holdBoard({ id: activeId, board }); }, [activeId, board]);
@@ -226,7 +228,8 @@ export default function BoardRoute() {
 
   const boardTitle = (board && board.board && board.board.title) || "Strata";
   // a source open with no screen over it gets the reader's bar; everything else keeps the room's
-  const reading = !onHome && !solo && !launcher && !reviewing && !cramming && !keepsUp;
+  const choosing = !!(up & CHOOSING) && !launcher && !reviewing && !cramming && !solo && choosesHere();
+  const reading = !onHome && !solo && !launcher && !reviewing && !cramming && (!keepsUp || choosing);
   const deskTools = <DownloadButton boardId={activeId} resources={board?.resources ?? NO_SOURCES} onDownload={keepBoardOffline} />;
   const cardWork = src && distilWork.busy.find((w) => w.r.id === src.id);
   // read when the reader arms its delete, not on every render of the room
@@ -275,7 +278,7 @@ export default function BoardRoute() {
         <ReaderSurface live={stateRef} nav={nav} boardId={activeId} board={board} src={src} pair={pair} ui={ui}
           inDrill={inDrill} qGroups={qGroups} deckRef={deckRef}
           composer={roomComposer} cardWork={cardWork ?? null} onGenerate={onGenerate}
-          onMintOpen={mintOpenCard} onBench={toggleKeeps} onBenchWarm={warmKeeps}
+          onMintOpen={mintOpenCard} onBench={toggleKeeps} onBenchWarm={warmChoosing} choosing={choosing}
           source={sourceRoom} held={reader} room={drillRoom} onHome={onHome} openSection={openSection}
           overlays={(col, d) => <>
         <BoardSurface boardId={activeId} board={board} title={boardTitle} decks={d.decks} pairs={pairs} pairIdx={pairIdx}

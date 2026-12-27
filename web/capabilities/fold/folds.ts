@@ -36,6 +36,8 @@ export interface FoldHost {
   asks(): readonly FoldAskAt[];
   ask(id: string, text: string): void;
   cards(): readonly FoldDeckCard[];
+  /** while cards are chosen beside the page, the one being asked about: its words alone show, and no other card */
+  pick?(): { id: string; at: FoldDeckCard["at"] } | null;
   show(id: string): void;
   later(id: string): void;
   grade(id: string, got: boolean): void;
@@ -74,7 +76,10 @@ export function paintFolds(h: FoldHost): void {
     replies: (m.replies ?? []).map((r) => ({ who: r.author, text: r.text })),
     anchor: { start: m.start, end: m.end, quote: m.quote, box: m.box ?? null, page: m.page ?? null, rects: m.rects ?? [] },
   }));
-  if (cards) for (const c of h.cards()) {
+  const pick = h.pick?.();
+  if (pick?.at) items.push({ kind: "card", pick: true, id: pick.id, q: "", where: "", face: false, held: false, state: "asking", got: null, mcq: false,
+    anchor: { start: 0, end: 0, quote: pick.at.quote, page: pick.at.page } });
+  if (cards && !pick) for (const c of h.cards()) {
     if (!c.at) continue;
     items.push({ kind: "card", id: c.id, q: c.q, where: c.where, face: c.face, held: c.held, a: c.a, state: c.state, got: c.got, mcq: c.mcq,
       anchor: { start: 0, end: 0, quote: c.at.quote, page: c.at.page } });

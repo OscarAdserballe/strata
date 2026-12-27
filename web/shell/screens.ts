@@ -35,8 +35,16 @@ export function subscribeScreens(cb: () => void): () => void {
 export const useScreens = (): Screens => useSyncExternalStore(subscribeScreens, screensNow, screensNow);
 
 /** Bits only, so pushing a keeps frame or typing a query doesn't re-render App or the room. */
-export const LIBRARY = 1, REVIEW = 2, CRAM = 4, KEEPS = 8;
-const upNow = (): number => (now.library ? LIBRARY : 0) | (now.review ? REVIEW : 0) | (now.cram ? CRAM : 0) | (now.keeps.length ? KEEPS : 0);
+export const LIBRARY = 1, REVIEW = 2, CRAM = 4, KEEPS = 8, CHOOSING = 16;
+/** The deck being chosen from one card at a time: opened over its own source, not from a board's or the library's keeps. */
+export const choosingDeck = (frames: readonly KeepsFrame[] = now.keeps): string | null =>
+  frames.length === 1 && frames[0].slug && !frames[0].list ? String(frames[0].slug).split("/")[0] : null;
+/** …while that source is the one open. */
+export function choosesHere(frames?: readonly KeepsFrame[]): boolean {
+  const slug = choosingDeck(frames), b = boardNow();
+  return !!slug && !b.onHome && !readerNow().solo && String(b.pair?.deck ?? "").split("/")[0] === slug;
+}
+const upNow = (): number => (choosingDeck() ? CHOOSING : 0) | (now.library ? LIBRARY : 0) | (now.review ? REVIEW : 0) | (now.cram ? CRAM : 0) | (now.keeps.length ? KEEPS : 0);
 export const useScreensUp = (): number => useSyncExternalStore(subscribeScreens, upNow, upNow);
 
 export function showLibrary(on: boolean): void { if (now.library !== on) put({ library: on }); }

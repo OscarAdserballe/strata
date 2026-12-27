@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useKeepsChunk, type KeepCard } from "./keeps-load.ts";
 import type { CardFaces } from "../../../shared/cards/card-tidy.ts";
 import { room, useHeld, useRoomHost } from "../../shell/room.ts";
-import { closeKeeps, descendKeeps, screensNow, setKeepsEditing, useScreens } from "../../shell/screens.ts";
+import { choosesHere, closeKeeps, descendKeeps, screensNow, setKeepsEditing, useScreens } from "../../shell/screens.ts";
 import { StrataAPI } from "../../data/api.ts";
 import { useBoardList } from "../../data/entities/register.ts";
 import Composer from "../../capabilities/card/Composer.tsx";
@@ -23,7 +23,9 @@ const editSave = (c: KeepCard, patch: CardFaces) => saveCardEdit(c, patch).then(
 export default function KeepsScreen() {
   const { keeps: frames, keepsEditing: editing, review, cram } = useScreens();
   const lib = !!(frames.length && frames[0].library);
-  const host = useRoomHost(lib ? "bench-lib" : "panes");
+  // one card at a time where the deck's own source is open; everything else is the list, over the panes
+  const one = choosesHere(frames);
+  const host = useRoomHost(lib ? "bench-lib" : one ? "choose" : "panes");
   const { id: activeId, board } = useHeld();
   const boards = useBoardList();
   const composer = useComposer();
@@ -31,7 +33,7 @@ export default function KeepsScreen() {
   useEffect(() => registerLadder(() => ({ "bench-lib": { open: fromLibrary, close: closeKeeps } })), []);
   const top = frames[frames.length - 1] as typeof frames[number] & { title?: string };
   if (!host || !top || !chunk) return null;
-  const { default: DeckKeeps, BoardKeeps, LibraryKeeps } = chunk;
+  const { default: DeckKeeps, BoardKeeps, LibraryKeeps, ChooseOne } = chunk;
   const boardTitle = (board && board.board && board.board.title) || "Strata";
   const common = {
     onBoardState: room.boardState, onDeckChanged: room.deckChanged, editing, setEditing: setKeepsEditing, onEditSave: editSave,
@@ -40,6 +42,14 @@ export default function KeepsScreen() {
   const bid = top.boardId || activeId, title = top.title;
   const slug = String(top.slug).split("/")[0];
   const deckPair = !top.board && bid === activeId && board ? (board.pairs || []).find((p: any) => p.deck && String(p.deck).split("/")[0] === slug) : null;
+  if (one) return createPortal(<>
+    <ChooseOne key={slug} {...common} slug={slug} board={activeId!}
+      src={(board?.resources || []).find((r: any) => r.id === board.pairs?.find((p: any) => p.deck && String(p.deck).split("/")[0] === slug)?.resourceId) ?? null}
+      composing={!!composer} deckCards={room.deckCards} onPick={room.pickCard} onList={() => descendKeeps({ slug, title, list: true })} />
+    {composer && !composer.fold && !review && !cram
+      ? <div className="bench-compose"><Composer front0={composer.front} answer={composer.answer} anchor={composer.anchor}
+          closing={!!composer.mintId} review onSave={saveComposed} onCancel={() => setComposer(null)} /></div> : null}
+  </>, host);
   const drawn = top.library
     ? <LibraryKeeps key="lib" {...common}
         onOpenBoard={(id: string, t: string) => descendKeeps({ board: true, boardId: id, title: t })} />

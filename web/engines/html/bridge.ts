@@ -506,6 +506,7 @@ style.textContent = `::highlight(strata-mark){background-color:rgba(255,214,64,.
 ::highlight(strata-card){background-color:rgba(64,120,200,.13);text-decoration:underline dotted 2px rgba(65,103,138,.75)}
 ::highlight(strata-card-done){text-decoration:underline solid 2px rgba(88,124,95,.6)}
 ::highlight(strata-card-on){background-color:rgba(64,120,200,.26);text-decoration:underline solid 2px rgba(43,80,114,.95)}
+::highlight(strata-pick){background-color:rgb(255,231,140)}
 ::highlight(strata-ask){background-color:rgba(42,36,31,.09)}
 ::highlight(strata-noted){background-color:rgba(255,224,110,.45);text-decoration:underline 2px rgba(214,170,40,.8)}
 ::highlight(strata-open){background-color:rgba(255,206,60,.62);text-decoration:underline 2px rgba(170,120,20,.95)}

@@ -38,7 +38,9 @@ export function routeSearch(route: RoomRoute): string {
   }
   return p.size ? `?${p}` : "";
 }
-export interface KeepsFrame { library?: boolean; board?: boolean; boardId?: string; slug?: string; title?: string }
+export interface KeepsFrame { library?: boolean; board?: boolean; boardId?: string; slug?: string; title?: string;
+  /** a deck's whole list, rather than its cards one at a time */
+  list?: boolean }
 export function keepsRoute(frames: readonly KeepsFrame[], activeId?: string | null): RoomRoute {
   const top = frames[frames.length - 1];
   const library = !!frames[0]?.library;

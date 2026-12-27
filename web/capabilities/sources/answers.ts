@@ -9,7 +9,7 @@ type Wire = any;
 type Verb = (...a: any[]) => any;
 
 export interface SourceAnswersRoom {
-  now(): { activeId: string | null; pair: Wire; pairIdx: number; solo?: boolean; qDeck?: unknown; card?: Wire };
+  now(): { activeId: string | null; pair: Wire; pairs?: Wire[]; pairIdx: number; solo?: boolean; qDeck?: unknown; card?: Wire };
   drill: Record<"setCards" | "setPos" | "setRevealed" | "setPicked" | "setDecks" | "loadDeck" | "setIgnoredPile" | "setMixed" | "openIgnored" | "setQDeck" | "openPair" | "toggleCardsOnly", Verb>;
   deckCache(): Record<string, unknown> | null;
   setBoard(state: Wire): void;
@@ -88,6 +88,11 @@ export function sourceAnswers(room: SourceAnswersRoom) {
     if (t.keepBoard) { hideShelf(); setBench([{ board: true }]); return; }
     if (!t.keep) return;
     hideShelf();
+    // the cards are chosen beside their source, so it opens first
+    const s = now(), i = (s.pairs ?? []).findIndex((p: Wire) => p.deck && deckOf({ deck: p.deck }) === t.keep);
+    if (i > 0 && s.solo) drill.toggleCardsOnly(false);
+    if (i > 0 && s.qDeck) drill.setQDeck(null);
+    if (i > 0 && i !== s.pairIdx) drill.openPair(i);
     setBench([{ slug: t.keep, title: t.label || t.keep }]);
   }
 

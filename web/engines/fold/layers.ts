@@ -19,7 +19,7 @@ export type LayerItem = (FoldNote | FoldCard | FoldDraft | FoldAsk) & { anchor: 
 export interface Spot { key: string; block: HTMLElement; hidden?: boolean; tint?: Range | null; words?: boolean }
 /** The words cards and questions sit on, by layer, to be washed in its colour: a card answered, and one open or under the
  *  pointer, have their own wash. */
-export interface Tints { card: Range[]; ask: Range[]; "card-done"?: Range[]; "card-on"?: Range[] }
+export interface Tints { card: Range[]; ask: Range[]; "card-done"?: Range[]; "card-on"?: Range[]; pick?: Range[] }
 export interface Box { top: number; bottom: number; left: number; right: number }
 /** Where a passage sits on the plane the sheets lie on, in the plane's own units. */
 export interface Place {
@@ -433,8 +433,9 @@ export function layerDrawer(dom: LayerDom): LayerDrawer {
     // what shows: a card the reader opened from its words or turned over, what is being written or asked, and what the
     // reader opened; a sheet holds only what shows
     const open = new Set<string>(), shows = new Set<string>(), was = new Set(shown.map((s) => s.key));
-    const wash: Tints = { card: [], ask: [], "card-done": [], "card-on": [] };
+    const wash: Tints = { card: [], ask: [], "card-done": [], "card-on": [], pick: [] };
     for (const it of items) {
+      if (it.kind === "card" && it.pick) { const words = dom.spotOf(it)?.tint; if (words) wash.pick!.push(words); continue; }
       const far = away.size ? [...away.values()].find((a) => a.ids.has(it.id)) : undefined;
       const spot = dom.spotOf(it) ?? far?.spot;
       if (!spot) continue;
@@ -717,7 +718,7 @@ export function layerDrawer(dom: LayerDom): LayerDrawer {
       pinned.clear(); wanted.clear(); shut.clear(); asked.clear(); moved.clear(); tall.clear(); kept.forget(); order = []; shown = []; last = null;
       targets = []; hover = null; tints = { card: [], ask: [] }; hand = null; bySheet = 0;
       watcher?.disconnect(); watcher = null;
-      dom.closeExcept(new Set()); dom.clearTicks(); dom.tint?.({ card: [], ask: [], "card-done": [], "card-on": [] });
+      dom.closeExcept(new Set()); dom.clearTicks(); dom.tint?.({ card: [], ask: [], "card-done": [], "card-on": [], pick: [] });
     },
   };
 }
@@ -730,7 +731,7 @@ export function tintWords(doc: Document | null, t: Tints): void {
     if (!ranges?.length) { reg.delete("strata-" + kind); continue; }
     const h = new H(...ranges);
     // the open card's wash lies over the others
-    if (kind === "card-on") h.priority = 2;
+    if (kind === "card-on" || kind === "pick") h.priority = 2;
     reg.set("strata-" + kind, h);
   }
 }

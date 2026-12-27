@@ -32,9 +32,10 @@ function PlanInfo({ plan }: { plan: PrimerPlan }) {
   </span>;
 }
 
-function BesideToggle() {
+/** Two panes or one. `what` stands beside the source: its primer, or its cards while they are chosen. */
+export function BesideToggle({ what = "primer", className = "rbar-primer beside" }: { what?: string; className?: string }) {
   const on = useBeside();
-  return <button className={"rbar-primer beside" + (on ? " on" : "")} aria-pressed={on} title={on ? "hide the primer (g)" : "show the primer beside the source (g)"} onClick={toggleBeside}>
+  return <button className={className + (on ? " on" : "")} aria-pressed={on} title={what === "primer" ? (on ? "hide the primer (g)" : "show the primer beside the source (g)") : on ? `show the ${what} on their own (g)` : `show the ${what} beside the source (g)`} onClick={toggleBeside}>
     <svg viewBox="0 0 16 12" width="11" height="8" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden="true"><rect x=".7" y=".7" width="14.6" height="10.6" rx="1.6" /><path d="M6 .7v10.6" />{on ? <path d="M2.4 3.5h2M2.4 6h2M2.4 8.5h2" /> : null}</svg> beside</button>;
 }
 

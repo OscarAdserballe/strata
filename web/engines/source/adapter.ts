@@ -17,6 +17,8 @@ export interface SourceAdapter {
   blockOf(a: Anchor): Element | null;
   /** brings an anchor into view and lights it; false when the source doesn't have it */
   reveal(a: Anchor): Promise<boolean>;
+  /** brings a card's own words into view, unless they already are; `alive` turns false when another card is wanted */
+  follow(at: { quote: string; page: number | null }, alive: () => boolean): Promise<boolean>;
   /** ticks on shut passages and sheets over open ones, wherever this source keeps its passages */
   drawLayers(items: readonly LayerItem[], on: LayerIntents): void;
   /** a new source starts with every sheet shut */
@@ -169,6 +171,8 @@ function pdfDom(host: AdapterHost): LayerDom & { pageDrawn(n: number): boolean }
   };
 }
 
+const wait = (ms: number) => new Promise<void>((done) => { setTimeout(done, ms); });
+
 function pageAdapter(kind: string, host: AdapterHost): SourceAdapter {
   const prose = kind !== "pdf";
   const column = () => host.scroller()?.querySelector<HTMLElement>(".page-col") ?? null;
@@ -235,6 +239,31 @@ function pageAdapter(kind: string, host: AdapterHost): SourceAdapter {
     forgetLayers: () => drawer.forget(),
     openLayers: (ids) => drawer.openFor(ids),
     blockOf: (a) => anchorEl(host.scroller(), kind, a),
+    async follow({ quote, page }, alive) {
+      const item = { kind: "card", id: "~follow", anchor: { start: 0, end: 0, quote, page } } as LayerItem;
+      const words = () => dom.spotOf(item)?.tint ?? null;
+      const show = (sc: HTMLElement, r: Range) => {
+        const b = r.getBoundingClientRect(), v = sc.getBoundingClientRect();
+        if (b.top < v.top + v.height * 0.1 || b.bottom > v.top + v.height * 0.8) glideTo(sc, r, sc.clientHeight * 0.3);
+      };
+      let r = words(), paged = false;
+      // a PDF page has its words once it is drawn, and it is drawn once it is near
+      for (const until = performance.now() + 6000; !r && performance.now() < until; r = words()) {
+        const slide = page && !paged ? host.scroller()?.querySelector("#pg-" + page) : null;
+        if (slide) { paged = true; glideTo(host.scroller(), slide, 26); host.ensureDrawn(); }
+        await wait(120);
+        if (!alive()) return true;
+      }
+      const sc = host.scroller();
+      if (!r || !sc) return paged;
+      show(sc, r);
+      // a pane that opened or shut meanwhile laid the page out again, and moved the words
+      const wide = sc.clientWidth, tall = sc.scrollHeight;
+      await wait(700);
+      const again = alive() && (sc.clientWidth !== wide || sc.scrollHeight !== tall) ? words() : null;
+      if (again) show(sc, again);
+      return true;
+    },
     async reveal(a) {
       const el = await waitForAnchor(() => host.scroller(), kind, a) as HTMLElement | null;
       const sc = host.scroller();
@@ -263,6 +292,11 @@ function liveAdapter(host: AdapterHost): SourceAdapter {
     forgetLayers: () => host.layersLive([], { edit() {}, leave() {}, remove() {}, reply() {}, show() {}, later() {}, grade() {}, format() {}, keep() {}, discard() {}, ask() {} }, true),
     blockOf: () => null,
     reveal: (a) => host.revealLive(a.quote, a.slug),
+    async follow({ quote }, alive) {
+      // asked again for a while: the page may still be loading
+      for (let i = 0; i < 10 && alive(); i++) { if (await host.revealLive(quote, null)) return true; await wait(300); }
+      return false;
+    },
   };
 }
 
