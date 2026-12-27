@@ -119,6 +119,7 @@ try {
   await page.mouse.click(1000, 500);
   await page.keyboard.press("ControlOrMeta+z");
   await until(async () => (await marksNow()).length === 2, "undo takes back the mark made on the primer");
+  await mode("Read");
   console.log("✓ all of it is there after a reload, and undo reaches a mark made on the primer");
 
   // the same page on its own shows the same things
