@@ -22,8 +22,8 @@ function bootPreload(metafile) {
   writeFileSync("dist/boot-preload.json", JSON.stringify({ modules, fonts }));
 }
 
-// pdf.js fetches its image decoders by URL at run time, so they must be in the offline set.
-const PDF_WASM = ["jbig2.wasm", "openjpeg.wasm", "qcms_bg.wasm"];
+// pdf.js fetches its image decoders by URL at run time, so they must be in the offline set; the room's CSP refuses wasm, so its JS fallbacks are what decode a scanned page.
+const PDF_WASM = ["jbig2.wasm", "openjpeg.wasm", "qcms_bg.wasm", "jbig2_nowasm_fallback.js", "openjpeg_nowasm_fallback.js"];
 function copyPdfWasm() {
   mkdirSync("dist/pdfjs", { recursive: true });
   for (const f of PDF_WASM) copyFileSync(`node_modules/pdfjs-dist/wasm/${f}`, `dist/pdfjs/${f}`);
