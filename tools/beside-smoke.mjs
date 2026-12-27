@@ -104,6 +104,10 @@ try {
   await page.mouse.click(1000, 500);
   await away();
   assert.ok(!(await shown()), "and goes once the menu is shut");
+  // the offline banner takes the window's top, and the strip that calls the bar starts under it
+  await page.evaluate(() => document.documentElement.style.setProperty("--connection-height", "44px"));
+  assert.equal(Math.round(await page.locator(".rbar-top").evaluate((el) => el.getBoundingClientRect().top)), 44, "the strip sits under the offline banner");
+  await page.evaluate(() => document.documentElement.style.removeProperty("--connection-height"));
   await page.keyboard.press("Alt+2");
   await page.waitForSelector(".rbar-top:not(.away)");
   await away();
