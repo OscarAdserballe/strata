@@ -12,6 +12,7 @@ import { mdRender } from "../../engines/prose/render.ts";
 import { drawDiagrams } from "../../engines/prose/diagrams.ts";
 import { paintProseMarks, reconcileProseMarks } from "../../engines/prose/paint.ts";
 import { sourceAdapters } from "../../engines/source/adapter.ts";
+import { floats } from "../../capabilities/fold/floats.ts";
 import { paintFolds } from "../../capabilities/fold/folds.ts";
 import { switches } from "../../capabilities/fold/switches.ts";
 import { PZ_STEPS, ROOM, readPz } from "../../engines/zoom/zoom.ts";
@@ -137,12 +138,12 @@ export function useSourceColumn(room: SourceRoom, v: SourceColumnView, { pageRef
   const liveRef = useRef<HtmlEngine | null>(null);
   const liveMarks = useRef<ReturnType<typeof useMarks> | null>(null);
   const liveAt = (): LiveAt => ({ bid: room.live().activeId, src: room.live().src });
-  if (!liveRef.current) liveRef.current = liveEngine(liveAt, () => liveMarks.current);
+  if (!liveRef.current) liveRef.current = liveEngine(liveAt, () => liveMarks.current, undefined, floats);
   const live = liveRef.current;
   useEffect(() => () => live.dispose(), []);
   const adapterRef = useRef<ReturnType<typeof sourceAdapters> | null>(null);
   adapterRef.current ??= sourceAdapters({
-    scroller: () => pageRef.current, ensureDrawn, revealLive: (q, slug) => live.reveal(q, slug),
+    floats, scroller: () => pageRef.current, ensureDrawn, revealLive: (q, slug) => live.reveal(q, slug),
     proseDoc: () => (docRef.current.text ? { text: docRef.current.text, maps: docRef.current.maps } : null),
     pdfText: (n) => engine().text?.get(n) ?? null,
     // the page draws at the browser's own scale, so its folds are scaled back up to the room's
@@ -217,9 +218,10 @@ export function useSourceColumn(room: SourceRoom, v: SourceColumnView, { pageRef
   }
   function paintLayer() { paintFolds(foldHost); slotsDrawn(); }
   function slotsDrawn() {
-    handSlot.find(pageRef.current);
+    const roots = [pageRef.current, floats.element()];
+    handSlot.find(roots);
     const asks = foldHost.asks();
-    says.find(pageRef.current, (k) => sayOf(asks, k));
+    says.find(roots, (k) => sayOf(asks, k));
   }
   // a live page's marks hold offsets into the page, not its twin: read as an article, they land by their words
   function proseMarks<M extends { start: number; end: number; quote: string }>(s: ResourceMeta | null | undefined, ms: readonly M[]): readonly M[] {

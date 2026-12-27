@@ -3,6 +3,7 @@ import { anchorEl, quotesOnce, type QuoteBlocks } from "../position/anchors-dom.
 import { glideTo, waitForAnchor } from "../position/scroll.ts";
 import { clearTicks, drawTick } from "../fold/view.ts";
 import { type Box, type LayerDom, type LayerIntents, type LayerItem, type Spot, layerDrawer, tintWords } from "../fold/layers.ts";
+import type { FloatPlane } from "../fold/float.ts";
 import { compileQuote } from "../../../shared/reading/compile-quote.ts";
 import { textLayerRange, type PageTextIndex } from "../find/paint.ts";
 import { proseRange } from "../prose/paint.ts";
@@ -38,11 +39,13 @@ export interface AdapterHost {
   proseDoc(): { text: string; maps: ProseMaps } | null;
   /** a PDF page's text, once that page's text layer is in */
   pdfText(n: number): PageTextIndex | null;
+  /** the plane over every pane, where a sheet dragged out of this one lies */
+  floats?: FloatPlane;
 }
 
 // Markdown, transcripts and PDFs: their blocks are in the reader's own DOM, and their sheets lie on a plane at the
 // top of the scroller, so they scroll with the page and sit above it.
-function readerPlane(host: AdapterHost): Pick<LayerDom, "sheet" | "closeExcept" | "tint"> & { frame(): PlaneFrame | null } {
+function readerPlane(host: AdapterHost): Pick<LayerDom, "sheet" | "closeExcept" | "tint" | "view"> & { frame(): PlaneFrame | null } {
   const sheets = new Map<string, HTMLElement>();
   const plane = () => host.scroller()?.querySelector<HTMLElement>(":scope > .layer-plane") ?? null;
   return {
@@ -65,6 +68,12 @@ function readerPlane(host: AdapterHost): Pick<LayerDom, "sheet" | "closeExcept" 
     },
     closeExcept(keep) { for (const [k, s] of sheets) if (!keep.has(k)) { s.remove(); sheets.delete(k); } },
     tint: (t) => tintWords(host.scroller()?.ownerDocument ?? null, t),
+    view() {
+      const el = plane(), sc = host.scroller();
+      if (!el || !sc) return null;
+      const r = el.getBoundingClientRect(), z = r.width / parseFloat(getComputedStyle(el).width) || 1, p = sc.getBoundingClientRect();
+      return { left: p.left, top: p.top, right: p.right, bottom: p.bottom, toClient: (x, y) => [x * z + r.left, y * z + r.top], toPlane: (x, y) => [(x - r.left) / z, (y - r.top) / z] };
+    },
   };
 }
 
@@ -144,6 +153,7 @@ function pdfDom(host: AdapterHost): LayerDom & { pageDrawn(n: number): boolean }
     },
     sheet: plane.sheet,
     closeExcept: plane.closeExcept,
+    view: plane.view,
     tick(s, marks, peek, open) {
       const spot = s as PdfSpot;
       const at = spot.block.ownerDocument.createElement("div");
@@ -211,11 +221,13 @@ function pageAdapter(kind: string, host: AdapterHost): SourceAdapter {
     sheet: plane.sheet,
     closeExcept: plane.closeExcept,
     tint: plane.tint,
+    view: plane.view,
     tick: (spot, marks, peek, open) => drawTick(spot.block, spot.key, marks, peek, open),
     clearTicks() { const c = column(); if (c) clearTicks(c); },
     surface: () => host.scroller(),
   } : pdfDom(host);
-  const drawer = layerDrawer(dom);
+  const drawer = layerDrawer({ ...dom, float: () => (host.floats?.element() ? door : null) });
+  const door = host.floats?.door({ ...drawer.back, pane: () => dom.view?.() ?? null }) ?? null;
   return {
     kind,
     pageDrawn: (n) => !prose && (dom as ReturnType<typeof pdfDom>).pageDrawn(n),

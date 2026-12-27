@@ -9,6 +9,7 @@ import { marksOn, useMarks } from "../annotate/useMarks.ts";
 import PickConfirm from "../annotate/PickConfirm.tsx";
 import { notesOnlyMode, PICK_LABELS, pickMode } from "../annotate/mode.ts";
 import { paintFolds, type FoldHost } from "../fold/folds.ts";
+import { floats } from "../fold/floats.ts";
 import { switches } from "../fold/switches.ts";
 import HtmlSource from "./HtmlSource.tsx";
 import { liveEngine, liveUrlOf, noteFolds, NOTES_ONLY, paintLiveMarks, type LiveAt } from "./live.ts";
@@ -49,7 +50,7 @@ export default function LivePage({ board, resource, scale = 1, onHeight, study }
   const engineRef = useRef<HtmlEngine | null>(null);
   const heightRef = useRef(onHeight);
   heightRef.current = onHeight;
-  engineRef.current ??= liveEngine(() => at.current, () => marksRef.current, (h) => heightRef.current?.(h / scaleRef.current));
+  engineRef.current ??= liveEngine(() => at.current, () => marksRef.current, (h) => heightRef.current?.(h / scaleRef.current), study ? floats : undefined);
   const engine = engineRef.current;
   const scaleRef = useRef(scale);
   scaleRef.current = scale;

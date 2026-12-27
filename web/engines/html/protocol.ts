@@ -1,15 +1,26 @@
 // Messages across the sandbox wall. Offsets index the page's own text, walked the same way on both sides.
 
 import type { LayerItem } from "../fold/layers.ts";
+import type { Act, At, Floating, Size, Tie, Typed } from "../fold/float.ts";
 
 /** A mark on a page's words; one on a labelled box (data-strata-id) names it in `box`. */
 export interface LiveMark { id: string; start: number; end: number; quote: string; note: boolean; box?: string | null }
 export interface Box { left: number; top: number; width: number; height: number }
 export type LayerIntent = "edit" | "leave" | "remove" | "reply" | "show" | "later" | "grade" | "format" | "keep" | "discard" | "ask" | "again";
 
+export type Floated =
+  | { act: Act; args: (string | boolean)[] }
+  | { act: "shut"; typed: Typed }
+  | { act: "mini"; on: boolean }
+  | { act: "size"; size: Size }
+  | { act: "home"; typed: Typed }
+  | { act: "land"; at: At; typed: Typed };
+
 export type ToPage =
   | { t: "marks"; marks: LiveMark[]; open: string | null }
-  | { t: "layers"; items: LayerItem[]; scale: number; fresh?: boolean }
+  | { t: "layers"; items: LayerItem[]; scale: number; fresh?: boolean; floats?: boolean }
+  /** what was done in a sheet of this page while it lay over the panes */
+  | { t: "float"; key: string; did: Floated }
   | { t: "reveal"; n: number; quote: string | null; slug: string | null; box?: string | null }
   | { t: "clear" }
   /** the words to ask at: the selection, else the sentence at the top of the view */
@@ -27,6 +38,12 @@ export type FromPage =
   | { t: "here"; start: number; end: number; quote: string }
   | { t: "mark"; id: string; box?: Box }
   | { t: "layer"; intent: LayerIntent; id: string; text?: string; back?: string; got?: boolean }
+  /** a sheet leaving the page: the room draws it from the items it sent, never from what the page says */
+  | { t: "lift"; key: string; at: At; typed: Typed }
+  | { t: "drag"; key: string; x: number; y: number }
+  | { t: "drop"; key: string }
+  | { t: "floats"; list: Floating[] }
+  | { t: "ties"; list: Tie[] }
   | { t: "revealed"; n: number; found: boolean }
   | { t: "press" }
   | { t: "load"; n: number }

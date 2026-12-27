@@ -12,9 +12,9 @@ export const says = {
   subscribe(cb: () => void): () => void { heard.add(cb); return () => heard.delete(cb); },
   get: (): readonly SaySlot[] => slots,
   /** called after every paint, with each slot's text by its key */
-  find(root: ParentNode | null, text: (key: string) => string | null): void {
+  find(roots: readonly (ParentNode | null)[], text: (key: string) => string | null): void {
     const next: SaySlot[] = [];
-    for (const el of root?.querySelectorAll<HTMLElement>(".fi-say[data-say]") ?? []) {
+    for (const root of roots) for (const el of root?.querySelectorAll<HTMLElement>(".fi-say[data-say]") ?? []) {
       const key = el.dataset.say!, t = text(key);
       if (t !== null) next.push({ key, el, text: t, streaming: key.endsWith(":w") });
     }
